@@ -4,6 +4,7 @@
 import { extractJsonCandidates } from "../../vendor/kit/llm-json";
 import { parseShapes } from "./parse";
 import { t } from "../../i18n/t";
+import { isPlainObject as isRecord } from "../../vendor/kit/settings_schema";
 
 export interface PromptMessage {
   role: "system" | "user";
@@ -57,7 +58,6 @@ function extractJson(text: string): Extracted {
   return { ok: false, reason: found.reason === "no-json" ? t("core.proto.noJson") : t("core.proto.broken") };
 }
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Erste Liste unter `key` (Objekt) oder nackte Liste aus Objekten; sonst Begründung. */
 function pickList(

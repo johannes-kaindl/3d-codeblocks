@@ -6,6 +6,7 @@ import { buildGltfExport, exportBaseName } from "../core/shapes/export";
 import { capList } from "../core/shapes/convert";
 import { findFenceAt } from "../vendor/kit/fences";
 import { t } from "../i18n/t";
+import { errorMessage } from "../vendor/kit/error-message";
 
 interface Source {
   text: string;
@@ -45,7 +46,7 @@ export async function exportShapesAsGltf(app: App, confirm: (message: string) =>
   try {
     await runExport(app, confirm);
   } catch (error) {
-    new Notice(t("export.failed", error instanceof Error ? error.message : String(error)));
+    new Notice(t("export.failed", errorMessage(error)));
   }
 }
 

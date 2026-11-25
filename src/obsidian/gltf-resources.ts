@@ -8,7 +8,7 @@
 // Original-URI zurueck: three haette sie sonst geladen, und eine externe URL waere trotz „Allow external resources: aus“ ins Netz gegangen
 // (und `//host/x` oder `ht<TAB>tps://…`, die ein Muster als relativ liest). `problems` nennt dem Nutzer, was fehlt; das Modell sieht ohne die
 // Textur falsch aus, aber nie still: die Hinweiszeile unter dem Viewport steht je Datei.
-import { type App, TFile } from "obsidian";
+import type { App } from "obsidian";
 import { type ResourceProblem, classifyUri } from "../core/gltf-uri";
 
 export type { ResourceProblem };
@@ -61,8 +61,8 @@ export function createResourceResolver(
         return BLOCKED_PIXEL;
       }
 
-      const file = app.vault.getAbstractFileByPath(verdict.path);
-      if (!(file instanceof TFile)) {
+      const file = app.vault.getFileByPath(verdict.path);
+      if (file === null) {
         note(uri, "missing");
         return BLOCKED_PIXEL;
       }

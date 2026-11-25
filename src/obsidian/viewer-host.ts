@@ -25,6 +25,7 @@ import { convertShapesBytes } from "../core/shapes/convert";
 import type { ResourceResolver } from "./gltf-resources";
 import type { LightingMode, ModelLightsMode } from "../core/lighting";
 import { t } from "../i18n/t";
+import { errorMessage } from "../vendor/kit/error-message";
 
 export interface ViewportLike {
   setModel(object: unknown): void;
@@ -167,7 +168,7 @@ export class ViewerHost {
     try {
       bytes = await source.provideBytes();
     } catch (error) {
-      this.failBeforeMount({ kind: "load-failed", detail: describeError(error) });
+      this.failBeforeMount({ kind: "load-failed", detail: errorMessage(error) });
       return;
     }
     if (this.disposed) return;
@@ -299,7 +300,7 @@ export class ViewerHost {
       cameraNotes = applyView(viewport, source, model.cameras);
     } catch (error) {
       this.releaseViewport();
-      this.show({ kind: "load-failed", detail: describeError(error) });
+      this.show({ kind: "load-failed", detail: errorMessage(error) });
       return;
     }
 
@@ -399,10 +400,7 @@ export function needsContainerInspection(path: string): boolean {
   return detectFormat(path) === "gltf" && path.toLowerCase().endsWith(".glb");
 }
 
-// Exportiert, damit `block-child.ts` dieselbe Fehlertext-Hilfe nutzt statt sie zu spiegeln.
-export function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
+
 
 /** Die gewuenschte Ansicht auf den Viewport anwenden und melden, was daran nicht ging.
     Drei Faelle: keine oder eine gerechnete Ansicht (wie bisher), eine Datei-Kamera in

@@ -24,7 +24,6 @@ import { buildBox, renderHint, renderMessage, syncBadge, type BoxParts } from ".
 import { editBadgeState } from "../core/edit-badge";
 import {
   ViewerHost,
-  describeError,
   needsContainerInspection,
   wrapBudgetWithActive,
   type ContextBudget,
@@ -36,6 +35,7 @@ import { buildToolbar, toolbarVisible } from "./viewport-toolbar";
 import { createResourceResolver } from "./gltf-resources";
 import type { FileCameraInfo } from "../core/gltf-cameras";
 import { t } from "../i18n/t";
+import { errorMessage } from "../vendor/kit/error-message";
 
 export type { ViewportFactory, ContextBudget, ViewportLike, ViewportCreateOptions } from "./viewer-host";
 
@@ -211,7 +211,7 @@ export class ModelBlock extends MarkdownRenderChild implements ViewportControlle
       new Notice(
         error instanceof BlockChangedError
           ? error.message
-          : t("block.saveFailed", describeError(error)),
+          : t("block.saveFailed", errorMessage(error)),
       );
     }
   }

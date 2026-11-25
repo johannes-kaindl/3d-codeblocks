@@ -6,6 +6,7 @@ import type { ViewportController } from "../core/active-viewport";
 import { exportBaseName } from "../core/shapes/export";
 import { dataUrlToBytes } from "../vendor/kit/data-url";
 import { t } from "../i18n/t";
+import { errorMessage } from "../vendor/kit/error-message";
 
 /** Bytes einer PNG-Data-URL (Kit `dataUrlToBytes`: der Puffer gehoert dem Ergebnis, `.buffer` geht direkt an
  *  `createBinary`); `null` bei fremdem Format. */
@@ -32,6 +33,6 @@ export async function saveViewAsImage(app: App, controller: ViewportController):
     await app.vault.createBinary(path, bytes);
     new Notice(t("img.saved", path));
   } catch (error) {
-    new Notice(t("img.failed", error instanceof Error ? error.message : String(error)));
+    new Notice(t("img.failed", errorMessage(error)));
   }
 }

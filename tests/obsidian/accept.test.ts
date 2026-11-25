@@ -95,6 +95,7 @@ function setup(files: Record<string, string>, opts: Opts = {}) {
     workspace: { getLeavesOfType: (type: string) => (type === "tdcb-shapes-file" && viewLeaf ? [viewLeaf] : []) },
     vault: {
       getAbstractFileByPath: (p: string) => (p in store ? tfile(p) : null),
+      getFileByPath: (p: string) => (p in store ? tfile(p) : null),
       read: async (f: TFile) => store[f.path],
       process: vi.fn(async (f: TFile, fn: (t: string) => string) => {
         processCalls.push(f.path);

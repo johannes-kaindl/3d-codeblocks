@@ -13,13 +13,13 @@ import { t } from "../i18n/t";
 import type { WritePorts } from "../vendor/kit/block-writer";
 import { readBlockText, type AcceptEnv, type AcceptOutcome, type AcceptSpec } from "../vendor/kit-obsidian/panel-accept";
 import { VIEW_TYPE_SHAPES } from "./shapes-file-view";
+import { errorMessage } from "../vendor/kit/error-message";
 
 export type { AcceptEnv, AcceptOutcome };
 
 /** Sprache des Zauns, in dem ein shapes-Modell in der Notiz steht. */
 export const SHAPES_LANG = "shapes";
 
-const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /** Der Kit-`AcceptEnv` fuer dieses Plugin ohne Einstellung und Wahl (der Rahmen waehlt nie; beide Wege sind Knoepfe): Meldungen aus `src/i18n`, Lesemodus lehnt ab. */
 export function buildAcceptEnv(d: { app: App; ports: WritePorts; lastEditor: () => MarkdownView | null }): Omit<AcceptEnv, "settings" | "choose"> {
@@ -45,8 +45,8 @@ function openShapesViews(app: App, path: string): OpenShapesView[] {
 export async function readTargetText(env: Pick<AcceptEnv, "app" | "ports">, target: PanelTarget): Promise<string | null> {
   if (target.kind === "block") return readBlockText(env.ports, target, SHAPES_LANG);
   if (target.kind !== "file") return null;
-  const file = env.app.vault.getAbstractFileByPath(target.path);
-  if (!(file instanceof TFile)) return null;
+  const file = env.app.vault.getFileByPath(target.path);
+  if (file === null) return null;
   // Ungespeichertes Tippen in einer offenen Ansicht steht nur im Puffer: der ist der aktuelle Text.
   const view = openShapesViews(env.app, target.path)[0];
   return view ? view.getViewData() : await env.app.vault.read(file);
@@ -85,6 +85,6 @@ export async function saveOpenShapesViews(app: App, state: PanelState): Promise<
   try {
     for (const view of openShapesViews(app, target.path)) await view.save();
   } catch (error) {
-    throw new Error(errorText(error));
+    throw new Error(errorMessage(error));
   }
 }

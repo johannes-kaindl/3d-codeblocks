@@ -4,7 +4,7 @@ import { createResourceResolver } from "../../src/obsidian/gltf-resources";
 
 function vaultWith(...paths: string[]) {
   const app = makeFakeApp();
-  app.vault.getAbstractFileByPath = vi.fn((p: string) => {
+  app.vault.getFileByPath = vi.fn((p: string) => {
     if (!paths.includes(p)) return null;
     const f = new TFile();
     f.path = p;

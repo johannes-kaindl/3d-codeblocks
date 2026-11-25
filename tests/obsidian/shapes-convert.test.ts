@@ -102,6 +102,7 @@ function setup(files: Record<string, string>, opts: Opts = {}) {
         return tfile(path);
       }),
       getAbstractFileByPath: (path: string) => (path in store ? tfile(path) : null),
+      getFileByPath: (path: string) => (path in store ? tfile(path) : null),
       adapter: {
         exists: async (path: string) => (opts.adapterExists ?? []).includes(path) || Object.keys(store).some((p) => p.toLowerCase() === path.toLowerCase()),
       },
@@ -379,7 +380,7 @@ describe("convertBlockAt (no cursor, lines from the post processor)", () => {
 
   it("refuses an unknown note path", async () => {
     const { env, notices } = setup({ "n.md": NOTE }, { activeFile: "n.md" });
-    (env.app as never as { vault: { getAbstractFileByPath: () => null } }).vault.getAbstractFileByPath = () => null;
+    (env.app as never as { vault: { getFileByPath: () => null } }).vault.getFileByPath = () => null;
     expect(await convertBlockAt(env, "n.md", 1, 4, BODY)).toBe(false);
     expect(notices[0]).toMatch(/nothing was changed/);
   });

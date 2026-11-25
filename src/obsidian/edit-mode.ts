@@ -15,6 +15,7 @@ import {
 import { glbJsonText } from "../core/gltf-inspect";
 import type { EditRigCallbacks } from "../viewer/edit-controls";
 import { t } from "../i18n/t";
+import { errorMessage } from "../vendor/kit/error-message";
 
 export const editUnavailableFormat = (): string => t("edit.unavailableFormat");
 export const editUnavailableLoading = (): string => t("reason.modelLoading");
@@ -92,10 +93,7 @@ export interface EditIo {
 }
 
 export function vaultEditIo(app: App): EditIo {
-  const fileAt = (path: string): TFile | null => {
-    const found = app.vault.getAbstractFileByPath(path);
-    return found instanceof TFile ? found : null;
-  };
+  const fileAt = (path: string): TFile | null => app.vault.getFileByPath(path);
   return {
     exists: (path) => fileAt(path) !== null,
     readText: async (path) => {
@@ -207,7 +205,7 @@ export class EditCoordinator {
       json = JSON.parse(await this.readOriginalText(path));
     } catch (error) {
       if (epoch === this.epoch) {
-        this.deps.notice(t("edit.readFailed", error instanceof Error ? error.message : String(error)));
+        this.deps.notice(t("edit.readFailed", errorMessage(error)));
       }
       return;
     }
@@ -290,7 +288,7 @@ export class EditCoordinator {
       this.deps.notice(t("edit.saved", target.path));
     } catch (error) {
       // Modus und Session bleiben erhalten — kein Datenverlust (Spec §5).
-      this.deps.notice(t("edit.saveFailed", error instanceof Error ? error.message : String(error)));
+      this.deps.notice(t("edit.saveFailed", errorMessage(error)));
     }
     this.deps.onChange();
   }

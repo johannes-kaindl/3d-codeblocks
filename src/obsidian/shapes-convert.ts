@@ -25,6 +25,8 @@ import { BlockChangedError, replaceLines, type WritePorts } from "../vendor/kit/
 import { resolveModelPath } from "./file-source";
 import { VIEW_TYPE_SHAPES } from "./shapes-file-view";
 import { t } from "../i18n/t";
+import { errorMessage } from "../vendor/kit/error-message";
+import { createAttachmentFile } from "../vendor/kit-obsidian/panel-accept";
 
 export interface ConvertEnv {
   app: App;
@@ -102,17 +104,18 @@ async function moveFenceToFile(env: ConvertEnv, file: TFile, fence: Fence, lines
   let path = "";
   try {
     const name = `${exportBaseName(parseShapes(fence.body).header, file.basename)}.shapes`;
-    path = await app.fileManager.getAvailablePathForAttachment(name, file.path);
-    // Nie ueberschreiben, auch nicht bei einer Schreibweise, die die Pfadvergabe uebersieht.
-    // Zweiter Gurt: die Schreibweisen-Regeln (Gross/Klein) kennt der Adapter, nicht wir.
-    if (app.vault.getAbstractFileByPath(path) || (await app.vault.adapter.exists(path))) {
-      notice(t("conv.exists", path));
+    // Anhang über den Kit-Baustein (obsidian-kit `createAttachmentFile`): Pfad von Obsidian, nie überschreiben, auch nicht bei einer Schreibweise, die die
+    // Pfadvergabe übersieht (der Adapter kennt Groß/Klein). Die Datei endet mit genau einem Zeilenumbruch, LF.
+    const r = await createAttachmentFile(app, { name, notePath: file.path, content: `${fence.body}\n` });
+    path = r.path;
+    if (!r.ok) {
+      if (r.code === "exists") notice(t("conv.exists", path));
+      else notice(path ? t("conv.createFailed", path, r.message) : t("conv.createFailedAnon", r.message));
       return false;
     }
-    // Die Datei endet mit genau einem Zeilenumbruch, LF.
-    created = await app.vault.create(path, `${fence.body}\n`);
+    created = r.file;
   } catch (error) {
-    notice(path ? t("conv.createFailed", path, errorText(error)) : t("conv.createFailedAnon", errorText(error)));
+    notice(path ? t("conv.createFailed", path, errorMessage(error)) : t("conv.createFailedAnon", errorMessage(error)));
     return false;
   }
 
@@ -120,12 +123,12 @@ async function moveFenceToFile(env: ConvertEnv, file: TFile, fence: Fence, lines
     const linktext = app.metadataCache.fileToLinktext(created, file.path, false);
     await replaceLines(ports, file.path, fence.openLine, fence.closeLine, expected, referenceBlock(linktext));
   } catch (error) {
-    const why = error instanceof BlockChangedError ? t("conv.whyNoteChanged") : t("conv.whyUpdateFailed", errorText(error));
+    const why = error instanceof BlockChangedError ? t("conv.whyNoteChanged") : t("conv.whyUpdateFailed", errorMessage(error));
     try {
       await app.fileManager.trashFile(created);
       notice(t("conv.rolledBack", why));
     } catch (removeError) {
-      notice(t("conv.rollbackFailed", why, path, errorText(removeError)));
+      notice(t("conv.rollbackFailed", why, path, errorMessage(removeError)));
     }
     return false;
   }
@@ -142,15 +145,15 @@ async function moveFenceToFile(env: ConvertEnv, file: TFile, fence: Fence, lines
  */
 export async function convertBlockAt(env: ConvertEnv, path: string, lineStart: number, lineEnd: number, expectedBody: string): Promise<boolean> {
   const { app, ports, notice } = env;
-  const file = app.vault.getAbstractFileByPath(path);
+  const file = app.vault.getFileByPath(path);
   let text: string;
   try {
     text = ports.editorFor(path)?.getValue() ?? (await ports.vault.read(path));
   } catch (error) {
-    notice(t("conv.readFailed", path, errorText(error)));
+    notice(t("conv.readFailed", path, errorMessage(error)));
     return false;
   }
-  if (!(file instanceof TFile) || typeof text !== "string") {
+  if (file === null || typeof text !== "string") {
     notice(t("conv.notFound", path));
     return false;
   }
@@ -183,9 +186,6 @@ export function locateShapesFence(text: string, lineStart: number, lineEnd: numb
   return fence && fence.lang === "shapes" && fence.closeLine === lineEnd ? fence : null;
 }
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 /** Welche .shapes-Datei ist gemeint? Cursor auf ```3d-Block oder Embed-Zeile, sonst die aktive Datei. */
 function targetFile(app: App): TFile | null {
@@ -300,7 +300,7 @@ export async function convertFileToBlock(env: ConvertEnv): Promise<boolean> {
   try {
     return await run(app, ports, notice, file);
   } catch (error) {
-    notice(t("conv.convertFailed", file.name, errorText(error)));
+    notice(t("conv.convertFailed", file.name, errorMessage(error)));
     return false;
   }
 }
@@ -394,12 +394,12 @@ async function run(app: App, ports: WritePorts, notice: (m: string) => void, fil
         if (view.file?.path === ref.notePath) await view.save?.();
       }
     } catch (error) {
-      notice(t("conv.doneNoteNotSaved", file.name, ref.notePath, errorText(error), file.path));
+      notice(t("conv.doneNoteNotSaved", file.name, ref.notePath, errorMessage(error), file.path));
       return true;
     }
     await app.fileManager.trashFile(file);
   } catch (error) {
-    notice(t("conv.doneTrashFailed", file.name, ref.notePath, errorText(error), file.path));
+    notice(t("conv.doneTrashFailed", file.name, ref.notePath, errorMessage(error), file.path));
     return true;
   }
   notice(t("conv.done", file.name, ref.notePath, trashOutcome(app)));
