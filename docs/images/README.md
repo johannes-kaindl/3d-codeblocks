@@ -1,90 +1,37 @@
 # Aufnahme-Vertrag — README-Bilder
 
-Dieser Ordner hält die Bilder, die `README.md` und `README.de.md` einbetten. Diese Datei ist
-der **Vertrag** dafür: welche Bilder es gibt, was jedes zeigen muss, in welcher Klasse es
-steht — und wie man sie reproduzierbar neu aufnimmt.
+Dieser Ordner hält die Bilder, die `README.md` und `README.de.md` einbetten. Diese Datei ist der **Vertrag** dafür: welche Bilder es gibt, was jedes zeigen muss, in welcher Klasse es steht — und wie man sie reproduzierbar neu aufnimmt.
 
-Geprüft wird der Vertrag automatisch: `readme_lint.py` (Workspace-Werkzeug) gleicht
-**Vertrag ↔ Dateien ↔ README-Einbettungen** in alle Richtungen ab. Ein Eintrag ohne Datei,
-eine Datei ohne Eintrag und eine Einbettung ohne Vertragszeile sind je ein Befund.
+Geprüft wird der Vertrag automatisch: `readme_lint.py` (Workspace-Werkzeug) gleicht **Vertrag ↔ Dateien ↔ README-Einbettungen** in alle Richtungen ab. Ein Eintrag ohne Datei, eine Datei ohne Eintrag und eine Einbettung ohne Vertragszeile sind je ein Befund.
 
-> **Warum das hier steht und nicht nur im Kopf:** der Aufnahme-Vertrag von
-> `image-to-markdown` lag ab 2026-06-21 im Repo, das erste Bild entstand am 2026-08-14 —
-> vierzehn Monate, in denen „nur Johannes kann das, braucht ein laufendes Plugin" ihn
-> zuhielt. Mit `npm run shots` ist die Aufnahme ein Kommando.
+> **Warum das hier steht und nicht nur im Kopf:** der Aufnahme-Vertrag von `image-to-markdown` lag ab 2026-06-21 im Repo, das erste Bild entstand am 2026-08-14 — vierzehn Monate, in denen „nur Johannes kann das, braucht ein laufendes Plugin" ihn zuhielt. Mit `npm run shots` ist die Aufnahme ein Kommando.
 
 ## Status
 
-**Stand 2026-09-16: 0.4.0-Nachtrag — alle vier neuen Aufnahmen stehen, aufgenommen
-gegen die REGULÄRE Instanz (Fenster von Johannes geöffnet, nicht neu gestartet).**
-Die zehn Aufnahmen aus 0.3.x (unten) stehen weiter; dazu kommen
-`lighting-off.png`/`lighting-faithful.png` (Vorher/Nachher-Paar), `camera-view.png`
-und `colored-stl.png`. **Mehrteilige Modelle (S1) bekommen bewusst kein eigenes
-Bild** — das Fixture (`ground-floor-split.gltf` + `.bin`) rendert pixelgleich zu
-`ground-floor.gltf`, ein Bild würde also nichts zeigen, was `hero.png` nicht schon
-zeigt. Die Faehigkeit steht stattdessen als Satz unter „Supported formats" in der
-README; belegt ist sie durch `tests/fixture-models.test.ts` („split model … renders
-once the resolver hands over the .bin").
+**Stand 2026-09-16: 0.4.0-Nachtrag — alle vier neuen Aufnahmen stehen, aufgenommen gegen die REGULÄRE Instanz (Fenster von Johannes geöffnet, nicht neu gestartet).** Die zehn Aufnahmen aus 0.3.x (unten) stehen weiter; dazu kommen `lighting-off.png`/`lighting-faithful.png` (Vorher/Nachher-Paar), `camera-view.png` und `colored-stl.png`. **Mehrteilige Modelle (S1) bekommen bewusst kein eigenes Bild** — das Fixture (`ground-floor-split.gltf` + `.bin`) rendert pixelgleich zu `ground-floor.gltf`, ein Bild würde also nichts zeigen, was `hero.png` nicht schon zeigt. Die Faehigkeit steht stattdessen als Satz unter „Supported formats" in der README; belegt ist sie durch `tests/fixture-models.test.ts` („split model … renders once the resolver hands over the .bin").
 
-**Zwei Befunde aus diesem Lauf, festgehalten weil sie beim naechsten Nachziehen
-wieder zuschlagen:**
-- **Ein langlebiges Fenster verliert seinen WebGL-Kontext nach genug Aufnahmen in
-  Folge** — `sidebar-controls.png` kam beim ersten Vollauf leer heraus (Modell
-  unsichtbar, ein rotes „Context lost"-Icon am Fensterrand), obwohl der Lauf
-  „Erfolg" meldete. Ein `Page.reload` des Vault-Fensters vor dem naechsten Lauf
-  behebt es; `npm run shots` selbst prueft das nicht.
-- **`.tdcb-panel` fuellt die Sidebar bis zum Fensterrand** — ein Ausschnitt bis zur
-  vollen Panel-Hoehe (`boxAround`) faengt in der leeren Flaeche darunter ein
-  OS-/Fenster-Artefakt (Screenshot-Rand-Icon, kein Plugin-Element) mit ein. Neue
-  Hilfsfunktion `blockPlusPanelBox()` begrenzt die Hoehe auf den Block
-  (`sidebar-controls.png`, `edit-mode.png`).
-- `edit-mode.png` zeigte bis zu diesem Lauf **keinen ausgewaehlten Knoten** — das
-  Rezept oeffnete den Edit-Modus, klickte aber nie ins Canvas. Der Vertrag
-  versprach seit jeher „ein ausgewaehlter Knoten mit Gizmo"; jetzt klickt der
-  Treiber gemessen (nicht geraten) an eine Bildkoordinate, die den „Stove"-Wuerfel
-  trifft.
+**Zwei Befunde aus diesem Lauf, festgehalten weil sie beim naechsten Nachziehen wieder zuschlagen:**
+- **Ein langlebiges Fenster verliert seinen WebGL-Kontext nach genug Aufnahmen in Folge** — `sidebar-controls.png` kam beim ersten Vollauf leer heraus (Modell unsichtbar, ein rotes „Context lost"-Icon am Fensterrand), obwohl der Lauf „Erfolg" meldete. Ein `Page.reload` des Vault-Fensters vor dem naechsten Lauf behebt es; `npm run shots` selbst prueft das nicht.
+- **`.tdcb-panel` fuellt die Sidebar bis zum Fensterrand** — ein Ausschnitt bis zur vollen Panel-Hoehe (`boxAround`) faengt in der leeren Flaeche darunter ein OS-/Fenster-Artefakt (Screenshot-Rand-Icon, kein Plugin-Element) mit ein. Neue Hilfsfunktion `blockPlusPanelBox()` begrenzt die Hoehe auf den Block (`sidebar-controls.png`, `edit-mode.png`).
+- `edit-mode.png` zeigte bis zu diesem Lauf **keinen ausgewaehlten Knoten** — das Rezept oeffnete den Edit-Modus, klickte aber nie ins Canvas. Der Vertrag versprach seit jeher „ein ausgewaehlter Knoten mit Gizmo"; jetzt klickt der Treiber gemessen (nicht geraten) an eine Bildkoordinate, die den „Stove"-Wuerfel trifft.
 
-**Stand 2026-08-15: alle zehn Aufnahmen der 0.3.x-Reihe stehen** — `npm run shots:check` meldet „keine
-Befunde": jedes im Vertrag zugesagte Bild existiert, hält seine Klasse, sein Budget und
-seine Einbettungsform. Ordner-Summe 2,3 MB.
+**Stand 2026-08-15: alle zehn Aufnahmen der 0.3.x-Reihe stehen** — `npm run shots:check` meldet „keine Befunde": jedes im Vertrag zugesagte Bild existiert, hält seine Klasse, sein Budget und seine Einbettungsform. Ordner-Summe 2,3 MB.
 
-Die drei zuletzt fehlenden (`hover-toolbar`, `unknown-key`, `settings`) waren **keine
-Fehler am Prüfling**, sondern Verhalten, das das Rezept nicht kannte: die Hover-Leiste
-existiert bei „Controls placement: auto" und offener Sidebar gar nicht im DOM · die
-Unbekannter-Schlüssel-Meldung steht nicht in `.tdcb-message-slot`, sondern im Blocktext ·
-der Einstellungen-Tab ist ein eigenes Fenster mit URL `about:blank`. Einzelheiten in
-`2ad4b88`.
+Die drei zuletzt fehlenden (`hover-toolbar`, `unknown-key`, `settings`) waren **keine Fehler am Prüfling**, sondern Verhalten, das das Rezept nicht kannte: die Hover-Leiste existiert bei „Controls placement: auto" und offener Sidebar gar nicht im DOM · die Unbekannter-Schlüssel-Meldung steht nicht in `.tdcb-message-slot`, sondern im Blocktext · der Einstellungen-Tab ist ein eigenes Fenster mit URL `about:blank`. Einzelheiten in `2ad4b88`.
 
 ### Gelöst: „ab dem dritten Bild bleibt die Lesefläche leer"
 
-Der Sammellauf lieferte zwei bis drei Bilder und danach nur noch leere Blätter — Notiz
-aktiv, Plugin geladen, Block im DOM, **Lesefläche null Zeichen**, nichts in der Konsole.
-Die Ursache ist gefunden (`2ad4b88`): **`detachLeavesOfType("markdown")` hinterlässt einen
-Workspace, in dem das nächste geöffnete Blatt nicht mehr rendert.** Der Aufruf steckte in
-`closeExtraLeaves`; der Neuaufbau läuft jetzt über einen Notizwechsel.
+Der Sammellauf lieferte zwei bis drei Bilder und danach nur noch leere Blätter — Notiz aktiv, Plugin geladen, Block im DOM, **Lesefläche null Zeichen**, nichts in der Konsole. Die Ursache ist gefunden (`2ad4b88`): **`detachLeavesOfType("markdown")` hinterlässt einen Workspace, in dem das nächste geöffnete Blatt nicht mehr rendert.** Der Aufruf steckte in `closeExtraLeaves`; der Neuaufbau läuft jetzt über einen Notizwechsel.
 
-Zwei Korrekturen aus derselben Suche, die vorher als Ursache durchgingen und es nicht
-waren: der Workspace wuchs bei jedem Bild um eine Tab-Gruppe (Abräumen wirkt nur auf
-**Container-Ebene**, `rootSplit.children` — drei andere Verfahren meldeten Erfolg und taten
-nichts), und `livePreview: false` blieb nach den Split-Bildern gesetzt, sodass jedes
-Folgebild Quelltext statt Modell zeigte (jeder Shot stellt seine Voraussetzungen jetzt
-selbst her).
+Zwei Korrekturen aus derselben Suche, die vorher als Ursache durchgingen und es nicht waren: der Workspace wuchs bei jedem Bild um eine Tab-Gruppe (Abräumen wirkt nur auf **Container-Ebene**, `rootSplit.children` — drei andere Verfahren meldeten Erfolg und taten nichts), und `livePreview: false` blieb nach den Split-Bildern gesetzt, sodass jedes Folgebild Quelltext statt Modell zeigte (jeder Shot stellt seine Voraussetzungen jetzt selbst her).
 
-**Sichtbar wurde die Kette erst auf Screenshots des GANZEN Fensters** — an den Messwerten
-sah jede Stufe wie ein Renderer-Problem aus. Wer hier weitermacht: nach jedem Lauf ein
-Vollbild ansehen, nicht nur die Zahlen lesen.
+**Sichtbar wurde die Kette erst auf Screenshots des GANZEN Fensters** — an den Messwerten sah jede Stufe wie ein Renderer-Problem aus. Wer hier weitermacht: nach jedem Lauf ein Vollbild ansehen, nicht nur die Zahlen lesen.
 
-**Trotzdem gilt weiter: `--only <name>` nach frischem Obsidian-Start.** Jeder Lauf
-hinterlässt Zustand; der Sammellauf ist nicht als stabil belegt. Und vor dem Committen die
-Maße prüfen: ein misslungener Lauf hinterlässt kleinere, schlechtere Bilder an derselben
-Stelle, ohne dass etwas fehlschlägt. Der Bild-Standard fängt genau das — beim missratenen
-Lauf am 2026-08-15 meldete `shots:check` ein Hochformat-Hero, ein 5,4-MB-GIF und die
-gerissene Ordner-Summe.
+**Trotzdem gilt weiter: `--only <name>` nach frischem Obsidian-Start.** Jeder Lauf hinterlässt Zustand; der Sammellauf ist nicht als stabil belegt. Und vor dem Committen die Maße prüfen: ein misslungener Lauf hinterlässt kleinere, schlechtere Bilder an derselben Stelle, ohne dass etwas fehlschlägt. Der Bild-Standard fängt genau das — beim missratenen Lauf am 2026-08-15 meldete `shots:check` ein Hochformat-Hero, ein 5,4-MB-GIF und die gerissene Ordner-Summe.
 
 ## Konventionen
 
-Verbindlich ist der workspace-weite Bild-Standard in `_docs/readme/readme-spec.json`
-(`images`-Block). Kurzfassung:
+Verbindlich ist der workspace-weite Bild-Standard in `_docs/readme/readme-spec.json` (`images`-Block). Kurzfassung:
 
 | Klasse | Einbettung | Grenze |
 |---|---|---|
@@ -92,14 +39,9 @@ Verbindlich ist der workspace-weite Bild-Standard in `_docs/readme/readme-spec.j
 | `feature` | `width="820"` | H/B ≤ 1.6 |
 | `detail` | Vorschaubild `width="380"`, verlinkt auf die Vollauflösung | keine Höhengrenze |
 
-- **Aufnahme bei 1200 px Breite** (≈1,5-fache Schärfe-Reserve für Retina), Thumbs 380 px
-  unter `thumbs/`.
-- **Einbettung immer per `<img width="…">`**, nie mit `![](…)`. Nackte Markdown-Syntax
-  überlässt die Größe dem Container — und der ist auf GitHub (~820 px), Forgejo (unbegrenzt)
-  und der Store-Seite verschieden.
-- **Absolute Raw-URLs**
-  (`https://git.jkaindl.de/jkaindl/3d-codeblocks/raw/branch/main/docs/images/<name>`).
-  Relative Pfade lösen auf fremd gerenderten Seiten nicht auf.
+- **Aufnahme bei 1200 px Breite** (≈1,5-fache Schärfe-Reserve für Retina), Thumbs 380 px unter `thumbs/`.
+- **Einbettung immer per `<img width="…">`**, nie mit `![](…)`. Nackte Markdown-Syntax überlässt die Größe dem Container — und der ist auf GitHub (~820 px), Forgejo (unbegrenzt) und der Store-Seite verschieden.
+- **Absolute Raw-URLs** (`https://git.jkaindl.de/jkaindl/3d-codeblocks/raw/branch/main/docs/images/<name>`). Relative Pfade lösen auf fremd gerenderten Seiten nicht auf.
 - **Alt-Text ist Pflicht** — er ist alles, was der Leser sieht, solange das Bild lädt.
 - **Budget:** PNG ≤ 400 KB, GIF ≤ 2 MB, Ordner ≤ 5 MB.
 - **Theme:** helles Standard-Theme (`moonstone`) — das Fixture setzt es selbst.
@@ -126,20 +68,13 @@ Verbindlich ist der workspace-weite Bild-Standard in `_docs/readme/readme-spec.j
 
 ## Reproduktion
 
-⚠️ **Vor dem Quit koordinieren — Obsidian ist geteilte Infrastruktur.** Dieses Rezept
-braucht den frischen Start (ein Bild pro Start, jeder Lauf hinterlässt Zustand); Mitnutzen ist
-hier keine Alternative. Aber Obsidian ist Single-Instance: der Quit trifft die Instanz, an der
-möglicherweise eine andere Session arbeitet, und zerstört deren Zustand. Der eigene Lauf ist
-danach sauber grün; der Schaden fällt nicht auf.
+⚠️ **Vor dem Quit koordinieren — Obsidian ist geteilte Infrastruktur.** Dieses Rezept braucht den frischen Start (ein Bild pro Start, jeder Lauf hinterlässt Zustand); Mitnutzen ist hier keine Alternative. Aber Obsidian ist Single-Instance: der Quit trifft die Instanz, an der möglicherweise eine andere Session arbeitet, und zerstört deren Zustand. Der eigene Lauf ist danach sauber grün; der Schaden fällt nicht auf.
 
 ```bash
 lsof -nP -iTCP:9222 -sTCP:LISTEN >/dev/null && echo "belegt — erst fragen, wem"
 ```
 
-Hört der Port, hängt jemand dran: **erst fragen, dann quitten.** ⚠️ Und die Prüfung ersetzt die
-Frage nicht — sie zeigt aktive CDP-Treiber, aber nicht, wer ein Fenster offen hält oder auf den
-Port wartet; am 2026-08-30 hätte sie einen zwei Stunden alten Reindex nicht gezeigt, denn der
-hing an Ollama, nicht am Port.
+Hört der Port, hängt jemand dran: **erst fragen, dann quitten.** ⚠️ Und die Prüfung ersetzt die Frage nicht — sie zeigt aktive CDP-Treiber, aber nicht, wer ein Fenster offen hält oder auf den Port wartet; am 2026-08-30 hätte sie einen zwei Stunden alten Reindex nicht gezeigt, denn der hing an Ollama, nicht am Port.
 
 ```bash
 # 1. Vault aus dem Fixture aufbauen und das Plugin hineinbauen
@@ -156,36 +91,26 @@ npm run shots -- --port <port>
 npm run shots:check
 ```
 
-Der Vault entsteht unter `$STAGING_VAULTS_DIR/3d-codeblocks` (die Variable ist Pflicht — ein
-absoluter Pfad darf nicht im Repo stehen, `scripts/check-no-abs-paths.mjs` erzwingt das). Er
-ist jederzeit wegwerfbar: sein Inhalt kommt vollständig aus `fixture/`.
+Der Vault entsteht unter `$STAGING_VAULTS_DIR/3d-codeblocks` (die Variable ist Pflicht — ein absoluter Pfad darf nicht im Repo stehen, `scripts/check-no-abs-paths.mjs` erzwingt das). Er ist jederzeit wegwerfbar: sein Inhalt kommt vollständig aus `fixture/`.
 
 ## UI-Strings (verbatim aus `src/`)
 
 Nicht raten — diese Zeichenketten stehen so im Code und müssen im Bild so lesbar sein:
 
 - Werkzeugleiste / Sidebar: **Fit** · **Save view** · **Clear view** · **Edit model**
-- Edit-Modus: **Move** · **Scale** · **Reset node** · **Save edits** · **Discard edits** ·
-  **Click a part of the model to select it.**
+- Edit-Modus: **Move** · **Scale** · **Reset node** · **Save edits** · **Discard edits** · **Click a part of the model to select it.**
 - Abzeichen: **Unapplied edits** · **Note changed — view not saved** · **Click to activate**
 - Sidebar leer: **Click a 3D model to control it here.**
-- Kommandos: **Open 3D view controls** · **Save current view to block** ·
-  **Clear saved view** · **Fit camera to model**
-- Einstellungen: **Default height** · **Show ground grid** · **Maximum live 3D views** ·
-  **Controls placement** (**Sidebar only**) · **Locked node prefixes** · **Auto-rotate**
+- Kommandos: **Open 3D view controls** · **Save current view to block** · **Clear saved view** · **Fit camera to model**
+- Einstellungen: **Default height** · **Show ground grid** · **Maximum live 3D views** · **Controls placement** (**Sidebar only**) · **Locked node prefixes** · **Auto-rotate**
 - Fehlerfall Edit-Modus: **Editing requires a glTF or GLB file**
 
 ## Fixture
 
 `fixture/` ist die getrackte Quelle des Aufnahme-Vaults:
 
-- `make-models.mjs` — erzeugt `ground-floor.gltf` (elf benannte Top-Level-Knoten, damit der
-  Edit-Modus etwas zu greifen hat) und `octahedron.stl` (Format ohne Materialien → der
-  Prüffall für das theme-abhängige Default-Material). Beide Modelle gehen durch den echten
-  Loader des Plugins; `tests/fixture-models.test.ts` hält das fest.
+- `make-models.mjs` — erzeugt `ground-floor.gltf` (elf benannte Top-Level-Knoten, damit der Edit-Modus etwas zu greifen hat) und `octahedron.stl` (Format ohne Materialien → der Prüffall für das theme-abhängige Default-Material). Beide Modelle gehen durch den echten Loader des Plugins; `tests/fixture-models.test.ts` hält das fest.
 - `notes/` — die fünf Demo-Notizen.
-- `obsidian/` — Vault-Konfiguration: **nur dieses Plugin** aktiv (sonst malen fremde
-  Ribbon-Icons und Sidebars in jedes Bild), helles Theme, ruhiger Kern-Plugin-Satz.
+- `obsidian/` — Vault-Konfiguration: **nur dieses Plugin** aktiv (sonst malen fremde Ribbon-Icons und Sidebars in jedes Bild), helles Theme, ruhiger Kern-Plugin-Satz.
 
-**Nichts Privates.** Der GUI-Smoke fährt gegen ein Modell aus dem echten Vault des
-Maintainers; für Bilder in einem öffentlichen README geht das nicht.
+**Nichts Privates.** Der GUI-Smoke fährt gegen ein Modell aus dem echten Vault des Maintainers; für Bilder in einem öffentlichen README geht das nicht.

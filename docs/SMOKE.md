@@ -1,8 +1,6 @@
 # GUI-Smoke — 3d-codeblocks
 
-Manuelle Prüfung in einem echten Vault. Unit-Tests decken die Rechenlogik und den
-Lebenszyklus ab, aber nicht WebGL, nicht Obsidians Live-Preview-Verhalten und nicht das
-Theme — das hier ist das Gate dafür (vault-crews-Lesson: Live-Smoke ist Pflicht).
+Manuelle Prüfung in einem echten Vault. Unit-Tests decken die Rechenlogik und den Lebenszyklus ab, aber nicht WebGL, nicht Obsidians Live-Preview-Verhalten und nicht das Theme — das hier ist das Gate dafür (vault-crews-Lesson: Live-Smoke ist Pflicht).
 
 **Datum:** ______  **Obsidian-Version:** ______  **Plugin-Version:** Unreleased (view memory, auf 0.1.2)
 
@@ -13,16 +11,12 @@ npm run build
 OBSIDIAN_PLUGIN_DIR="<vault>/.obsidian/plugins/3d-codeblocks" npm run deploy
 ```
 
-Testdateien: mindestens eine GLB und eine STL im Vault. Für Punkt 9 zusätzlich eine
-Draco-komprimierte GLB (z. B. mit `gltf-transform draco in.glb out.glb`).
+Testdateien: mindestens eine GLB und eine STL im Vault. Für Punkt 9 zusätzlich eine Draco-komprimierte GLB (z. B. mit `gltf-transform draco in.glb out.glb`).
 
 ## Checkliste
 
 > [!success] Seit 2026-08-14 automatisiert — `npm run smoke:gui -- --section basis`
-> Die Punkte 1–10 und „Zusätzlich zu beobachten" fährt der CDP-Treiber
-> (`scripts/gui-smoke.ts`, Abschnitt `basis`) gegen ein laufendes Obsidian:
-> **15 Prüfpunkte, 37/37 im Gesamtlauf.** Von Hand abzuhaken ist hier nichts mehr; die
-> Beschreibungen bleiben stehen, weil sie begründen, was jeder Punkt prüft.
+> Die Punkte 1–10 und „Zusätzlich zu beobachten" fährt der CDP-Treiber (`scripts/gui-smoke.ts`, Abschnitt `basis`) gegen ein laufendes Obsidian: **15 Prüfpunkte, 37/37 im Gesamtlauf.** Von Hand abzuhaken ist hier nichts mehr; die Beschreibungen bleiben stehen, weil sie begründen, was jeder Punkt prüft.
 >
 > | Punkt | Prüfpunkte im Treiber |
 > |---|---|
@@ -44,83 +38,30 @@ Draco-komprimierte GLB (z. B. mit `gltf-transform draco in.glb out.glb`).
 > | Zusätzlich: Beleuchtung | B17 — die drei `lighting`-Zustände erzeugen drei verschiedene Bildhashes (Gegenprobe 2026-08-30: totgelegtes `applyLighting()` → drei identische) |
 > | Zusätzlich: Popout | nicht automatisiert — ein Popout ist ein eigenes CDP-Target |
 >
-> **Eine dritte Voraussetzung stellt der Treiber selbst her** (neben Fensterfokus und
-> Plugin-Reload): `autoRotate` **muss aus sein**. Mit Selbstdrehung wird „Drehen bewegt
-> die Kamera" grün, ohne dass die Maus etwas bewirkt hätte, und „Doppelklick setzt
-> zurück" rot, obwohl er es tut — genau das meldete der erste Lauf im outpost-Vault.
+> **Eine dritte Voraussetzung stellt der Treiber selbst her** (neben Fensterfokus und Plugin-Reload): `autoRotate` **muss aus sein**. Mit Selbstdrehung wird „Drehen bewegt die Kamera" grün, ohne dass die Maus etwas bewirkt hätte, und „Doppelklick setzt zurück" rot, obwohl er es tut — genau das meldete der erste Lauf im outpost-Vault.
 >
-> **Gegenprobe (2026-08-14):** Doppelklick-Reset stillgelegt → nur B5 rot; Theme-Nachziehen
-> stillgelegt → nur B7 rot; Verdrängung im Kontext-Budget stillgelegt → B11 und B12 rot,
-> B10 zu Recht grün. Der Abschnitt misst also, was er behauptet.
+> **Gegenprobe (2026-08-14):** Doppelklick-Reset stillgelegt → nur B5 rot; Theme-Nachziehen stillgelegt → nur B7 rot; Verdrängung im Kontext-Budget stillgelegt → B11 und B12 rot, B10 zu Recht grün. Der Abschnitt misst also, was er behauptet.
 >
-> **B5 war vom 2026-09-03 bis Welle 6 (2026-09-17) bekannt rot.** Ursache (gemessen
-> 2026-09-03): der Erst-Fit lief gegen die noch nicht endgültige Blockbreite (614px,
-> `aspect ≥ 1`), danach verschmälerte Obsidians Layout auf 314px (`aspect 0.79`) — `resize()`
-> zog dabei nur `camera.aspect` nach, nie die Kameraposition. Fix (Welle 6,
-> `src/viewer/viewport.ts`): der Fit wird ans erste STABILE Layout gebunden, nicht an
-> `resize()` weitergeflickt — `resize()` wiederholt denselben Fit an der jeweils aktuellen
-> Größe, solange zwei aufeinanderfolgende Aufrufe noch unterschiedliche Größen melden, und
-> hört auf, sobald sie übereinstimmen ODER der Nutzer die Kamera nachweislich selbst bewegt
-> hat (`userMoved`, echte Positions-/Zieländerung auf `end`, nicht nur `start`). Damit bleibt
-> B6 (Kamera bewegt sich bei einem SPÄTEREN Split-Resize nicht) unverändert grün. Task
-> [[GUI-Smoke B5 rot — Doppelklick-Reset landet auf distance 1]].
+> **B5 war vom 2026-09-03 bis Welle 6 (2026-09-17) bekannt rot.** Ursache (gemessen 2026-09-03): der Erst-Fit lief gegen die noch nicht endgültige Blockbreite (614px, `aspect ≥ 1`), danach verschmälerte Obsidians Layout auf 314px (`aspect 0.79`) — `resize()` zog dabei nur `camera.aspect` nach, nie die Kameraposition. Fix (Welle 6, `src/viewer/viewport.ts`): der Fit wird ans erste STABILE Layout gebunden, nicht an `resize()` weitergeflickt — `resize()` wiederholt denselben Fit an der jeweils aktuellen Größe, solange zwei aufeinanderfolgende Aufrufe noch unterschiedliche Größen melden, und hört auf, sobald sie übereinstimmen ODER der Nutzer die Kamera nachweislich selbst bewegt hat (`userMoved`, echte Positions-/Zieländerung auf `end`, nicht nur `start`). Damit bleibt B6 (Kamera bewegt sich bei einem SPÄTEREN Split-Resize nicht) unverändert grün. Task [[GUI-Smoke B5 rot — Doppelklick-Reset landet auf distance 1]].
 
 > [!check] Durchlauf 2026-08-22 — **16/16 grün** nach dem Kit-0.27.0-Vendoring (Obsidian 1.13.7, outpost-worldbuilding)
-> Gegen `weltmodell/3d/turm.gltf`, auf dem gemergten Stand `dbdddb0` — dem ersten, in dem
-> `src/core/settings-types.ts` seine Feldprüfung nicht mehr selbst mitbringt, sondern
-> `validateSettings` aus `src/vendor/kit/settings_schema.ts` benutzt. Der Abschnitt ist damit
-> auch gegen die Naht zum Host bestätigt, nicht nur unter vitest.
+> Gegen `weltmodell/3d/turm.gltf`, auf dem gemergten Stand `dbdddb0` — dem ersten, in dem `src/core/settings-types.ts` seine Feldprüfung nicht mehr selbst mitbringt, sondern `validateSettings` aus `src/vendor/kit/settings_schema.ts` benutzt. Der Abschnitt ist damit auch gegen die Naht zum Host bestätigt, nicht nur unter vitest.
 >
-> **Was hier belegt werden musste, weil es der teuerste Irrtum dieser Merge-Runde war:** dass
-> überhaupt der neue Code gemessen wurde. `npm run deploy` ist **kein** Reload — Obsidian lädt
-> die kopierte `main.js` erst beim Aktivieren des Plugins, und die Manifest-Version verrät den
-> Unterschied nicht (in `local-image-generator` meldete der erste Lauf am 2026-08-21 deshalb
-> 15/16 gegen den alten Code). Hier ist die Falle *strukturell* ausgeschlossen statt gehofft:
-> deployt um 19:47:19, Obsidian-Prozess **danach** gestartet (19:48:28) — die App war beim
-> Schreiben beendet, kann also nichts Älteres im Speicher haben —, und die Datei im Vault ist
-> byte-identisch mit dem Repo-Build. Dazu der Deploy-Exitcode 0 (Lesson 2026-08-14: ein
-> abgebrochener Deploy hinterlässt den alten `main.js` und der Lauf meldet trotzdem grün).
+> **Was hier belegt werden musste, weil es der teuerste Irrtum dieser Merge-Runde war:** dass überhaupt der neue Code gemessen wurde. `npm run deploy` ist **kein** Reload — Obsidian lädt die kopierte `main.js` erst beim Aktivieren des Plugins, und die Manifest-Version verrät den Unterschied nicht (in `local-image-generator` meldete der erste Lauf am 2026-08-21 deshalb 15/16 gegen den alten Code). Hier ist die Falle *strukturell* ausgeschlossen statt gehofft: deployt um 19:47:19, Obsidian-Prozess **danach** gestartet (19:48:28) — die App war beim Schreiben beendet, kann also nichts Älteres im Speicher haben —, und die Datei im Vault ist byte-identisch mit dem Repo-Build. Dazu der Deploy-Exitcode 0 (Lesson 2026-08-14: ein abgebrochener Deploy hinterlässt den alten `main.js` und der Lauf meldet trotzdem grün).
 >
-> **Zwei Voraussetzungen, die der Treiber selbst erzwingt und die diesmal beide griffen:** Der
-> Debug-Port existiert nur, wenn Obsidian damit *gestartet* wurde — ein `open -a Obsidian --args`
-> direkt nach `osascript -e 'quit app "Obsidian"'` läuft ins Leere, weil das Beenden noch nicht
-> durch ist und `open` die sterbende Instanz trifft; der zweite Anlauf greift. Und bei mehreren
-> offenen Fenstern bricht der Treiber mit Ansage ab und verlangt `--vault <name>`, statt still
-> das falsche Fenster zu messen.
+> **Zwei Voraussetzungen, die der Treiber selbst erzwingt und die diesmal beide griffen:** Der Debug-Port existiert nur, wenn Obsidian damit *gestartet* wurde — ein `open -a Obsidian --args` direkt nach `osascript -e 'quit app "Obsidian"'` läuft ins Leere, weil das Beenden noch nicht durch ist und `open` die sterbende Instanz trifft; der zweite Anlauf greift. Und bei mehreren offenen Fenstern bricht der Treiber mit Ansage ab und verlangt `--vault <name>`, statt still das falsche Fenster zu messen.
 
 > [!check] Durchlauf 2026-08-19 — **16/16 grün** (Obsidian 1.13.7, outpost-worldbuilding)
-> Zweimal in Folge, gegen `weltmodell/3d/ug2.gltf`. **Damit ist ein drei Tage alter Irrtum
-> erledigt:** B13/B14/B15 wurden seit dem 2026-08-15 als rot geführt, B15 sogar mit einer
-> Begründung am Prüfling („bei unbekanntem Schlüssel versteckt das Plugin das Modell").
-> Alle drei sind grün, und `docs/images/unknown-key.png` zeigt genau den Zustand, den B15
-> verlangt — Meldung *und* Modell. Am Plugin hat sich seit dem 15.08. nichts geändert; die
-> Rot-Meldung stammte also aus einem Lauf, dessen Umstände nicht festgehalten wurden.
+> Zweimal in Folge, gegen `weltmodell/3d/ug2.gltf`. **Damit ist ein drei Tage alter Irrtum erledigt:** B13/B14/B15 wurden seit dem 2026-08-15 als rot geführt, B15 sogar mit einer Begründung am Prüfling („bei unbekanntem Schlüssel versteckt das Plugin das Modell"). Alle drei sind grün, und `docs/images/unknown-key.png` zeigt genau den Zustand, den B15 verlangt — Meldung *und* Modell. Am Plugin hat sich seit dem 15.08. nichts geändert; die Rot-Meldung stammte also aus einem Lauf, dessen Umstände nicht festgehalten wurden.
 >
-> **Gegenprobe (2026-08-19):** die drei Fehlermeldungen stillgelegt (`missing-file` und
-> `unsupported-format` auf `SILENT`, das `warnings.push` für den unbekannten Schlüssel
-> entfernt) → **genau B13, B14, B15 rot**, die anderen dreizehn grün. Deploy-Exitcode 0
-> geprüft, bevor der Lauf startete.
+> **Gegenprobe (2026-08-19):** die drei Fehlermeldungen stillgelegt (`missing-file` und `unsupported-format` auf `SILENT`, das `warnings.push` für den unbekannten Schlüssel entfernt) → **genau B13, B14, B15 rot**, die anderen dreizehn grün. Deploy-Exitcode 0 geprüft, bevor der Lauf startete.
 >
-> **Und ein Mangel im Treiber, den nur die Gegenprobe zeigte:** im selben Lauf fiel **B6**
-> mit um, obwohl die Mutation nichts mit Layout zu tun hat — `CSS 698→362px · Puffer
-> 1396→1396px`. Der Punkt wartete auf die **CSS-Breite**, behauptet aber etwas über den
-> **Renderer-Puffer**, den der `ResizeObserver` erst im Frame danach schreibt. Er wartet
-> jetzt auf beide Größen. Ein sporadisch roter Prüfpunkt ist teurer als ein fehlender:
-> man sucht den Defekt im Plugin.
+> **Und ein Mangel im Treiber, den nur die Gegenprobe zeigte:** im selben Lauf fiel **B6** mit um, obwohl die Mutation nichts mit Layout zu tun hat — `CSS 698→362px · Puffer 1396→1396px`. Der Punkt wartete auf die **CSS-Breite**, behauptet aber etwas über den **Renderer-Puffer**, den der `ResizeObserver` erst im Frame danach schreibt. Er wartet jetzt auf beide Größen. Ein sporadisch roter Prüfpunkt ist teurer als ein fehlender: man sucht den Defekt im Plugin.
 
 > [!warning] Durchlauf 2026-08-30 — **12/17** (Obsidian 1.13.7, Staging-Vault `3d-codeblocks`)
-> Anlass war die Beleuchtungs-Arbeit (Roadmap S2). Drei Dinge sind dabei angefallen, und
-> nur eines davon ist ein Ergebnis am Plugin.
+> Anlass war die Beleuchtungs-Arbeit (Roadmap S2). Drei Dinge sind dabei angefallen, und nur eines davon ist ein Ergebnis am Plugin.
 >
-> ✅ **B18 ist neu (2026-09-03): mehrteiliges glTF.** Der Fall, den S1 gebaut hat und der
-> bis dahin in der GUI ungeprüft war — `.gltf` mit einer `.bin` daneben, die Form, die jeder
-> Blender-Export erzeugt. Geprüft wird, dass three die Nebendatei **im Vault** findet: ohne
-> den Resolver (`src/obsidian/gltf-resources.ts`) sucht der `LoadingManager` sie gegen die
-> App-Wurzel. Der Treiber stellt sein Material selbst her — er lagert den eingebetteten
-> data-URI-Buffer des vorhandenen Prüfmodells in eine echte `.bin` aus —, statt vom Fixture
-> abzuhängen; sonst liefe der Punkt nur im Staging-Vault und würde anderswo still
-> übersprungen (dieselbe Entscheidung wie bei B16/STL).
-> **Nachtrag zur Bilanz (2026-10-04, abends, Build `c7d3345` plus Treiber-Härtung):** Abschnittsweise je frischem Prozess gegen einen eigenen Wegwerf-Vault `3d-codeblocks-smoke` (der Staging-Vault `3d-codeblocks` war in der regulären Instanz offen): Aktiver Block 9 grün · Ansicht merken 15 grün, 1 übersprungen · Basis 19 grün, 3 übersprungen · Datei-nativer Ausbau 18 grün · shapes-Dateiansicht 12 grün, 1 übersprungen (SH13 bis SH15b neu) · Prompt-Panel 11 grün (PP1–PP10) · Edit mode 9 grün, 3 übersprungen · Kameras 8 grün · Klick-Sturm 4 grün; 0 rot, 0 nichts gemessen. Das Prompt-Panel lief in sechs Anläufen mit dem letzten Stand dreimal vollständig grün, einmal in der Serie und zweimal einzeln; in einem Anlauf von dreien blieb es bei 7 grün · 1 rot · 3 nichts gemessen (PP5, PP7, PP8, PP9 hängen am Lesemodus-Baum): ungeklärte Instabilität der Zweitinstanz, siehe die Fallen unten.
+> ✅ **B18 ist neu (2026-09-03): mehrteiliges glTF.** Der Fall, den S1 gebaut hat und der bis dahin in der GUI ungeprüft war — `.gltf` mit einer `.bin` daneben, die Form, die jeder Blender-Export erzeugt. Geprüft wird, dass three die Nebendatei **im Vault** findet: ohne den Resolver (`src/obsidian/gltf-resources.ts`) sucht der `LoadingManager` sie gegen die App-Wurzel. Der Treiber stellt sein Material selbst her — er lagert den eingebetteten data-URI-Buffer des vorhandenen Prüfmodells in eine echte `.bin` aus —, statt vom Fixture abzuhängen; sonst liefe der Punkt nur im Staging-Vault und würde anderswo still übersprungen (dieselbe Entscheidung wie bei B16/STL). **Nachtrag zur Bilanz (2026-10-04, abends, Build `c7d3345` plus Treiber-Härtung):** Abschnittsweise je frischem Prozess gegen einen eigenen Wegwerf-Vault `3d-codeblocks-smoke` (der Staging-Vault `3d-codeblocks` war in der regulären Instanz offen): Aktiver Block 9 grün · Ansicht merken 15 grün, 1 übersprungen · Basis 19 grün, 3 übersprungen · Datei-nativer Ausbau 18 grün · shapes-Dateiansicht 12 grün, 1 übersprungen (SH13 bis SH15b neu) · Prompt-Panel 11 grün (PP1–PP10) · Edit mode 9 grün, 3 übersprungen · Kameras 8 grün · Klick-Sturm 4 grün; 0 rot, 0 nichts gemessen. Das Prompt-Panel lief in sechs Anläufen mit dem letzten Stand dreimal vollständig grün, einmal in der Serie und zweimal einzeln; in einem Anlauf von dreien blieb es bei 7 grün · 1 rot · 3 nichts gemessen (PP5, PP7, PP8, PP9 hängen am Lesemodus-Baum): ungeklärte Instabilität der Zweitinstanz, siehe die Fallen unten.
 
 **Zusätzliche Fallen dieses Nachtrags (alle gemessen):**
 - Ein verdecktes Fenster (anderer Space, andere App im Vordergrund) rendert den Lesemodus nicht: `visibilityState` hidden, 0 Bilder je Sekunde. `requireVisible` (Stufe 1b) meldete „genügte“, und das Fenster fiel danach auf hidden zurück. Der Treiber prüft deshalb vor jeder Block-Notiz neu und holt das Fenster im Zweifel mit show/moveTop/focus.
@@ -134,36 +75,18 @@ Draco-komprimierte GLB (z. B. mit `gltf-transform draco in.glb out.glb`).
 **Endbilanz der Spitze (2026-10-04, abends, Quellstand `f26bea8` plus Treiber, Wegwerf-Vault, jeder Abschnitt in frischem Prozess):** Aktiver Block 9 grün · Ansicht merken 15 grün, 1 übersprungen · Basis 19 grün, 3 übersprungen · Datei-nativer Ausbau 18 grün · shapes-Dateiansicht 14 grün, 1 übersprungen (SH13 bis SH17) · Prompt-Panel 12 grün (PP1–PP11) · Edit mode 9 grün, 3 übersprungen · Kameras 8 grün · Klick-Sturm 4 grün. Summe 108 grün · 0 rot · 8 übersprungen · 0 nichts gemessen. Gegenproben mit dem `styles.css` von vor den Fixes: SH16 rot (Editor 762,7 px statt 115 px bei fünf Zeilen), SH17 rot (im Fokus Outline dotted 1 px, Randfarbe wechselt nicht), PP11 rot (Statuszeile überlagert die Beschriftung, Stream 18 px, Apply und Discard außerhalb des Fensters). PP11 misst bei 640 px Fensterhöhe: bei Fenster 1024×800 blieb der Punkt mit dem alten CSS grün, weil der Inhalt noch passte. Realprobe gegen das echte LM Studio (qwen3.8-27b-splash): Antwortzeiten 1,8 bis 3,7 s bis zum ersten Antwort-Token, 3,5 bis 37 s bis zur letzten, alle Antworten gültig.
 
 **Gegenprobe:** die `.bin` nach dem Schreiben gelöscht → **nur B18 rot**
-> („nichts gezeichnet — die .bin wurde nicht gefunden oder nicht geladen"). Danach
-> zurückgebaut, voller Lauf **65/65**.
+> („nichts gezeichnet — die .bin wurde nicht gefunden oder nicht geladen"). Danach zurückgebaut, voller Lauf **65/65**.
 >
 > > ✅ **B17 AUFGEKLÄRT am 2026-09-03 — es war B8, nicht die Beleuchtung** (`2234376`).
-> B8 verschiebt den ersten Knoten der Prüfmodell-Kopie um `+25/+15` und nahm das nie
-> zurück. Jeder folgende Prüfpunkt lief gegen ein Modell, dessen erster Knoten 25 Einheiten
-> neben dem Rest steht; der Auto-Fit passt darauf korrekt ein — auf eine Box mit Radius ~24
-> statt ~5 (`bounds` bis `(29,15,3.1)`, Blickziel `(12.5,7.5,0)`). Das eigentliche Modell
-> ist dann ein Fleck am Bildrand: `coverage 3` gegen die geforderten 5. **Das erklärt, warum
-> B17 isoliert grün und im Lauf rot war.** Gefunden, indem der Viewport nach seiner eigenen
-> Bounding-Box gefragt wurde statt nach dem Bild. Gegenprobe: `applyLighting()` totgelegt →
-> drei identische Hashes, nur B17 rot.
+> B8 verschiebt den ersten Knoten der Prüfmodell-Kopie um `+25/+15` und nahm das nie zurück. Jeder folgende Prüfpunkt lief gegen ein Modell, dessen erster Knoten 25 Einheiten neben dem Rest steht; der Auto-Fit passt darauf korrekt ein — auf eine Box mit Radius ~24 statt ~5 (`bounds` bis `(29,15,3.1)`, Blickziel `(12.5,7.5,0)`). Das eigentliche Modell ist dann ein Fleck am Bildrand: `coverage 3` gegen die geforderten 5. **Das erklärt, warum B17 isoliert grün und im Lauf rot war.** Gefunden, indem der Viewport nach seiner eigenen Bounding-Box gefragt wurde statt nach dem Bild. Gegenprobe: `applyLighting()` totgelegt → drei identische Hashes, nur B17 rot.
 >
-> ⚠️ **Merksatz für neue Prüfpunkte:** wer den Prüfling verändert, stellt ihn wieder her —
-> sonst erbt jeder folgende Punkt den Zustand, und der Befund erscheint irgendwo anders.
+> ⚠️ **Merksatz für neue Prüfpunkte:** wer den Prüfling verändert, stellt ihn wieder her — sonst erbt jeder folgende Punkt den Zustand, und der Befund erscheint irgendwo anders.
 >
-> **1. (historisch) B17 ist neu und grün — aber nicht aus diesem Lauf.** Im Treiber-Durchlauf meldete er
-> „kein Bild"; belastbar wurde er erst **isoliert** gemessen: `off`/`faithful`/`contrast`
-> liefern drei verschiedene Bildhashes (`#3745294529` · `#2406501078` · `#78492787`).
-> **Gegenprobe:** `applyLighting()` mit einem `return;` totgelegt → **alle drei Hashes
-> identisch**, und zwar exakt der `off`-Wert. Der Punkt misst also seinen Gegenstand.
+> **1. (historisch) B17 ist neu und grün — aber nicht aus diesem Lauf.** Im Treiber-Durchlauf meldete er „kein Bild"; belastbar wurde er erst **isoliert** gemessen: `off`/`faithful`/`contrast` liefern drei verschiedene Bildhashes (`#3745294529` · `#2406501078` · `#78492787`).
 >
-> ✅ **AUFGEKLÄRT am 2026-09-03 — die Ursache war der Prüfpunkt, nicht das Plugin.** Der
-> Treiber suchte die Fehlerblöcke mit `document.querySelectorAll(".tdcb-block")`, also im
-> **ganzen Dokument**. Obsidian hält aber beide Ansichten derselben Notiz im DOM: die
-> Live-Preview-Fassung im `markdown-source-view` (unsichtbar, `0x0`, ohne Canvas und ohne
-> Meldung) und die gerenderte im `markdown-preview-view`. Jeder Block existierte damit
-> **zweimal**, und `.find()` nahm den ersten — den leeren. Gemessen mit einer
-> Instrumentierung, die den Zustand **während** des Laufs protokolliert (Ahnenpfad,
-> `offsetParent`, Größe je Block):
+> **Gegenprobe:** `applyLighting()` mit einem `return;` totgelegt → **alle drei Hashes identisch**, und zwar exakt der `off`-Wert. Der Punkt misst also seinen Gegenstand.
+>
+> ✅ **AUFGEKLÄRT am 2026-09-03 — die Ursache war der Prüfpunkt, nicht das Plugin.** Der Treiber suchte die Fehlerblöcke mit `document.querySelectorAll(".tdcb-block")`, also im **ganzen Dokument**. Obsidian hält aber beide Ansichten derselben Notiz im DOM: die Live-Preview-Fassung im `markdown-source-view` (unsichtbar, `0x0`, ohne Canvas und ohne Meldung) und die gerenderte im `markdown-preview-view`. Jeder Block existierte damit **zweimal**, und `.find()` nahm den ersten — den leeren. Gemessen mit einer Instrumentierung, die den Zustand **während** des Laufs protokolliert (Ahnenpfad, `offsetParent`, Größe je Block):
 >
 > | # | Titel | sichtbar | Canvas | Container |
 > |---|---|---|---|---|
@@ -172,81 +95,40 @@ Draco-komprimierte GLB (z. B. mit `gltf-transform draco in.glb out.glb`).
 >
 > Die Blöcke 4–6 trugen alle korrekten Meldungen. **Das Plugin war nie beteiligt.**
 >
-> **Das erklärt auch, warum dieselben Punkte am 2026-08-19 im outpost-Vault grün waren:**
-> dort steht `livePreview: false`, im Legacy-Quelltextmodus rendert Obsidian den Codeblock
-> im Source-View gar nicht — es gibt keine Doppelung. Die „Umgebung", die man seit dem
-> 30.08. verdächtigte, war genau diese eine Einstellung.
+> **Das erklärt auch, warum dieselben Punkte am 2026-08-19 im outpost-Vault grün waren:** dort steht `livePreview: false`, im Legacy-Quelltextmodus rendert Obsidian den Codeblock im Source-View gar nicht — es gibt keine Doppelung. Die „Umgebung", die man seit dem 30.08. verdächtigte, war genau diese eine Einstellung.
 >
-> **Der Fix ist ein Scope**, kein neues Verfahren: `.markdown-preview-view` als Wurzel, wie
-> es B10–B12 längst tun. **Gegenprobe (2026-09-03):** die beiden Meldungen in
-> `view-model.ts` durch `"GEGENPROBE"` ersetzt → **nur B13 und B14 rot**, mit genau diesem
-> Text im Ergebnis; B15 blieb grün (sein Hinweis kommt aus anderer Quelle). Danach
-> zurückgebaut → 15/17.
+> **Der Fix ist ein Scope**, kein neues Verfahren: `.markdown-preview-view` als Wurzel, wie es B10–B12 längst tun. **Gegenprobe (2026-09-03):** die beiden Meldungen in `view-model.ts` durch `"GEGENPROBE"` ersetzt → **nur B13 und B14 rot**, mit genau diesem Text im Ergebnis; B15 blieb grün (sein Hinweis kommt aus anderer Quelle). Danach zurückgebaut → 15/17.
 >
-> ⚠️ **Was das über die Fehlersuche sagt:** die Vermutung „etwas im Ablauf vergiftet den
-> Zustand" war die ganze Zeit falsch, und sie war **plausibel** — fünf Punkte kippen
-> gemeinsam, das sieht nach einem gemeinsamen Zustand aus. Es war stattdessen ein
-> gemeinsamer *Selektor*. Beantwortet hat es keine Theorie, sondern eine Messung, die
-> ausdruckt, **wo** die gefundenen Elemente im Baum hängen.
+> ⚠️ **Was das über die Fehlersuche sagt:** die Vermutung „etwas im Ablauf vergiftet den Zustand" war die ganze Zeit falsch, und sie war **plausibel** — fünf Punkte kippen gemeinsam, das sieht nach einem gemeinsamen Zustand aus. Es war stattdessen ein gemeinsamer *Selektor*. Beantwortet hat es keine Theorie, sondern eine Messung, die ausdruckt, **wo** die gefundenen Elemente im Baum hängen.
 >
-> **2. (historisch) B13–B16 sind rot, und die Ursache ist offen.** Was belegt ist: sie kommen **nicht**
-> von der Beleuchtungs-Arbeit. Der Nachweis war eine **Baseline** — derselbe Treiber gegen
-> den `main`-Stand, also ohne die Änderung. Ergebnis Zeichen für Zeichen identisch: 12/17,
-> dieselben fünf rot. Ohne diese Baseline wäre die Suche im neuen Code gelandet.
-> ⚠️ Am 2026-08-19 waren dieselben Punkte im outpost-Vault **grün**, inklusive Gegenprobe.
-> Die Variable ist also die Umgebung, nicht der Code — wie schon beim Irrtum vom 15.08.
+> **2. (historisch) B13–B16 sind rot, und die Ursache ist offen.** Was belegt ist: sie kommen **nicht** von der Beleuchtungs-Arbeit. Der Nachweis war eine **Baseline** — derselbe Treiber gegen den `main`-Stand, also ohne die Änderung. Ergebnis Zeichen für Zeichen identisch: 12/17, dieselben fünf rot. Ohne diese Baseline wäre die Suche im neuen Code gelandet. ⚠️ Am 2026-08-19 waren dieselben Punkte im outpost-Vault **grün**, inklusive Gegenprobe. Die Variable ist also die Umgebung, nicht der Code — wie schon beim Irrtum vom 15.08.
 >
-> **3. Ein Irrtum, der hierher gehört, weil er sich sonst wiederholt.** Zwischenzeitlich
-> stand hier die Erklärung, ein früherer Abschnitt setze `viewMode` auf `on-click` und
-> nehme ihn nicht zurück. **Falsch:** `sectionBasics` setzt ihn in Zeile ~1156 auf
-> `immediate`. Gesehen wurde der Zustand **nach** dem Lauf — der Treiber stellt im `finally`
-> den Vault-Zustand wieder her. Ein Diagnoseskript, das *nach* dem Prüfling läuft, misst
-> nicht, was der Prüfling gesehen hat. Der Fehler war nicht die Beobachtung, sondern die
-> dazuerfundene Ursache: genau das Muster, vor dem der Eintrag vom 2026-08-19 warnt.
+> **3. Ein Irrtum, der hierher gehört, weil er sich sonst wiederholt.** Zwischenzeitlich stand hier die Erklärung, ein früherer Abschnitt setze `viewMode` auf `on-click` und nehme ihn nicht zurück. **Falsch:** `sectionBasics` setzt ihn in Zeile ~1156 auf `immediate`. Gesehen wurde der Zustand **nach** dem Lauf — der Treiber stellt im `finally` den Vault-Zustand wieder her. Ein Diagnoseskript, das *nach* dem Prüfling läuft, misst nicht, was der Prüfling gesehen hat. Der Fehler war nicht die Beobachtung, sondern die dazuerfundene Ursache: genau das Muster, vor dem der Eintrag vom 2026-08-19 warnt.
 >
 > **Was aus dem Lauf blieb — zwei Härtungen am Treiber:**
-> - **Build-Guard** (`assertDeployedBuildMatches`): Der Treiber deployt nicht, er hängt sich
->   an ein laufendes Obsidian. Gemessen an diesem Tag lag im Staging-Vault ein Build vom
->   **15.08.** (666.980 Bytes) gegen 696.246 im Repo — **beide `0.3.1`**, also für jede
->   Versionsprüfung unsichtbar. Zwei Wochen Änderungen fehlten in jedem Lauf, der sie zu
->   prüfen glaubte. Der Guard bricht jetzt ab und nennt die Deploy-Zeile.
-> - **B17 stellt seine Vorbedingung selbst her** (`viewMode`), statt sie von fünfhundert
->   Zeilen weiter oben zu erben. Belegt an einem eigenen Fall: das isolierte Messskript
->   erbte `on-click` aus der `data.json` des Vaults und meldete dreimal „kein Bild" — jeder
->   Block eine Klickfläche statt eines Canvas, **ohne Fehlermeldung**.
+> - **Build-Guard** (`assertDeployedBuildMatches`): Der Treiber deployt nicht, er hängt sich an ein laufendes Obsidian. Gemessen an diesem Tag lag im Staging-Vault ein Build vom **15.08.** (666.980 Bytes) gegen 696.246 im Repo — **beide `0.3.1`**, also für jede Versionsprüfung unsichtbar. Zwei Wochen Änderungen fehlten in jedem Lauf, der sie zu prüfen glaubte. Der Guard bricht jetzt ab und nennt die Deploy-Zeile.
+> - **B17 stellt seine Vorbedingung selbst her** (`viewMode`), statt sie von fünfhundert Zeilen weiter oben zu erben. Belegt an einem eigenen Fall: das isolierte Messskript erbte `on-click` aus der `data.json` des Vaults und meldete dreimal „kein Bild" — jeder Block eine Klickfläche statt eines Canvas, **ohne Fehlermeldung**.
 
-- [ ] **1. Grundfall** — Block mit gültiger GLB rendert; Orbit (linke Maustaste), Zoom
-      (Rad) und Pan (rechte Maustaste) funktionieren.
+- [ ] **1. Grundfall** — Block mit gültiger GLB rendert; Orbit (linke Maustaste), Zoom (Rad) und Pan (rechte Maustaste) funktionieren.
 - [ ] **2. Kamera zurücksetzen** — Doppelklick setzt die Ansicht zurück.
-- [ ] **3. Mehrere Blöcke** — Note mit fünf 3D-Blöcken: flüssiges Scrollen, kein Block
-      wird schwarz, Lüfter bleibt ruhig (Aktivitätsanzeige beobachten).
-- [ ] **4. Regenerierung** — Datei extern neu erzeugen (Skript/Export). Die Ansicht
-      aktualisiert sich ohne Obsidian-Neustart.
-- [ ] **5. Theme** — hell ↔ dunkel umschalten: Hintergrund und STL-Material folgen
-      sofort, ohne die Note neu zu öffnen.
-- [ ] **6. Layout** — Pane-Breite ändern und die Note im Split öffnen: der Viewport
-      skaliert korrekt mit.
-- [ ] **7. Kein Leck** — im Live Preview *innerhalb* des Blocks tippen (mehrere
-      Sekunden). Speicherverbrauch bleibt stabil, keine verwaisten Canvas im
-      DevTools-Elementbaum.
-- [ ] **8. Klick-Modus** — Setting auf „Still image, activate on click": Standbild
-      erscheint, Klick aktiviert den Viewport.
+- [ ] **3. Mehrere Blöcke** — Note mit fünf 3D-Blöcken: flüssiges Scrollen, kein Block wird schwarz, Lüfter bleibt ruhig (Aktivitätsanzeige beobachten).
+- [ ] **4. Regenerierung** — Datei extern neu erzeugen (Skript/Export). Die Ansicht aktualisiert sich ohne Obsidian-Neustart.
+- [ ] **5. Theme** — hell ↔ dunkel umschalten: Hintergrund und STL-Material folgen sofort, ohne die Note neu zu öffnen.
+- [ ] **6. Layout** — Pane-Breite ändern und die Note im Split öffnen: der Viewport skaliert korrekt mit.
+- [ ] **7. Kein Leck** — im Live Preview *innerhalb* des Blocks tippen (mehrere Sekunden). Speicherverbrauch bleibt stabil, keine verwaisten Canvas im DevTools-Elementbaum.
+- [ ] **8. Klick-Modus** — Setting auf „Still image, activate on click": Standbild erscheint, Klick aktiviert den Viewport.
 - [ ] **9. Fehlerfälle** — je die richtige Meldung:
       - [ ] fehlende Datei → „File not found: <pfad>"
       - [ ] falsche Endung (`.fbx`) → „Unsupported format …"
       - [ ] Draco-GLB → „Compressed glTF is not supported …"
-      - [ ] Tippfehler-Schlüssel (`heigth: 400`) → Hinweis unter dem Viewport, Modell
-            wird trotzdem angezeigt
+      - [ ] Tippfehler-Schlüssel (`heigth: 400`) → Hinweis unter dem Viewport, Modell wird trotzdem angezeigt
 - [ ] **10. STL** — lädt und ist in hellem wie dunklem Theme gut sichtbar.
 
 ## Zusätzlich zu beobachten
 
-- [ ] **Popout-Fenster** — Note in ein eigenes Fenster ziehen: der Viewport rendert
-      weiter (rAF hängt am Fenster des Containers, nicht am Haupt-Window).
-- [ ] **Kontext-Budget** — „Maximum live 3D views" auf 2 stellen, Note mit fünf Blöcken
-      durchscrollen: ältere Ansichten werden zu Standbildern statt schwarz zu werden.
-- [ ] **Poster-Qualität** — das eingefrorene Standbild zeigt das Modell, nicht eine
-      leere Fläche (falls doch: `preserveDrawingBuffer` in `viewer/viewport.ts` prüfen).
+- [ ] **Popout-Fenster** — Note in ein eigenes Fenster ziehen: der Viewport rendert weiter (rAF hängt am Fenster des Containers, nicht am Haupt-Window).
+- [ ] **Kontext-Budget** — „Maximum live 3D views" auf 2 stellen, Note mit fünf Blöcken durchscrollen: ältere Ansichten werden zu Standbildern statt schwarz zu werden.
+- [ ] **Poster-Qualität** — das eingefrorene Standbild zeigt das Modell, nicht eine leere Fläche (falls doch: `preserveDrawingBuffer` in `viewer/viewport.ts` prüfen).
 
 ## Datei-nativer Ausbau (2026-07-24)
 
@@ -262,34 +144,21 @@ Draco-komprimierte GLB (z. B. mit `gltf-transform draco in.glb out.glb`).
 > | Koexistenz | F10 (Codeblock und Embed in derselben Notiz) |
 > | Theme in Embed/gltf-Block | F11 (beide Wege folgen hell↔dunkel, am Pixel gemessen) |
 >
-> **Was der Lauf dabei gelernt hat:** OrbitControls läuft mit `enableDamping` — nach
-> einem Drag zieht die Kamera noch nach, und ein Rücksetzen mitten in dieser Nachbewegung
-> ist erst ein paar Frames später am Ziel. Der Treiber wartet deshalb auf Ruhe (drei
-> gleiche Messungen), nicht auf eine feste Frist; die erste Fassung meldete 38°/32° statt
-> 45°/30° und sah aus wie ein Defekt.
+> **Was der Lauf dabei gelernt hat:** OrbitControls läuft mit `enableDamping` — nach einem Drag zieht die Kamera noch nach, und ein Rücksetzen mitten in dieser Nachbewegung ist erst ein paar Frames später am Ziel. Der Treiber wartet deshalb auf Ruhe (drei gleiche Messungen), nicht auf eine feste Frist; die erste Fassung meldete 38°/32° statt 45°/30° und sah aus wie ein Defekt.
 >
-> **Gegenprobe (2026-08-14):** Embed-Höhe ignoriert → nur F5 rot; „0 = aus" im
-> Kontext-Budget aufgehoben → nur F9 rot.
+> **Gegenprobe (2026-08-14):** Embed-Höhe ignoriert → nur F5 rot; „0 = aus" im Kontext-Budget aufgehoben → nur F9 rot.
 
-- [ ] **Datei öffnen** — `.gltf` im Datei-Explorer anklicken → 3D-View im ganzen Pane,
-      voll interaktiv, Doppelklick-Reset geht. Auch `.glb`/`.stl`.
-- [ ] **Embed** — `![[weltmodell/3d/eg.gltf]]` in einer Notiz → gerendert;
-      `![[weltmodell/3d/eg.gltf|300]]` → Höhe 300.
-- [ ] **`gltf`-Codeblock** — gültiges glTF-JSON → gerendert; kaputtes JSON → Meldung
-      „The glTF code is not valid JSON."
-- [ ] **Slider** — Settings: „Maximum live 3D views" ist ein Slider (0–12). Auf 0 →
-      keine Degradierung (alle inline live); auf 2 → nur 2 gleichzeitig live, Rest Standbild.
+- [ ] **Datei öffnen** — `.gltf` im Datei-Explorer anklicken → 3D-View im ganzen Pane, voll interaktiv, Doppelklick-Reset geht. Auch `.glb`/`.stl`.
+- [ ] **Embed** — `![[weltmodell/3d/eg.gltf]]` in einer Notiz → gerendert; `![[weltmodell/3d/eg.gltf|300]]` → Höhe 300.
+- [ ] **`gltf`-Codeblock** — gültiges glTF-JSON → gerendert; kaputtes JSON → Meldung „The glTF code is not valid JSON."
+- [ ] **Slider** — Settings: „Maximum live 3D views" ist ein Slider (0–12). Auf 0 → keine Degradierung (alle inline live); auf 2 → nur 2 gleichzeitig live, Rest Standbild.
 - [ ] **Koexistenz** — bestehende ` ```3d file: `-Blöcke funktionieren unverändert.
-- [ ] **Theme im Embed/gltf-Block** — hell↔dunkel wechseln → Hintergrund folgt auch
-      in Embeds und gltf-Blöcken.
+- [ ] **Theme im Embed/gltf-Block** — hell↔dunkel wechseln → Hintergrund folgt auch in Embeds und gltf-Blöcken.
 
 ## Ansicht merken (2026-07-25)
 
 > [!success] Seit 2026-08-14 automatisiert — `npm run smoke:gui`
-> Die Punkte 1–8 fährt der CDP-Treiber (`scripts/gui-smoke.ts`, Abschnitt `view`) gegen ein
-> laufendes Obsidian: **14 Prüfpunkte, 22/22 im Gesamtlauf**, zweimal in Folge. Von Hand
-> abzuhaken ist hier nichts mehr; die Beschreibungen bleiben als Begründung stehen, was
-> jeder Punkt eigentlich prüft.
+> Die Punkte 1–8 fährt der CDP-Treiber (`scripts/gui-smoke.ts`, Abschnitt `view`) gegen ein laufendes Obsidian: **14 Prüfpunkte, 22/22 im Gesamtlauf**, zweimal in Folge. Von Hand abzuhaken ist hier nichts mehr; die Beschreibungen bleiben als Begründung stehen, was jeder Punkt eigentlich prüft.
 >
 > | Punkt | Prüfpunkte im Treiber |
 > |---|---|
@@ -302,56 +171,18 @@ Draco-komprimierte GLB (z. B. mit `gltf-transform draco in.glb out.glb`).
 > | 7. Ohne Codeblock kein Merken | V9/V10 (Embed: Save/Clear aus, Fit an, mit Begründung im Tooltip) · V11 (dasselbe für die geöffnete Datei) |
 > | 8. `view: quatsch` | V12 (Hinweiszeile) · V13 (Modell bleibt sichtbar) |
 >
-> **Zwei Voraussetzungen prüft der Treiber selbst**, weil ihre Verletzung sonst wie ein
-> Plugin-Defekt aussieht: Fensterfokus (sonst drosselt Chromium den Renderer — der Lauf
-> bricht mit Ansage ab) und der geladene Plugin-Stand (er lädt das Plugin neu, weil
-> `npm run deploy` nur Dateien ersetzt und die laufende Instanz sonst den alten Code misst).
+> **Zwei Voraussetzungen prüft der Treiber selbst**, weil ihre Verletzung sonst wie ein Plugin-Defekt aussieht: Fensterfokus (sonst drosselt Chromium den Renderer — der Lauf bricht mit Ansage ab) und der geladene Plugin-Stand (er lädt das Plugin neu, weil `npm run deploy` nur Dateien ersetzt und die laufende Instanz sonst den alten Code misst).
 
-- [ ] **1. Ansicht speichern und wiederfinden** — Modell drehen, **Save view** drücken
-      (Sidebar oder Pin-Button in der Hover-Leiste) → `view:`-Zeile erscheint im Block,
-      das Bild bleibt nach dem Neuaufbau gleich. Notiz schließen und neu öffnen → dieselbe
-      Ansicht.
-- [ ] **2. Namens-Schreibweise** — nahe an einen Standardwinkel drehen und speichern → im
-      Block steht der Name (`iso`, `top`, …) statt drei Zahlen.
-      **Toleranz ist 5°** (seit 0.1.3, vorher 2° — das traf von Hand niemand). Weiter
-      daneben bleiben Zahlen stehen, und das ist richtig so: der Name ist verlustbehaftet,
-      ab einer gewissen Abweichung würde die Kamera beim Wiederherstellen sichtbar auf den
-      Standardwinkel springen. `top` liegt bei 89° (Anschlag, weil OrbitControls bei 90°
-      umkippt) — von Hand landet man dort typisch bei 70–80° und bekommt dann Zahlen.
-- [ ] **3. Undo im Editor** — im Quelltext-Editor speichern → Strg+Z (Cmd+Z) macht die
-      `view:`-Zeile rückgängig.
-- [ ] **4. Lesemodus** — im Lesemodus speichern → funktioniert; **Clear view** entfernt
-      die Zeile wieder.
-- [ ] **5. Fünf Etagen mit Aktiv-Rahmen** — Notiz mit fünf `3d`-Blöcken → der `tdcb-active`-
-      Rahmen folgt dem zuletzt bedienten Modell, Sidebar/Toolbar beziehen sich sichtbar
-      darauf.
-- [ ] **6. Sidebar auf/zu** — Sidebar schließen → Hover-Leiste erscheint auf dem Modell;
-      Sidebar öffnen → Leiste verschwindet wieder, ohne die Notiz neu zu laden (prüft das
-      `layout-change`-Nachziehen aus Task 13).
-- [ ] **7. Embed/FileView deaktiviert** — `![[haus.glb]]`-Embed und geöffnete Datei →
-      **Save view**/**Clear view** deaktiviert mit Tooltip „The view can only be saved in
-      a \`3d\` code block", **Fit** funktioniert trotzdem.
-- [ ] **8. `view: quatsch`** — von Hand eintippen → Hinweiszeile unter dem Viewport,
-      Modell trotzdem sichtbar.
-- [x] **9. Fremdänderung während offener Notiz — gestrichen, in der GUI nicht herstellbar
-      (gemessen 2026-07-26).** Zwei Anläufe im echten Vault: eine einzelne externe Änderung,
-      dann 60 Änderungen in 15 s bei gleichzeitigen `Save view`-Klicks. **Jedes Mal
-      „View saved", Notiz jedes Mal unbeschädigt.** Kein Zufall, sondern strukturell: der
-      Guard vergleicht `expectedBody` gegen **die Quelle, in die er schreibt** — Datei
-      (`vault.read`) bzw. Editor-Buffer (`editor.getValue()`). Ein externer Schreiber
-      trifft beide Seiten gleichzeitig; entweder Obsidian lädt nach (alles aktuell) oder
-      nicht (beide Seiten konsistent alt). Die Divergenz, die der Guard fängt, entsteht
-      nur durch Obsidian-**interne** Veralterung von `getSectionInfo`/`source` — von außen
-      nicht erzwingbar. Abdeckung liegt bei `tests/obsidian/block-writer.test.ts` (beide
-      Schreibwege, geänderter Rumpf, verschobener Block, Fence-Sprache, CRLF, „ohne den
-      Buffer anzufassen"). Gestrichen aus demselben Grund wie Punkt 10.
-- [x] **10. Trailing newline — erledigt durch Punkt 1, keine eigene Beobachtung nötig.**
-      Ursprünglich als offene Frage notiert („liefert Obsidian den `source` mit oder ohne
-      abschließendes `\n`?"). Beantwortet sich implizit: der Schreibweg vergleicht den
-      gemerkten Blockrumpf gegen die Notiz, und `stripTrailingNewline` (`block-child.ts`)
-      deckt beide Fälle ab. **Speichert Punkt 1 erfolgreich, ist der reale Fall abgedeckt** —
-      und nur das ist die verwertbare Information. Welcher der beiden Fälle es ist, ändert
-      am Code nichts, kostet aber einen Devtools-Umweg. Bewusst gestrichen statt beobachtet.
+- [ ] **1. Ansicht speichern und wiederfinden** — Modell drehen, **Save view** drücken (Sidebar oder Pin-Button in der Hover-Leiste) → `view:`-Zeile erscheint im Block, das Bild bleibt nach dem Neuaufbau gleich. Notiz schließen und neu öffnen → dieselbe Ansicht.
+- [ ] **2. Namens-Schreibweise** — nahe an einen Standardwinkel drehen und speichern → im Block steht der Name (`iso`, `top`, …) statt drei Zahlen. **Toleranz ist 5°** (seit 0.1.3, vorher 2° — das traf von Hand niemand). Weiter daneben bleiben Zahlen stehen, und das ist richtig so: der Name ist verlustbehaftet, ab einer gewissen Abweichung würde die Kamera beim Wiederherstellen sichtbar auf den Standardwinkel springen. `top` liegt bei 89° (Anschlag, weil OrbitControls bei 90° umkippt) — von Hand landet man dort typisch bei 70–80° und bekommt dann Zahlen.
+- [ ] **3. Undo im Editor** — im Quelltext-Editor speichern → Strg+Z (Cmd+Z) macht die `view:`-Zeile rückgängig.
+- [ ] **4. Lesemodus** — im Lesemodus speichern → funktioniert; **Clear view** entfernt die Zeile wieder.
+- [ ] **5. Fünf Etagen mit Aktiv-Rahmen** — Notiz mit fünf `3d`-Blöcken → der `tdcb-active`- Rahmen folgt dem zuletzt bedienten Modell, Sidebar/Toolbar beziehen sich sichtbar darauf.
+- [ ] **6. Sidebar auf/zu** — Sidebar schließen → Hover-Leiste erscheint auf dem Modell; Sidebar öffnen → Leiste verschwindet wieder, ohne die Notiz neu zu laden (prüft das `layout-change`-Nachziehen aus Task 13).
+- [ ] **7. Embed/FileView deaktiviert** — `![[haus.glb]]`-Embed und geöffnete Datei → **Save view**/**Clear view** deaktiviert mit Tooltip „The view can only be saved in a \`3d\` code block", **Fit** funktioniert trotzdem.
+- [ ] **8. `view: quatsch`** — von Hand eintippen → Hinweiszeile unter dem Viewport, Modell trotzdem sichtbar.
+- [x] **9. Fremdänderung während offener Notiz — gestrichen, in der GUI nicht herstellbar (gemessen 2026-07-26).** Zwei Anläufe im echten Vault: eine einzelne externe Änderung, dann 60 Änderungen in 15 s bei gleichzeitigen `Save view`-Klicks. **Jedes Mal „View saved", Notiz jedes Mal unbeschädigt.** Kein Zufall, sondern strukturell: der Guard vergleicht `expectedBody` gegen **die Quelle, in die er schreibt** — Datei (`vault.read`) bzw. Editor-Buffer (`editor.getValue()`). Ein externer Schreiber trifft beide Seiten gleichzeitig; entweder Obsidian lädt nach (alles aktuell) oder nicht (beide Seiten konsistent alt). Die Divergenz, die der Guard fängt, entsteht nur durch Obsidian-**interne** Veralterung von `getSectionInfo`/`source` — von außen nicht erzwingbar. Abdeckung liegt bei `tests/obsidian/block-writer.test.ts` (beide Schreibwege, geänderter Rumpf, verschobener Block, Fence-Sprache, CRLF, „ohne den Buffer anzufassen"). Gestrichen aus demselben Grund wie Punkt 10.
+- [x] **10. Trailing newline — erledigt durch Punkt 1, keine eigene Beobachtung nötig.** Ursprünglich als offene Frage notiert („liefert Obsidian den `source` mit oder ohne abschließendes `\n`?"). Beantwortet sich implizit: der Schreibweg vergleicht den gemerkten Blockrumpf gegen die Notiz, und `stripTrailingNewline` (`block-child.ts`) deckt beide Fälle ab. **Speichert Punkt 1 erfolgreich, ist der reale Fall abgedeckt** — und nur das ist die verwertbare Information. Welcher der beiden Fälle es ist, ändert am Code nichts, kostet aber einen Devtools-Umweg. Bewusst gestrichen statt beobachtet.
 
 ## Edit mode (2026-07-26)
 
@@ -369,120 +200,52 @@ Draco-komprimierte GLB (z. B. mit `gltf-transform draco in.glb out.glb`).
 > | 7. Regeneration im Modus | nicht automatisiert — braucht einen Erzeuger, der während des offenen Modus umbenennt |
 > | 8. Geteiltes Mesh | E8 (Klick auf einen Knoten mit geteiltem `mesh`-Index wählt nichts aus **und** meldet eine Notice — Welle 6) |
 >
-> **E8 (Welle 6, 2026-09-17):** bis dahin blieb ein Klick auf einen Knoten mit geteiltem
-> `mesh`-Index (s. `duplicatedIndices`, `src/viewer/edit-controls.ts`) STUMM —
-> ununterscheidbar von einem Klick daneben oder einem kaputten Plugin. Am eigenen Fixture
-> betrifft das 8 von 11 Knoten, der Regelfall bei jedem Blender-Export mit kopierten
-> Objekten. `EditRigCallbacks.onSelectBlocked("duplicate")` löst jetzt
-> `edit.blockedDuplicate` (i18n-Schlüssel) als Notice aus ("This node shares its mesh with others and
-> cannot be edited individually"). Task
-> [[Edit-Modus greift bei geteilten Meshes ins Leere]], Entscheidung Johannes: mindestens
-> Weg 1 (Panel-Meldung) — Weg 2 (eigene Indexvergabe) bleibt mit der S6-Animationsarbeit
-> verknüpft und ist damit weiterhin offen.
+> **E8 (Welle 6, 2026-09-17):** bis dahin blieb ein Klick auf einen Knoten mit geteiltem `mesh`-Index (s. `duplicatedIndices`, `src/viewer/edit-controls.ts`) STUMM — ununterscheidbar von einem Klick daneben oder einem kaputten Plugin. Am eigenen Fixture betrifft das 8 von 11 Knoten, der Regelfall bei jedem Blender-Export mit kopierten Objekten. `EditRigCallbacks.onSelectBlocked("duplicate")` löst jetzt `edit.blockedDuplicate` (i18n-Schlüssel) als Notice aus ("This node shares its mesh with others and cannot be edited individually"). Task [[Edit-Modus greift bei geteilten Meshes ins Leere]], Entscheidung Johannes: mindestens Weg 1 (Panel-Meldung) — Weg 2 (eigene Indexvergabe) bleibt mit der S6-Animationsarbeit verknüpft und ist damit weiterhin offen.
 >
-> **Der Gizmo-Drag selbst bleibt ungeprüft** und der Lauf sagt das an: der Griff ist eine
-> 3D-Trefferfläche in der Szene, seine Pixelposition hängt an Modell und Kamera — ein Drag
-> darauf wäre eine Wette. E3 fährt dieselbe Kette (`applyTrs` → Session → dirty → Save)
-> über die Zahlenfelder des Panels.
+> **Der Gizmo-Drag selbst bleibt ungeprüft** und der Lauf sagt das an: der Griff ist eine 3D-Trefferfläche in der Szene, seine Pixelposition hängt an Modell und Kamera — ein Drag darauf wäre eine Wette. E3 fährt dieselbe Kette (`applyTrs` → Session → dirty → Save) über die Zahlenfelder des Panels.
 >
-> **Zwei Dinge, die der Treiber selbst herstellt:** Er baut sein eigenes Prüfmodell (eine
-> Kopie, in der ein Top-Level-Knoten das gesperrte Präfix trägt) — sonst wüsste er nicht,
-> welcher Knoten gesperrt sein *sollte*. Und er wählt Knoten über ein Klick-Raster aus der
-> Draufsicht: von schräg oben verdecken sie sich gegenseitig, das Raster traf dann immer
-> dieselben zwei von sechs.
+> **Zwei Dinge, die der Treiber selbst herstellt:** Er baut sein eigenes Prüfmodell (eine Kopie, in der ein Top-Level-Knoten das gesperrte Präfix trägt) — sonst wüsste er nicht, welcher Knoten gesperrt sein *sollte*. Und er wählt Knoten über ein Klick-Raster aus der Draufsicht: von schräg oben verdecken sie sich gegenseitig, das Raster traf dann immer dieselben zwei von sechs.
 >
-> ⚠️ **E6 war von 2026-08-30 bis 2026-09-02 unerfüllbar — und sah dabei aus wie ein
-> Plugin-Befund.** Beide Hälften meldeten denselben Knoten (`ohne Sperre: Floor · mit
-> Sperre: Floor`), der Punkt verglich also zwei identische Messungen. Zwei Ursachen, beide
-> im Prüfwerkzeug:
+> ⚠️ **E6 war von 2026-08-30 bis 2026-09-02 unerfüllbar — und sah dabei aus wie ein Plugin-Befund.** Beide Hälften meldeten denselben Knoten (`ohne Sperre: Floor · mit Sperre: Floor`), der Punkt verglich also zwei identische Messungen. Zwei Ursachen, beide im Prüfwerkzeug:
 >
-> 1. **Der gesperrte Knoten war gar nicht auswählbar.** Der Treiber nahm den *letzten*
->    Top-Level-Knoten. Knoten, die sich einen `mesh`-Index teilen, sind aber generell nicht
->    auswählbar: three's `GLTFLoader` klont für sie dasselbe Objekt und gibt allen Klonen
->    dieselbe `associations`-Wertreferenz — danach tragen mehrere Kinder denselben
->    `tdcbNodeIndex`, und `duplicatedIndices` sperrt solche Indizes bewusst. Im Fixture
->    betrifft das **8 von 11 Knoten** (die vier Wände tragen alle den Index 4); auswählbar
->    sind nur `Floor`, `Stairs`, `Stove`. Gemessen in Node über `loadModel` +
->    `duplicatedIndices`, ohne Obsidian. Der Treiber wählt jetzt nur aus Knoten mit
->    ungeteiltem `mesh`.
-> 2. **Das Raster traf den kleinen Körper nie.** Für „was ist überhaupt auswählbar" ist ein
->    Raster richtig, für „ist GENAU DIESER Knoten auswählbar" nicht. E6 klickt den Knoten
->    jetzt gezielt an: Weltposition → Kamera-Projektion → Pixel (`clickNodeNamed`).
+> 1. **Der gesperrte Knoten war gar nicht auswählbar.** Der Treiber nahm den *letzten* Top-Level-Knoten. Knoten, die sich einen `mesh`-Index teilen, sind aber generell nicht auswählbar: three's `GLTFLoader` klont für sie dasselbe Objekt und gibt allen Klonen dieselbe `associations`-Wertreferenz — danach tragen mehrere Kinder denselben `tdcbNodeIndex`, und `duplicatedIndices` sperrt solche Indizes bewusst. Im Fixture betrifft das **8 von 11 Knoten** (die vier Wände tragen alle den Index 4); auswählbar sind nur `Floor`, `Stairs`, `Stove`. Gemessen in Node über `loadModel` + `duplicatedIndices`, ohne Obsidian. Der Treiber wählt jetzt nur aus Knoten mit ungeteiltem `mesh`.
+> 2. **Das Raster traf den kleinen Körper nie.** Für „was ist überhaupt auswählbar" ist ein Raster richtig, für „ist GENAU DIESER Knoten auswählbar" nicht. E6 klickt den Knoten jetzt gezielt an: Weltposition → Kamera-Projektion → Pixel (`clickNodeNamed`).
 >
-> Damit ist auch die **Reihenfolge** der beiden Hälften umgedreht: erst *ohne* Sperre
-> klicken (belegt, dass der Klickpunkt trifft), dann *mit* Sperre auf dieselbe Stelle. Ohne
-> diesen Beleg wäre die zweite Hälfte wertlos — ein Klick ins Leere sieht genauso aus wie
-> eine wirksame Sperre.
+> Damit ist auch die **Reihenfolge** der beiden Hälften umgedreht: erst *ohne* Sperre klicken (belegt, dass der Klickpunkt trifft), dann *mit* Sperre auf dieselbe Stelle. Ohne diesen Beleg wäre die zweite Hälfte wertlos — ein Klick ins Leere sieht genauso aus wie eine wirksame Sperre.
 >
-> **Gegenprobe (2026-08-14):** Laden der `.edit`-Datei stillgelegt → nur E5 rot;
-> Präfix-Sperre ausgehebelt → nur E6 rot (und E2 sieht folgerichtig einen Knoten mehr).
+> **Gegenprobe (2026-08-14):** Laden der `.edit`-Datei stillgelegt → nur E5 rot; Präfix-Sperre ausgehebelt → nur E6 rot (und E2 sieht folgerichtig einen Knoten mehr).
 >
-> **Gegenprobe (2026-09-02, nach dem Umbau):** `isSelectable` auf „immer wahr" gesetzt →
-> **nur E6 rot**, mit sprechender Meldung (`mit Sperre: env__Stove` statt `nichts`); kein
-> anderer Punkt fiel mit. Danach zurückgebaut, Lauf wieder 7/7. Gefahren gegen eine
-> **Zweitinstanz** (eigenes `--user-data-dir`, Port 9333), weil die reguläre Instanz unter
-> einem fremden `--exclusive focus`-Lock stand und der Treiber `Page.bringToFront` nutzt.
+> **Gegenprobe (2026-09-02, nach dem Umbau):** `isSelectable` auf „immer wahr" gesetzt → **nur E6 rot**, mit sprechender Meldung (`mit Sperre: env__Stove` statt `nichts`); kein anderer Punkt fiel mit. Danach zurückgebaut, Lauf wieder 7/7. Gefahren gegen eine **Zweitinstanz** (eigenes `--user-data-dir`, Port 9333), weil die reguläre Instanz unter einem fremden `--exclusive focus`-Lock stand und der Treiber `Page.bringToFront` nutzt.
 
-- [ ] **1. Betreten** — Block mit `eg.gltf` → **Edit model** (Pencil in der Hover-Leiste
-      oder in der Sidebar) → Raum anklicken → Gizmo erscheint, Rahmen um den Raum sichtbar.
-- [ ] **2. Speichern** — Raum mit dem Gizmo verschieben → **Save edits** → Notice „Edits
-      saved to …edit.gltf" → `eg.edit.gltf` existiert neben `eg.gltf`; die mtime von
-      `eg.gltf` selbst bleibt unverändert.
-- [ ] **3. Wiedereinstieg** — Edit-Modus erneut betreten → Notice „Loaded existing edits
-      for 1 node(s)", die Verschiebung sitzt wieder auf dem frisch gelesenen Original.
+- [ ] **1. Betreten** — Block mit `eg.gltf` → **Edit model** (Pencil in der Hover-Leiste oder in der Sidebar) → Raum anklicken → Gizmo erscheint, Rahmen um den Raum sichtbar.
+- [ ] **2. Speichern** — Raum mit dem Gizmo verschieben → **Save edits** → Notice „Edits saved to …edit.gltf" → `eg.edit.gltf` existiert neben `eg.gltf`; die mtime von `eg.gltf` selbst bleibt unverändert.
+- [ ] **3. Wiedereinstieg** — Edit-Modus erneut betreten → Notice „Loaded existing edits for 1 node(s)", die Verschiebung sitzt wieder auf dem frisch gelesenen Original.
 - [ ] **4. Locked-Präfix** — einen `env__`-Node anklicken → keine Auswahl, kein Gizmo.
-- [ ] **5. Dirty-Discard** — Node verschieben (dirty, nicht gespeichert) → **Discard
-      edits** → Confirm-Dialog „Discard unsaved edits?"; **Keep editing** bleibt im
-      Modus, **Discard** verwirft und schließt.
-- [ ] **6. Abnahme-Test (Kontrakt §Abnahme)** — im outpost-Repo:
-      `uv run python scripts/outpost_floorplan.py --diff weltmodell/3d/eg.edit.gltf` →
-      Prosa-Zeile + Zielwerte, die zur im Editor vorgenommenen Verschiebung passen.
-- [ ] **7. Regeneration im Edit-Modus** — bei offenem Edit-Modus das outpost-Skript
-      laufen lassen, das `eg.gltf` neu erzeugt → Edits bleiben nach dem Reload erhalten;
-      wurde dabei ein bearbeiteter Node umbenannt/entfernt, erscheint die Notice „N
-      edited node(s) no longer exist: …" statt die Session stillschweigend zu verlieren.
+- [ ] **5. Dirty-Discard** — Node verschieben (dirty, nicht gespeichert) → **Discard edits** → Confirm-Dialog „Discard unsaved edits?"; **Keep editing** bleibt im Modus, **Discard** verwirft und schließt.
+- [ ] **6. Abnahme-Test (Kontrakt §Abnahme)** — im outpost-Repo: `uv run python scripts/outpost_floorplan.py --diff weltmodell/3d/eg.edit.gltf` → Prosa-Zeile + Zielwerte, die zur im Editor vorgenommenen Verschiebung passen.
+- [ ] **7. Regeneration im Edit-Modus** — bei offenem Edit-Modus das outpost-Skript laufen lassen, das `eg.gltf` neu erzeugt → Edits bleiben nach dem Reload erhalten; wurde dabei ein bearbeiteter Node umbenannt/entfernt, erscheint die Notice „N edited node(s) no longer exist: …" statt die Session stillschweigend zu verlieren.
 
 ## Unapplied-edits-Badge (2026-07-29)
 
-Der Hinweis, der den Smoke-#5-Befund schließt: außerhalb des Edit-Modus zeigt der Viewer
-weiter das Original — der Badge sagt, dass daneben ein ungenutzter Änderungswunsch liegt.
+Der Hinweis, der den Smoke-#5-Befund schließt: außerhalb des Edit-Modus zeigt der Viewer weiter das Original — der Badge sagt, dass daneben ein ungenutzter Änderungswunsch liegt.
 
 > [!check] Durchlauf 2026-07-30 — alle acht Punkte grün
-> Gefahren gegen die laufende Obsidian-Instanz (1.13.4) im outpost-Vault, über den
-> Electron-Debug-Port statt von Hand: echte Toolbar-Klicks, echtes WebGL, beide Themes.
-> Dabei gefunden: der three-r169-`dispose()`-Fehler (siehe `## Befunde`) — der Badge
-> selbst lief auf Anhieb wie entworfen.
+> Gefahren gegen die laufende Obsidian-Instanz (1.13.4) im outpost-Vault, über den Electron-Debug-Port statt von Hand: echte Toolbar-Klicks, echtes WebGL, beide Themes. Dabei gefunden: der three-r169-`dispose()`-Fehler (siehe `## Befunde`) — der Badge selbst lief auf Anhieb wie entworfen.
 
-- [x] **1. Erscheinen** — Block mit `eg.gltf`, `eg.edit.gltf` existiert bereits (aus dem
-      Edit-Smoke oben) → oben **links** im Viewport steht „Unapplied edits" mit
-      Stift-Icon. Tooltip nennt den Pfad `…/eg.edit.gltf`.
-- [x] **2. Direkt nach dem Speichern** — mit einer Datei OHNE Edit-Datei starten:
-      Edit-Modus → verschieben → **Save edits** → Edit-Modus verlassen → der Badge
-      erscheint **ohne** Reload der Notiz.
-- [x] **3. Im Edit-Modus unsichtbar** — Edit-Modus betreten → Badge verschwindet
-      (dort sind die Edits ohnehin zu sehen) → verlassen → Badge ist zurück.
-- [x] **4. Verschwinden** — `eg.edit.gltf` im Datei-Explorer löschen → der Badge
-      verschwindet ohne Reload.
-- [x] **5. Alle Wege** — derselbe Zustand in `![[eg.gltf]]`-Embed und in der FileView
-      (Datei im Explorer anklicken).
-- [x] **6. Kein Bedien-Hindernis** — auf dem Badge ziehen: der Orbit reagiert normal,
-      der Badge fängt den Drag nicht ab.
-- [x] **7. Nicht bei der Edit-Datei selbst** — `eg.edit.gltf` direkt öffnen → **kein**
-      Badge (man schaut ja genau auf den Wunsch).
+- [x] **1. Erscheinen** — Block mit `eg.gltf`, `eg.edit.gltf` existiert bereits (aus dem Edit-Smoke oben) → oben **links** im Viewport steht „Unapplied edits" mit Stift-Icon. Tooltip nennt den Pfad `…/eg.edit.gltf`.
+- [x] **2. Direkt nach dem Speichern** — mit einer Datei OHNE Edit-Datei starten: Edit-Modus → verschieben → **Save edits** → Edit-Modus verlassen → der Badge erscheint **ohne** Reload der Notiz.
+- [x] **3. Im Edit-Modus unsichtbar** — Edit-Modus betreten → Badge verschwindet (dort sind die Edits ohnehin zu sehen) → verlassen → Badge ist zurück.
+- [x] **4. Verschwinden** — `eg.edit.gltf` im Datei-Explorer löschen → der Badge verschwindet ohne Reload.
+- [x] **5. Alle Wege** — derselbe Zustand in `![[eg.gltf]]`-Embed und in der FileView (Datei im Explorer anklicken).
+- [x] **6. Kein Bedien-Hindernis** — auf dem Badge ziehen: der Orbit reagiert normal, der Badge fängt den Drag nicht ab.
+- [x] **7. Nicht bei der Edit-Datei selbst** — `eg.edit.gltf` direkt öffnen → **kein** Badge (man schaut ja genau auf den Wunsch).
 - [x] **8. Theme** — hell ↔ dunkel: Badge bleibt lesbar (nur Theme-Variablen).
 
 ## Kameras aus der Datei (2026-09-02)
 
-`view: camera:<name>` fährt eine Kamera an, die der Autor des Modells selbst gesetzt hat —
-Position, Blickrichtung und Bildwinkel kommen aus der Datei, danach orbitiert man frei um
-deren Blickziel (Roadmap S5).
+`view: camera:<name>` fährt eine Kamera an, die der Autor des Modells selbst gesetzt hat — Position, Blickrichtung und Bildwinkel kommen aus der Datei, danach orbitiert man frei um deren Blickziel (Roadmap S5).
 
-**Automatisiert:** `npm run smoke:gui -- --section cameras`. Der Abschnitt bringt sein
-Prüfmaterial selbst mit (`camera-floor.gltf` aus `docs/images/fixture/make-models.mjs`) und
-räumt es hinterher weg. Grund: er redet über **konkrete** Kameranamen — ein beliebiges
-Modell aus dem Vault trägt sie nicht, der Abschnitt wäre dort dauerhaft rot statt aussagend.
-Die Voraussetzungen des Materials hält `tests/fixture-models.test.ts` fest, damit ein
-kaputtes Fixture nicht wie ein Plugin-Defekt aussieht.
+**Automatisiert:** `npm run smoke:gui -- --section cameras`. Der Abschnitt bringt sein Prüfmaterial selbst mit (`camera-floor.gltf` aus `docs/images/fixture/make-models.mjs`) und räumt es hinterher weg. Grund: er redet über **konkrete** Kameranamen — ein beliebiges Modell aus dem Vault trägt sie nicht, der Abschnitt wäre dort dauerhaft rot statt aussagend. Die Voraussetzungen des Materials hält `tests/fixture-models.test.ts` fest, damit ein kaputtes Fixture nicht wie ein Plugin-Defekt aussieht.
 
 Die fünf Kameras im Prüfmodell und wofür jede steht:
 
@@ -494,12 +257,9 @@ Die fünf Kameras im Prüfmodell und wofür jede steht:
 | `Plan` | orthographisch | wird gefunden, aber nicht angefahren |
 
 > [!check] Durchlauf 2026-09-02 — alle sieben Punkte grün, vier Gegenproben rot
-> Gefahren gegen Obsidian 1.13.7 im Staging-Vault `3d-codeblocks` (eigener Build, der
-> Guard bestätigte Byte-Gleichheit). `npm run smoke:gui -- --section cameras`: **7/7**,
-> im Gesamtlauf ebenfalls 7/7.
+> Gefahren gegen Obsidian 1.13.7 im Staging-Vault `3d-codeblocks` (eigener Build, der Guard bestätigte Byte-Gleichheit). `npm run smoke:gui -- --section cameras`: **7/7**, im Gesamtlauf ebenfalls 7/7.
 >
-> **Der Wert steckt in den Gegenproben** — vier Mutationen, jede mit vorher notierter
-> Erwartung, und jede einzelne traf genau ihre Punkte, ohne dass ein anderer mitfiel:
+> **Der Wert steckt in den Gegenproben** — vier Mutationen, jede mit vorher notierter Erwartung, und jede einzelne traf genau ihre Punkte, ohne dass ein anderer mitfiel:
 >
 > | Feature totgelegt | erwartet rot | gemessen |
 > |---|---|---|
@@ -509,49 +269,24 @@ Die fünf Kameras im Prüfmodell und wofür jede steht:
 > | Format-Guard entfernt | K7 | K7 |
 > | Controls nach dem Anfahren deaktiviert | K3 | K3 |
 >
-> Die dritte Zeile ist die interessante: sie stellt genau die Bauart her, die S5
-> verhindert, und der Prüfling meldete daraufhin wörtlich
-> `this file has: Front, Schnitt_A, Doppel, Doppel_1, Plan` — der Unterstrich und die
-> erfundene fünfte Kamera, sichtbar im Bild statt nur im Unit-Test.
+> Die dritte Zeile ist die interessante: sie stellt genau die Bauart her, die S5 verhindert, und der Prüfling meldete daraufhin wörtlich `this file has: Front, Schnitt_A, Doppel, Doppel_1, Plan` — der Unterstrich und die erfundene fünfte Kamera, sichtbar im Bild statt nur im Unit-Test.
 >
-> **K7 fiel bei der zweiten Mutation NICHT mit**, obwohl erwartet: die Formatmeldung
-> liegt auf einem früheren `return`-Pfad in `applyView`. Erwartung war ungenau, nicht die
-> Messung — die vierte Mutation holt den Punkt nach.
+> **K7 fiel bei der zweiten Mutation NICHT mit**, obwohl erwartet: die Formatmeldung liegt auf einem früheren `return`-Pfad in `applyView`. Erwartung war ungenau, nicht die Messung — die vierte Mutation holt den Punkt nach.
 >
-> Zwei Treiberfehler fand erst der Lauf, nicht das Schreiben: ein blankes `return null`
-> aus `evaluate` kommt als `undefined` an (K3 las sich als „Drag scheiterte"), und der
-> Selbstaufruf-Guard von `make-models.mjs` griff im **gebündelten** Treiber, weil
-> `import.meta.url` dort aufs Bundle zeigt — `-- --section cameras` legte dadurch ein
-> Verzeichnis `--section/models/` im Repo an. Beides behoben.
+> Zwei Treiberfehler fand erst der Lauf, nicht das Schreiben: ein blankes `return null` aus `evaluate` kommt als `undefined` an (K3 las sich als „Drag scheiterte"), und der Selbstaufruf-Guard von `make-models.mjs` griff im **gebündelten** Treiber, weil `import.meta.url` dort aufs Bundle zeigt — `-- --section cameras` legte dadurch ein Verzeichnis `--section/models/` im Repo an. Beides behoben.
 
-- [x] **K1. Angefahren** — Block mit `view: camera:Front` zeigt ein **anderes** Bild als
-      derselbe Block ohne `view:`-Zeile. Keine Meldung darunter.
-- [x] **K2. Leerzeichen** — `view: camera:Schnitt A` lädt still und zeigt ein drittes Bild.
-      Der Punkt, an dem sich entscheidet, ob die Auflösung auf dem rohen JSON läuft: gegen
-      den Szenengraph gesucht hieße hier „unknown camera".
-- [x] **K3. Frei danach** — nach dem Anfahren mit der Maus ziehen → das Bild ändert sich.
-      Die Kamera setzt Position, Ziel und Bildwinkel auf einmal; bliebe dabei etwas hängen,
-      sähe das Standbild richtig aus und wäre trotzdem eingefroren.
-- [x] **K4. Unbekannter Name** — `view: camera:Gibtsnicht` nennt den Namen **und** die
-      vorhandenen (`Front, Schnitt A, Doppel, Plan`); das Modell bleibt sichtbar. Ein
-      Tippfehler ist kein Ladefehler.
-- [x] **K5. Orthographisch** — `view: camera:Plan` meldet „orthographic camera — not
-      supported"; das Modell bleibt sichtbar.
-- [x] **K6. Mehrdeutig** — `view: camera:Doppel` meldet „names more than one camera — using
-      the first" **und** fährt an (Bild ≠ Auto-Einpassen). Mehrdeutig ist kein Fehler.
-- [x] **K7. Falsches Format** — `view: camera:Front` auf einer `.stl` meldet
-      „`view: camera:…` needs a glTF file"; das Modell bleibt sichtbar.
+- [x] **K1. Angefahren** — Block mit `view: camera:Front` zeigt ein **anderes** Bild als derselbe Block ohne `view:`-Zeile. Keine Meldung darunter.
+- [x] **K2. Leerzeichen** — `view: camera:Schnitt A` lädt still und zeigt ein drittes Bild. Der Punkt, an dem sich entscheidet, ob die Auflösung auf dem rohen JSON läuft: gegen den Szenengraph gesucht hieße hier „unknown camera".
+- [x] **K3. Frei danach** — nach dem Anfahren mit der Maus ziehen → das Bild ändert sich. Die Kamera setzt Position, Ziel und Bildwinkel auf einmal; bliebe dabei etwas hängen, sähe das Standbild richtig aus und wäre trotzdem eingefroren.
+- [x] **K4. Unbekannter Name** — `view: camera:Gibtsnicht` nennt den Namen **und** die vorhandenen (`Front, Schnitt A, Doppel, Plan`); das Modell bleibt sichtbar. Ein Tippfehler ist kein Ladefehler.
+- [x] **K5. Orthographisch** — `view: camera:Plan` meldet „orthographic camera — not supported"; das Modell bleibt sichtbar.
+- [x] **K6. Mehrdeutig** — `view: camera:Doppel` meldet „names more than one camera — using the first" **und** fährt an (Bild ≠ Auto-Einpassen). Mehrdeutig ist kein Fehler.
+- [x] **K7. Falsches Format** — `view: camera:Front` auf einer `.stl` meldet „`view: camera:…` needs a glTF file"; das Modell bleibt sichtbar.
 
 ## Klick-Sturm-Probe (2026-09-16)
 
 > [!success] Automatisiert seit 2026-09-16 — `npm run smoke:gui -- --section clickrace`
-> Beantwortet die Cockpit-Task „clickReal misst am ersetzten DOM womoeglich vorbei":
-> `ControlPanelView.draw()` (`control-panel.ts:82`) ruft bei jedem Zustandswechsel
-> `root.empty()` und ersetzt damit jeden Panel-Knopf. Der Treiber benutzt für Panel-Klicks
-> aber nirgends `clickReal` (echter Press/Release-Split über zwei CDP-Roundtrips) — jeder
-> Klick (`clickPanelButton`/`clickEditButton`) ist ein synchrones `element.click()`
-> **innerhalb eines einzigen `cdp.evaluate()`-Aufrufs**, ohne `await` zwischen Suchen und
-> Klicken. Der Renderer hat einen Thread: `draw()` kann dazwischen nicht laufen.
+> Beantwortet die Cockpit-Task „clickReal misst am ersetzten DOM womoeglich vorbei": `ControlPanelView.draw()` (`control-panel.ts:82`) ruft bei jedem Zustandswechsel `root.empty()` und ersetzt damit jeden Panel-Knopf. Der Treiber benutzt für Panel-Klicks aber nirgends `clickReal` (echter Press/Release-Split über zwei CDP-Roundtrips) — jeder Klick (`clickPanelButton`/`clickEditButton`) ist ein synchrones `element.click()` **innerhalb eines einzigen `cdp.evaluate()`-Aufrufs**, ohne `await` zwischen Suchen und Klicken. Der Renderer hat einen Thread: `draw()` kann dazwischen nicht laufen.
 >
 > | Punkt | Was gemessen wird |
 > |---|---|
@@ -559,11 +294,7 @@ Die fünf Kameras im Prüfmodell und wofür jede steht:
 > | R2. Lastfall | dieselben 20 Klicks, während `active.notify()` alle 10ms `root.empty()` auslöst — der reale Klick-Pfad |
 > | R3. Positivkontrolle | dieselben 20 Klicks, aber mit `clickReal` (15ms Haltezeit) statt `element.click()` — muss Treffer verlieren, sonst wäre der Sturm zu schwach, um R2 etwas zu beweisen |
 >
-> **Ergebnis (2026-09-16, Obsidian 1.14.2):** R1 20/20 · R2 20/20 · R3 0/20. Der reale
-> Klick-Mechanismus ist strukturell immun; die Positivkontrolle belegt, dass der Sturm
-> stark genug ist, den Fehler aus der Task tatsächlich auszulösen — wäre der Treiber je
-> auf `clickReal` oder ein `await` zwischen Suchen und Klicken umgestellt, würde R2 das
-> fangen. Kein Fix nötig, weder hier noch in der Bruecke (`tools/obsidian-cdp/cdp.ts`).
+> **Ergebnis (2026-09-16, Obsidian 1.14.2):** R1 20/20 · R2 20/20 · R3 0/20. Der reale Klick-Mechanismus ist strukturell immun; die Positivkontrolle belegt, dass der Sturm stark genug ist, den Fehler aus der Task tatsächlich auszulösen — wäre der Treiber je auf `clickReal` oder ein `await` zwischen Suchen und Klicken umgestellt, würde R2 das fangen. Kein Fix nötig, weder hier noch in der Bruecke (`tools/obsidian-cdp/cdp.ts`).
 
 ## shapes-DSL (2026-10-03)
 
@@ -685,47 +416,27 @@ _Hier notieren, was auffällt._
 
 ### 2026-09-16 · B16 (STL lädt) — einmaliger Flake, nicht reproduziert
 
-Beim Bau der Klick-Sturm-Probe aufgefallen, gehört nicht dazu. Drei Vollläufe gegen dieselbe
-Zweitinstanz/denselben Vault/dasselbe `models/octahedron.stl`: 2x grün (7% bzw. 6% Farbtöne
-belegt), 1x „nichts gezeichnet". Kein Zusammenhang mit den `viewMode`- oder `clickrace`-Änderungen
-erkennbar (B16 läuft in der `basis`-Sektion, deutlich vor `cameras`/`clickrace`). Nicht
-weiterverfolgt — außerhalb des Welle-3-Auftrags. Bei erneutem Auftreten: reproduzierbar machen,
-bevor am Code gesucht wird (CORE-TEST-01).
+Beim Bau der Klick-Sturm-Probe aufgefallen, gehört nicht dazu. Drei Vollläufe gegen dieselbe Zweitinstanz/denselben Vault/dasselbe `models/octahedron.stl`: 2x grün (7% bzw. 6% Farbtöne belegt), 1x „nichts gezeichnet". Kein Zusammenhang mit den `viewMode`- oder `clickrace`-Änderungen erkennbar (B16 läuft in der `basis`-Sektion, deutlich vor `cameras`/`clickrace`). Nicht weiterverfolgt — außerhalb des Welle-3-Auftrags. Bei erneutem Auftreten: reproduzierbar machen, bevor am Code gesucht wird (CORE-TEST-01).
 
 **Nachtrag 2026-10-01 (Welle 14): Ursache gefunden, und sie war nicht das Plugin.** Die Schwelle `coverage < 5` lag dicht an dem, was das Oktaeder liefert, und der Anteil hängt an der **Canvas-Breite**: das Oktaeder hat eine feste Größe relativ zur Höhe, ein breiteres Fenster verteilt dieselbe Fläche auf mehr Bild. Gemessen mit dem Original-Sampler (32×24) an `models/octahedron.stl`: Fenster 1024 px (Canvas 314 px) 7 %, Canvas 590 px 6 %, Canvas 790 px und mehr 4 %. Ab 4 % war `pollUntil` nie wahr, der Punkt meldete „nichts gezeichnet“, obwohl gezeichnet war (6 bis 8 Farbtöne). Die Hypothese „der Treiber nimmt die falsche von zwei STL-Dateien“ ist widerlegt: beide laden allein (je 6,9 %). Gegenprobe im Fenster 1500×800 mit `--section basis`: vor dem Fix B16 rot (18/19), nach dem Fix grün (19/19, 4 %, 6 Farbtöne). Fix: `coverage < 2 || colors < 3`; ein leeres Canvas liegt bei 0 % und einem Farbton. Die rote Messung aus Welle 9 passt dazu, dort lief die Zweitinstanz in einem breiteren Fenster. Lehre: ein Schwellenwert auf einem Anteil ist eine Annahme über die Fenstergröße, und die meldet sich nur im anderen Fenster.
 
 ### 2026-07-30 · `TransformControls.dispose()` wirft — der Edit-Modus ließ sich nicht verlassen
 
-Beim Badge-Durchlauf aufgefallen, betrifft aber **nicht** den Badge: three r169 hat
-`TransformControls` von `Object3D` auf `Controls` umgestellt, sein `dispose()` ruft aber
-weiterhin `this.traverse(...)`. Jeder Aufruf endete in `TypeError: this.traverse is not
-a function` — live reproduziert: nach `exitSilently()` blieben `active`, `rig` und
-`session` **unverändert** stehen.
+Beim Badge-Durchlauf aufgefallen, betrifft aber **nicht** den Badge: three r169 hat `TransformControls` von `Object3D` auf `Controls` umgestellt, sein `dispose()` ruft aber weiterhin `this.traverse(...)`. Jeder Aufruf endete in `TypeError: this.traverse is not a function` — live reproduziert: nach `exitSilently()` blieben `active`, `rig` und `session` **unverändert** stehen.
 
 Weil der Fehler ungebremst nach oben lief, riss er alles mit, was danach kam:
 
-- `EditRig.dispose()` erreichte `setOrbitEnabled(true)`, `requestRender()` und
-  `onDispose()` nicht → Orbit blieb gesperrt, Autorotate blieb pausiert, ein Reset
-  wurde nicht mehr gezeichnet.
-- `EditCoordinator.exitSilently()` erreichte `session = null` nicht → der Edit-Modus
-  ließ sich nicht verlassen.
-- `ModelBlock.onunload()` ruft `host.dispose()` **hinter** `exitSilently()` → der
-  WebGL-Kontext wurde beim Entladen eines Blocks nie freigegeben.
+- `EditRig.dispose()` erreichte `setOrbitEnabled(true)`, `requestRender()` und `onDispose()` nicht → Orbit blieb gesperrt, Autorotate blieb pausiert, ein Reset wurde nicht mehr gezeichnet.
+- `EditCoordinator.exitSilently()` erreichte `session = null` nicht → der Edit-Modus ließ sich nicht verlassen.
+- `ModelBlock.onunload()` ruft `host.dispose()` **hinter** `exitSilently()` → der WebGL-Kontext wurde beim Entladen eines Blocks nie freigegeben.
 
-Das erklärt rückwirkend Smoke #5, Schritt 7 („🟡 Discard verwarf scheinbar nichts, Modus
-blieb offen"). Die damalige Epoch-Bail-Hypothese (Reload während des Dialogs, Verdacht
-obsidian-git) trägt nicht: der Fall trat **ohne** jede Notice auf.
+Das erklärt rückwirkend Smoke #5, Schritt 7 („🟡 Discard verwarf scheinbar nichts, Modus blieb offen"). Die damalige Epoch-Bail-Hypothese (Reload während des Dialogs, Verdacht obsidian-git) trägt nicht: der Fall trat **ohne** jede Notice auf.
 
-Behoben: `edit-controls.ts` erledigt die Aufräumarbeit selbst (`disconnect()` + Helper
-freigeben) statt das kaputte `dispose()` zu rufen; `edit-mode.ts` kapselt den
-Rig-Teardown zusätzlich in try/catch, damit ein Fehler dort den Ausstieg nie wieder
-blockieren kann.
+Behoben: `edit-controls.ts` erledigt die Aufräumarbeit selbst (`disconnect()` + Helper freigeben) statt das kaputte `dispose()` zu rufen; `edit-mode.ts` kapselt den Rig-Teardown zusätzlich in try/catch, damit ein Fehler dort den Ausstieg nie wieder blockieren kann.
 
 ## Aktiver Block & Standbild-Klick (2026-08-03)
 
-Der Fall aus Smoke #4 („Sidebar-Knöpfe erscheinen nicht beim Klick aufs Modell") plus
-die Sichtbarkeit des Aktiv-Bezugs. **Automatisiert** — dieser Abschnitt läuft als
-Treiber, nicht von Hand:
+Der Fall aus Smoke #4 („Sidebar-Knöpfe erscheinen nicht beim Klick aufs Modell") plus die Sichtbarkeit des Aktiv-Bezugs. **Automatisiert** — dieser Abschnitt läuft als Treiber, nicht von Hand:
 
 ⚠️ **Der Treiber läuft nur gegen eine eigene Zweitinstanz, nie gegen die reguläre.** Eigenes `--user-data-dir`, eigener Port, `--port` ist Pflicht (kein Standardport: 9222 gehört der regulären Instanz). Vorher prüfen, dass der Port frei ist:
 
@@ -742,51 +453,26 @@ npm run smoke:gui -- --port <port> --vault <vault-name>
 
 Vertrauensdialog und Restricted Mode erledigt `bereiteInstanzVor` im Treiber, das Fenster macht `requireVisible` der Brücke sichtbar (kein `osascript … activate`: das trifft per App-Name die reguläre Instanz). Je Messlauf ein frischer Prozess.
 
-`--vault` ist bei mehreren offenen Fenstern Pflicht — der Treiber bricht lieber ab, als
-im falschen Vault zu prüfen. Weitere Flags: `--model <pfad>`, `--section <key>`, `--keep`
-(Notiz stehen lassen).
+`--vault` ist bei mehreren offenen Fenstern Pflicht — der Treiber bricht lieber ab, als im falschen Vault zu prüfen. Weitere Flags: `--model <pfad>`, `--section <key>`, `--keep` (Notiz stehen lassen).
 
 > [!check] Durchlauf 2026-08-04 — **8/8 grün** (Obsidian 1.13.4, outpost-worldbuilding)
-> Gegengeprüft gegen einen Build **ohne** den Fix: 2/8, Punkt 3 rot mit genau dem
-> historischen Symptom („Sidebar blieb leer"). Der Smoke misst also den Defekt, statt
-> nur mitzulaufen. Diese Gegenprobe hat außerdem zwei Mängel im Treiber selbst
-> aufgedeckt — siehe `## Befunde`.
+> Gegengeprüft gegen einen Build **ohne** den Fix: 2/8, Punkt 3 rot mit genau dem historischen Symptom („Sidebar blieb leer"). Der Smoke misst also den Defekt, statt nur mitzulaufen. Diese Gegenprobe hat außerdem zwei Mängel im Treiber selbst aufgedeckt — siehe `## Befunde`.
 
-Der Treiber (`scripts/gui-smoke.ts`) legt eine temporäre Notiz mit zwei betitelten
-Blöcken an, stellt den Ansichtsmodus auf „erst auf Klick", öffnet die Sidebar und räumt
-danach wieder auf. Grundlage ist CORE-TEST-02: das Werkzeug gehört ins Repo, nicht in
-einen Session-Scratchpad — beim ersten Durchlauf am 2026-07-30 lag es dort und war beim
-nächsten Mal weg.
+Der Treiber (`scripts/gui-smoke.ts`) legt eine temporäre Notiz mit zwei betitelten Blöcken an, stellt den Ansichtsmodus auf „erst auf Klick", öffnet die Sidebar und räumt danach wieder auf. Grundlage ist CORE-TEST-02: das Werkzeug gehört ins Repo, nicht in einen Session-Scratchpad — beim ersten Durchlauf am 2026-07-30 lag es dort und war beim nächsten Mal weg.
 
 - [ ] **1. Beide Blöcke starten als Standbild** — Modus „erst auf Klick" greift.
 - [ ] **2. Sidebar zeigt zunächst den Platzhalter** — „Click a 3D model to control it here."
-- [ ] **3. Klick aufs Standbild füllt die Sidebar** — die Regression zu `eb78941`: das
-      Modell wird live **und** die Leiste zeigt den Titel des geklickten Blocks.
+- [ ] **3. Klick aufs Standbild füllt die Sidebar** — die Regression zu `eb78941`: das Modell wird live **und** die Leiste zeigt den Titel des geklickten Blocks.
 - [ ] **4. „Save view" ist bedienbar** — nicht nur sichtbar, sondern nicht deaktiviert.
 - [ ] **5. Genau ein Block ist aktiv markiert** — `.tdcb-active` hängt nicht an mehreren.
-- [ ] **6. Der Titel des aktiven Blocks hebt sich ab** — gemessen am *computed style*,
-      nicht an der Klasse: die Klasse hing auch vorher schon, sichtbar war sie zu wenig.
+- [ ] **6. Der Titel des aktiven Blocks hebt sich ab** — gemessen am *computed style*, nicht an der Klasse: die Klasse hing auch vorher schon, sichtbar war sie zu wenig.
 - [ ] **7. Der Aktiv-Rahmen liegt auf der Bühne** — `box-shadow` gesetzt.
-- [ ] **8. Der Akzent folgt dem Theme** — hell ≠ dunkel (übersprungen, falls
-      `app.changeTheme` in der Obsidian-Version fehlt).
+- [ ] **8. Der Akzent folgt dem Theme** — hell ≠ dunkel (übersprungen, falls `app.changeTheme` in der Obsidian-Version fehlt).
 
 ### 2026-08-04 · Drei Fallen beim automatisierten GUI-Smoke
 
-Alle drei beim ersten echten Lauf des getrackten Treibers gefunden, keine davon in einem
-Unit-Test sichtbar:
+Alle drei beim ersten echten Lauf des getrackten Treibers gefunden, keine davon in einem Unit-Test sichtbar:
 
-1. **`Page.bringToFront` reicht auf macOS nicht.** Im Hintergrund blieb das DOM der Notiz
-   komplett leer (`.tdcb-block` = 0, kein Notiztext), während `app.workspace` die Datei
-   korrekt als aktiv meldete — Zustand richtig, Anzeige nicht da. Erst
-   `osascript -e 'tell application "Obsidian" to activate'` (die **App** nach vorn, nicht
-   nur das Fenster) rendert. CORE-TEST-02 nennt die Drosselung; der macOS-Zusatz fehlte. *(Stand 2026-10-12: der Treiber ruft kein `osascript` mehr; `requireVisible` der Brücke macht das Fenster der Zweitinstanz sichtbar, `Emulation.setFocusEmulationEnabled` hält den Renderer wach.)*
-2. **Ein Prüfpunkt ohne Gegenstand war grün.** Punkt 6 verglich die Farbe des aktiven
-   Titels mit der eines inaktiven — ohne aktiven Block verglich er einen leeren String
-   mit einer echten Farbe und meldete „unterscheidet sich". Genau im Defektfall, den er
-   fangen sollte, war er grün. Jetzt prüft er erst die Existenz beider Elemente.
-3. **Das Prüfwerkzeug hat die Einstellungen seines Wirts umgeschrieben.**
-   `app.changeTheme` schreibt nach `.obsidian/appearance.json` und machte aus einem
-   Vault, der dem System folgte (kein `theme`-Schlüssel), einen fest eingestellten. Der
-   Theme-Punkt tauscht jetzt nur die Body-Klassen `theme-dark`/`theme-light` — dieselbe
-   Messung, ohne Spur. Ebenso wird der Ansichtsmodus im `finally` auf den Vorwert
-   zurückgeschrieben, auch nach einem Abbruch.
+1. **`Page.bringToFront` reicht auf macOS nicht.** Im Hintergrund blieb das DOM der Notiz komplett leer (`.tdcb-block` = 0, kein Notiztext), während `app.workspace` die Datei korrekt als aktiv meldete — Zustand richtig, Anzeige nicht da. Erst `osascript -e 'tell application "Obsidian" to activate'` (die **App** nach vorn, nicht nur das Fenster) rendert. CORE-TEST-02 nennt die Drosselung; der macOS-Zusatz fehlte. *(Stand 2026-10-12: der Treiber ruft kein `osascript` mehr; `requireVisible` der Brücke macht das Fenster der Zweitinstanz sichtbar, `Emulation.setFocusEmulationEnabled` hält den Renderer wach.)*
+2. **Ein Prüfpunkt ohne Gegenstand war grün.** Punkt 6 verglich die Farbe des aktiven Titels mit der eines inaktiven — ohne aktiven Block verglich er einen leeren String mit einer echten Farbe und meldete „unterscheidet sich". Genau im Defektfall, den er fangen sollte, war er grün. Jetzt prüft er erst die Existenz beider Elemente.
+3. **Das Prüfwerkzeug hat die Einstellungen seines Wirts umgeschrieben.** `app.changeTheme` schreibt nach `.obsidian/appearance.json` und machte aus einem Vault, der dem System folgte (kein `theme`-Schlüssel), einen fest eingestellten. Der Theme-Punkt tauscht jetzt nur die Body-Klassen `theme-dark`/`theme-light` — dieselbe Messung, ohne Spur. Ebenso wird der Ansichtsmodus im `finally` auf den Vorwert zurückgeschrieben, auch nach einem Abbruch.
