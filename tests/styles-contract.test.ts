@@ -22,8 +22,9 @@ describe("prompt panel layout (stream collapsed, buttons cut off) — the rules 
   });
   it("the Apply/Discard row sticks to the bottom with a theme background", () => {
     expect(has(".okit-prompt-panel-end", /position:\s*sticky/)).toBe(true);
-    expect(has(".okit-prompt-panel-end", /bottom:\s*0/)).toBe(true);
-    expect(has(".okit-prompt-panel-end", /background:\s*var\(--background-primary\)/)).toBe(true);
+    // Seit obsidian-kit 0.112.0 misst der Rahmen den Abstand und die Fläche (Custom Properties, Vorgabe 0 und --background-primary).
+    expect(has(".okit-prompt-panel-end", /bottom:\s*(?:0|calc\(-1 \* var\(--okit-prompt-panel-end-bottom, 0px\)\))/)).toBe(true);
+    expect(has(".okit-prompt-panel-end", /background:\s*var\((?:--okit-prompt-panel-end-bg, var\()?--background-primary\)/)).toBe(true);
   });
   it("the one-line JSON answer wraps inside the stream box (it ran out to the right in the narrow panel)", () => {
     expect(has(".okit-prompt-panel-stream .okit-stream-tail", /overflow-wrap:\s*anywhere/)).toBe(true);
