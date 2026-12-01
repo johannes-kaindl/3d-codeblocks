@@ -10,11 +10,12 @@ import {
   failureHint as kitFailureHint,
   findMeasurement as kitFindMeasurement,
   qualityLine as kitQualityLine,
+  resolveQualityTexts,
   type QualityOptions,
   type QualityTexts,
 } from "../../vendor/kit/measured-quality";
 import type { FamilyId } from "../../vendor/kit/sampling-profiles";
-import { t } from "../../i18n/t";
+import { getLang, t } from "../../i18n/t";
 
 export type QualityTask = "create" | "refine";
 
@@ -60,26 +61,20 @@ export const MEASUREMENTS: readonly Measurement[] = [
 /** Bezugszahl für ungemessene Modelle: das eine gemessene kleine Modell, nie als dessen eigenes Ergebnis gezeigt. */
 const SMALL_MODEL = "google/gemma-4-e4b";
 
-const noun = (task: string): { measured: string; plural: string } => ({
-  measured: t(`quality.${task}.measured`),
-  plural: t(`quality.${task}.plural`),
+/** Die Sätze kommen aus dem Kit (code-kit 0.96.0, K19 `resolveQualityTexts`, Wortlaut wie svg-studio); eigen sind nur die Wörter je Aufgabe. Erst beim
+ *  Aufruf gebaut: die Sprache steht beim Laden des Moduls noch nicht fest. */
+const texts = (): QualityTexts => resolveQualityTexts({
+  lang: getLang() === "de" ? "de" : "en",
+  tasks: {
+    create: { counted: t("quality.create.measured"), unit: t("quality.perPrompt"), failure: t("quality.failCreate") },
+    refine: { counted: t("quality.refine.measured"), unit: t("quality.perRequest"), failure: t("quality.failRefine") },
+  },
 });
-
-/** Die Sätze in der Sprache der Oberfläche; Suche und Rangfolge liegen im Kit (`measured-quality`), die Tabelle und diese Sätze beim Träger. */
-const TEXTS: QualityTexts = {
-  measured: (m) => t("quality.measured", m.good, m.of, noun(m.task).measured, m.model, m.measuredAt, t(m.task === "refine" ? "quality.perRequest" : "quality.perPrompt")),
-  notMeasured: "",
-  smallReference: (ref, shortName) => t("quality.reference", shortName, ref.good, ref.of, noun(ref.task).plural),
-  failureBase: (task) => t(task === "refine" ? "quality.failRefine" : "quality.failCreate"),
-  failureOwn: (m) => t("quality.failOwn", m.good, m.of, t(m.task === "refine" ? "quality.failNounRefine" : "quality.failNounCreate")),
-  failureBest: (top) => t("quality.failBest", top.model, top.good, top.of, t(top.task === "refine" ? "quality.failNounRefine" : "quality.failNounCreate")),
-};
 
 // Die Cloud-Familie bekommt die schlichten Sätze: die Tabelle misst lokale Modelle, die Zahl des kleinen Referenzmodells sagt über ein Cloud-Modell nichts
 // und „ein größeres Modell“ ist dort kein Rat, den der Nutzer umsetzen kann (die Familie gewinnt vor einem Modellnamen aus der Tabelle).
 const options = (family: FamilyId | null | undefined): QualityOptions => ({
-  // `notMeasured` wird erst beim Aufruf übersetzt: die Sprache steht beim Laden des Moduls noch nicht fest.
-  texts: { ...TEXTS, notMeasured: t("quality.notMeasured") },
+  texts: texts(),
   smallModel: SMALL_MODEL,
   family: family ?? null,
   unmeasuredFamilies: ["claude"],

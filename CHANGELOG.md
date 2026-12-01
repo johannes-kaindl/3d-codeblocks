@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- **Two saves to the same new file no longer overwrite each other** (shared library obsidian-kit 0.115.0, path reservation since 0.114.0): Obsidian's `vault.create` does not refuse a second create of the same path while the first is still running. "Save current view as image", the glTF export, the edit file of the edit mode and the panel's "As file" now reserve the path while the file is written; a second image save gets the next free name, a second write to the edit file updates it instead of replacing it.
+- **A model path in a code block resolves like a link in the note** (shared `resolveLinkTarget`): alias, heading, percent encoding and `./` are handled, and a quoted wikilink (`"[[model.glb]]"`) is found.
+- **"Open controls" and the prompt panel open the sidebar the same way as other plugins** (shared `openSidebarView`): an existing panel stays where it is and is revealed; without a sidebar leaf the panel opens as a tab.
+
+### Changed
+
+- The prompt panel's buttons read "As block" and "As file", the empty panel says "Nothing created yet. Describe a model in words. Try one of these:", and the examples are left-aligned, as in SVG Studio; the settings name the ways "Code block at the cursor" and "File in the attachment folder".
+- The quality line under the model uses the shared sentences (same wording as SVG Studio): an unmeasured model points to the small reference model with "bigger models usually do better"; a failed answer names the best measured model with its count.
+- The model bar shows the reason for its warning as a line below the bar (shared library obsidian-kit 0.115.0); on phones the panel keeps clear of the floating navigation bar also without a home bar.
+
 ## [0.15.0] — 2026-11-25
 
 ### Fixed

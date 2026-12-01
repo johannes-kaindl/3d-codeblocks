@@ -13,7 +13,7 @@ describe("quality", () => {
   it("names a measured model's result", () => {
     expect(qualityLine("qwen/qwen3.8-27b", "create")).toEqual({
       measured: true,
-      text: "Measured: 9 of 10 test prompts gave a plausible 3D model (qwen/qwen3.8-27b, 2026-10-01, n=1 per prompt).",
+      text: "Measured: 9 of 10 test prompts gave a plausible 3D model (qwen/qwen3.8-27b, 2026-10-01, n = 1 per prompt).",
     });
     expect(qualityLine("QWEN/QWEN3.8-27B", "create").measured).toBe(true);
     expect(qualityLine("  qwen/qwen3.8-27b ", "create").measured).toBe(true);
@@ -24,7 +24,7 @@ describe("quality", () => {
       expect(findMeasurement(m, "create"), m).toBeNull();
       expect(qualityLine(m, "create")).toEqual({
         measured: false,
-        text: "Not measured for this model — the one small model tested (gemma-4-e4b) got 4 of 10 test prompts plausible.",
+        text: "Not measured for this model; the small model gemma-4-e4b managed 4 of 10 on the same task, bigger models usually do better.",
       });
     }
   });
@@ -39,14 +39,14 @@ describe("quality", () => {
   it("has no cross-task guess: a create row never answers a refine question", () => {
     expect(findMeasurement("verdigado-pro", "refine")).toBeNull();
     expect(findMeasurement("qwen/qwen3.8-27b", "refine", MEASUREMENTS.filter((m) => m.task === "create"))).toBeNull();
-    expect(qualityLine("qwen/qwen3.8-27b", "refine", REFINE_TABLE).text).toBe("Measured: 8 of 8 test change requests were applied correctly (qwen/qwen3.8-27b, 2026-10-04, n=1 per request).");
-    expect(qualityLine("google/gemma-4-e4b", "refine", REFINE_TABLE).text).toBe("Measured: 6 of 8 test change requests were applied correctly (google/gemma-4-e4b, 2026-10-04, n=1 per request).");
+    expect(qualityLine("qwen/qwen3.8-27b", "refine", REFINE_TABLE).text).toBe("Measured: 8 of 8 test change requests were applied correctly (qwen/qwen3.8-27b, 2026-10-04, n = 1 per request).");
+    expect(qualityLine("google/gemma-4-e4b", "refine", REFINE_TABLE).text).toBe("Measured: 6 of 8 test change requests were applied correctly (google/gemma-4-e4b, 2026-10-04, n = 1 per request).");
   });
 
   it("uses task-aware texts for refine", () => {
     expect(qualityLine("verdigado-pro", "refine", REFINE_TABLE)).toEqual({
       measured: false,
-      text: "Not measured for this model — the one small model tested (gemma-4-e4b) got 6 of 8 test change requests right.",
+      text: "Not measured for this model; the small model gemma-4-e4b managed 6 of 8 on the same task, bigger models usually do better.",
     });
   });
 
@@ -57,24 +57,24 @@ describe("quality", () => {
     expect(qualityLine("qwen/qwen3.8-27b", "refine", createOnly)).toEqual(plain);
     expect(qualityLine("x", "refine", [refineRow("qwen/qwen3.8-27b", 8)])).toEqual(plain);
     // create keeps its reference sentence
-    expect(qualityLine("x", "create", createOnly).text).toContain("4 of 10 test prompts plausible");
+    expect(qualityLine("x", "create", createOnly).text).toContain("managed 4 of 10 on the same task");
   });
 
   it("the shipped refine rows exist, carry the current refine promptSha and show as measured", () => {
     const rows = MEASUREMENTS.filter((x) => x.task === "refine");
     expect(rows.map((m) => [m.model, m.good, m.of])).toEqual([["qwen/qwen3.8-27b", 8, 8], ["google/gemma-4-e4b", 6, 8]]);
     for (const m of rows) expect(m.promptSha, m.model).toBe(promptSha("refine"));
-    expect(qualityLine("qwen/qwen3.8-27b", "refine").text).toBe("Measured: 8 of 8 test change requests were applied correctly (qwen/qwen3.8-27b, 2026-10-03, n=1 per request).");
-    expect(qualityLine("verdigado-pro", "refine").text).toBe("Not measured for this model — the one small model tested (gemma-4-e4b) got 6 of 8 test change requests right.");
-    expect(failureHint("google/gemma-4-e4b", "refine")).toContain("measured best: qwen/qwen3.8-27b, 8 of 8");
+    expect(qualityLine("qwen/qwen3.8-27b", "refine").text).toBe("Measured: 8 of 8 test change requests were applied correctly (qwen/qwen3.8-27b, 2026-10-03, n = 1 per request).");
+    expect(qualityLine("verdigado-pro", "refine").text).toBe("Not measured for this model; the small model gemma-4-e4b managed 6 of 8 on the same task, bigger models usually do better.");
+    expect(failureHint("google/gemma-4-e4b", "refine")).toContain("measured best: qwen/qwen3.8-27b (8 of 8)");
   });
 
   it("refine failure hint: best refine model, never the create statistics", () => {
     expect(failureHint("google/gemma-4-e4b", "refine", REFINE_TABLE)).toBe(
-      "The change list could not be applied. A larger model may do better — measured best: qwen/qwen3.8-27b, 8 of 8 test change requests applied correctly.",
+      "The change list could not be applied. A larger model may do better — measured best: qwen/qwen3.8-27b (8 of 8).",
     );
     expect(failureHint("qwen/qwen3.8-27b", "refine", REFINE_TABLE)).toBe(
-      "The change list could not be applied. In the test this model got 8 of 8 test change requests applied correctly — try a simpler wording or a smaller change.",
+      "The change list could not be applied. In the test this model got 8 of 8 — try a simpler wording or fewer details.",
     );
   });
 
@@ -97,20 +97,20 @@ describe("quality", () => {
     expect(qualityLine("verdigado-pro", "create", MEASUREMENTS, {})).toEqual(today);
     expect(qualityLine("verdigado-pro", "create", MEASUREMENTS, { family: null })).toEqual(today);
     expect(qualityLine("verdigado-pro", "create", MEASUREMENTS, { family: "gemma4" })).toEqual(today);
-    expect(today.text).toContain("the one small model tested");
+    expect(today.text).toContain("the small model gemma-4-e4b");
     expect(qualityLine("qwen/qwen3.8-27b", "create", MEASUREMENTS, { family: "gemma4" }).measured).toBe(true);
   });
 
   it("points to a larger model when another model's answer fails", () => {
     const expected =
-      "The answer could not be turned into a model. A larger model may do better — measured best: qwen/qwen3.8-27b, 9 of 10 test prompts plausible.";
+      "The answer could not be turned into a model. A larger model may do better — measured best: qwen/qwen3.8-27b (9 of 10).";
     expect(failureHint("google/gemma-4-e4b")).toBe(expected);
     expect(failureHint("verdigado-pro")).toBe(expected);
   });
 
   it("does not point the best model at itself", () => {
     expect(failureHint("qwen/qwen3.8-27b")).toBe(
-      "The answer could not be turned into a model. In the test this model got 9 of 10 test prompts plausible — try a simpler wording or a smaller change.",
+      "The answer could not be turned into a model. In the test this model got 9 of 10 — try a simpler wording or fewer details.",
     );
   });
 

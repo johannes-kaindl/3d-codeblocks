@@ -60,7 +60,7 @@ describe("Wörterbücher EN/DE", () => {
   it("jeder Schlüssel der Familien, die per Vorlage gebildet werden, ist da", () => {
     const families = [
       ...["missing", "external-blocked", "outside-vault", "scheme"].map((r) => `core.res.${r}`),
-      ...["create", "refine"].flatMap((tk) => [`quality.${tk}.measured`, `quality.${tk}.plural`]),
+      ...["create", "refine"].flatMap((tk) => [`quality.${tk}.measured`]),
       ...["model", "text", "split"].map((m) => `sv.${m}`),
       ...["list", "quote", "indent", "inline", "table", "continuation", "markdown-embed"].map((r) => `conv.reason.${r}`),
     ];
