@@ -7,6 +7,7 @@ import { capList } from "../core/shapes/convert";
 import { findFenceAt } from "../vendor/kit/fences";
 import { t } from "../i18n/t";
 import { errorMessage } from "../vendor/kit/error-message";
+import { reservePath } from "../vendor/kit-obsidian/path-reservation";
 
 interface Source {
   text: string;
@@ -89,6 +90,18 @@ async function runExport(app: App, confirm: (message: string) => Promise<boolean
     new Notice(exportedNotice(target.path, built.notes));
     return;
   }
-  await app.vault.create(wanted, built.json);
+  // Reservieren (Kit `path-reservation`, obsidian-kit 0.114.0): ein gleichzeitiges `create` auf denselben Pfad überschriebe still. Ist der Pfad
+  // reserviert oder inzwischen angelegt, gilt er als belegt (der Nutzer entscheidet beim nächsten Export über das Überschreiben).
+  const release = reservePath(app, wanted);
+  if (release === null || app.vault.getAbstractFileByPath(wanted) !== null) {
+    release?.();
+    new Notice(t("export.taken", wanted));
+    return;
+  }
+  try {
+    await app.vault.create(wanted, built.json);
+  } finally {
+    release();
+  }
   new Notice(exportedNotice(wanted, built.notes));
 }

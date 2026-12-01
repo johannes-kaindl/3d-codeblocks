@@ -10,10 +10,19 @@ function setup(opts: { snapshot?: string | null; noSnapshot?: boolean; label?: s
   const created: { path: string; bytes: ArrayBuffer }[] = [];
   const app = {
     workspace: { getActiveFile: () => ({ path: "Notes/Haus.md" }) },
-    fileManager: { getAvailablePathForAttachment: vi.fn(async (name: string) => `Attachments/${name}`) },
+    // Nummeriert wie Obsidian: belegt ist, was schon angelegt wurde.
+    fileManager: { getAvailablePathForAttachment: vi.fn(async (name: string) => {
+      const taken = (p: string) => created.some((c) => c.path === p);
+      if (!taken(`Attachments/${name}`)) return `Attachments/${name}`;
+      for (let n = 1; ; n++) { const p = `Attachments/${name.replace(/\.png$/, ` ${n}.png`)}`; if (!taken(p)) return p; }
+    }) },
     vault: {
+      getAbstractFileByPath: (path: string) => (created.some((c) => c.path === path) ? { path } : null),
+      adapter: { exists: async (path: string) => created.some((c) => c.path === path) },
       createBinary: vi.fn(async (path: string, bytes: ArrayBuffer) => {
         if (opts.throwOnCreate) throw new Error("disk full");
+        // Obsidians createBinary braucht eine Weile; ohne Reservierung sähen zwei gleichzeitige Aufrufe denselben freien Pfad.
+        await new Promise((r) => setTimeout(r, 5));
         created.push({ path, bytes });
       }),
     },
@@ -53,6 +62,12 @@ describe("saveViewAsImage", () => {
     const { app, controller } = setup({ snapshot: "data:image/jpeg;base64,AAAA" });
     await saveViewAsImage(app as never, controller);
     expect(app.vault.createBinary).not.toHaveBeenCalled();
+  });
+  it("zwei gleichzeitige Speicherungen überschreiben sich nicht (Kit-Reservierung, obsidian-kit 0.114.0)", async () => {
+    const { app, controller, created } = setup();
+    await Promise.all([saveViewAsImage(app as never, controller), saveViewAsImage(app as never, controller)]);
+    expect(created).toHaveLength(2);
+    expect(new Set(created.map((c) => c.path)).size).toBe(2);
   });
   it("ein Schreibfehler wirft nicht", async () => {
     const { app, controller } = setup({ throwOnCreate: true });

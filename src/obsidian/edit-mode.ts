@@ -16,6 +16,7 @@ import { glbJsonText } from "../core/gltf-inspect";
 import type { EditRigCallbacks } from "../viewer/edit-controls";
 import { t } from "../i18n/t";
 import { errorMessage } from "../vendor/kit/error-message";
+import { pathReserved, reservePath } from "../vendor/kit-obsidian/path-reservation";
 
 export const editUnavailableFormat = (): string => t("edit.unavailableFormat");
 export const editUnavailableLoading = (): string => t("reason.modelLoading");
@@ -94,6 +95,26 @@ export interface EditIo {
 
 export function vaultEditIo(app: App): EditIo {
   const fileAt = (path: string): TFile | null => app.vault.getFileByPath(path);
+  /** Ändern oder anlegen. Anlegen reserviert den Pfad (Kit `path-reservation`): legt ein anderer Schreiber ihn gerade an, wird gewartet und danach
+   *  geändert statt ein zweites `create` zu rufen, das den ersten Inhalt still überschriebe (obsidian-kit 0.114.0). Kein `createNote`: die Edit-Datei
+   *  hat einen festen Pfad neben dem Original und wird bewusst fortgeschrieben, ein nummerierter Name wäre falsch. */
+  const write = async (path: string, modify: (file: TFile) => Promise<void>, create: () => Promise<unknown>): Promise<void> => {
+    for (;;) {
+      const file = fileAt(path);
+      if (file) return modify(file);
+      const release = reservePath(app, path);
+      if (release === null) {
+        await pathReserved(app, path);
+        continue;
+      }
+      try {
+        await create();
+        return;
+      } finally {
+        release();
+      }
+    }
+  };
   return {
     exists: (path) => fileAt(path) !== null,
     readText: async (path) => {
@@ -106,16 +127,8 @@ export function vaultEditIo(app: App): EditIo {
       if (!file) throw new Error(t("edit.fileNotFound", path));
       return app.vault.readBinary(file);
     },
-    writeText: async (path, text) => {
-      const file = fileAt(path);
-      if (file) await app.vault.modify(file, text);
-      else await app.vault.create(path, text);
-    },
-    writeBinary: async (path, data) => {
-      const file = fileAt(path);
-      if (file) await app.vault.modifyBinary(file, data);
-      else await app.vault.createBinary(path, data);
-    },
+    writeText: (path, text) => write(path, (file) => app.vault.modify(file, text), () => app.vault.create(path, text)),
+    writeBinary: (path, data) => write(path, (file) => app.vault.modifyBinary(file, data), () => app.vault.createBinary(path, data)),
   };
 }
 

@@ -1,12 +1,13 @@
 // Befehl "Save current view as image": legt den aktuellen Frame des aktiven Viewports als PNG im Attachment-Ordner ab
-// (Grundlage ist `capturePoster()`, unveraendert). Eine vorhandene Datei bleibt unberuehrt: `getAvailablePathForAttachment`
-// nummeriert, das Plugin ueberschreibt nie.
+// (Grundlage ist `capturePoster()`, unveraendert). Eine vorhandene Datei bleibt unberuehrt: Kit `createAttachmentFile` nummeriert ueber
+// `getAvailablePathForAttachment` und reserviert den Pfad gegen ein gleichzeitiges Anlegen (obsidian-kit 0.114.0), das Plugin ueberschreibt nie.
 import { Notice, type App } from "obsidian";
 import type { ViewportController } from "../core/active-viewport";
 import { exportBaseName } from "../core/shapes/export";
 import { dataUrlToBytes } from "../vendor/kit/data-url";
 import { t } from "../i18n/t";
 import { errorMessage } from "../vendor/kit/error-message";
+import { createAttachmentFile } from "../vendor/kit-obsidian/panel-accept";
 
 /** Bytes einer PNG-Data-URL (Kit `dataUrlToBytes`: der Puffer gehoert dem Ergebnis, `.buffer` geht direkt an
  *  `createBinary`); `null` bei fremdem Format. */
@@ -29,9 +30,8 @@ export async function saveViewAsImage(app: App, controller: ViewportController):
     }
     const sourcePath = app.workspace.getActiveFile()?.path ?? "";
     const fileName = `${exportBaseName({}, controller.label())}.png`;
-    const path = await app.fileManager.getAvailablePathForAttachment(fileName, sourcePath);
-    await app.vault.createBinary(path, bytes);
-    new Notice(t("img.saved", path));
+    const r = await createAttachmentFile(app, { name: fileName, notePath: sourcePath === "" ? null : sourcePath, content: bytes });
+    new Notice(r.ok ? t("img.saved", r.path) : t("img.failed", r.message));
   } catch (error) {
     new Notice(t("img.failed", errorMessage(error)));
   }
