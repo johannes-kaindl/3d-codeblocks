@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.16.0] — 2026-12-01
+
 ### Fixed
 
 - **Two saves to the same new file no longer overwrite each other** (shared library obsidian-kit 0.115.0, path reservation since 0.114.0): Obsidian's `vault.create` does not refuse a second create of the same path while the first is still running. "Save current view as image", the glTF export, the edit file of the edit mode and the panel's "As file" now reserve the path while the file is written; a second image save gets the next free name, a second write to the edit file updates it instead of replacing it.
