@@ -1,6 +1,7 @@
 // Teile → glTF-2.0-Dokument mit eingebettetem Puffer (`data:`-URI). Pure, ohne Node-APIs.
 // Ein Knoten je Teil, Knotenname = Teilname — darüber greifen später Änderungsliste und
 // Anfasser zu (Spec § 4.1, § 6.5).
+import { bytesToBase64 } from "../../vendor/kit/data-url";
 import { buildMesh, eulerXyzToQuaternion } from "./geometry";
 import { DEFAULT_COLOR, type ShapeDraft } from "./types";
 
@@ -18,15 +19,6 @@ function srgbToLinear(c: number): number {
 function baseColor(hex: string): number[] {
   const n = parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => srgbToLinear(v / 255)).concat(1);
-}
-
-function toBase64(bytes: Uint8Array): string {
-  let binary = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
 }
 
 export function shapesToGltf(parts: readonly ShapeDraft[], extras?: Record<string, unknown>): GltfDocument {
@@ -91,6 +83,6 @@ export function shapesToGltf(parts: readonly ShapeDraft[], extras?: Record<strin
     materials,
     accessors,
     bufferViews,
-    buffers: [{ byteLength: offset, uri: `data:application/octet-stream;base64,${toBase64(all)}` }],
+    buffers: [{ byteLength: offset, uri: `data:application/octet-stream;base64,${bytesToBase64(all)}` }],
   };
 }

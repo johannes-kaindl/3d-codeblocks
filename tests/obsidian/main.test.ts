@@ -291,64 +291,38 @@ describe("LLM connection wiring", () => {
   });
 });
 
-describe("lastEditor (target of Apply while the panel has focus)", () => {
-  async function loaded(active: unknown, leaves: unknown[]) {
-    const app = makeFakeApp();
-    app.workspace.getActiveViewOfType = vi.fn(() => active);
-    app.workspace.getLeavesOfType = vi.fn((t: string) => (t === "markdown" ? leaves : []));
-    const plugin = new ThreeDCodeblocksPlugin(app, {} as any);
-    await plugin.onload();
-    return { plugin, app };
-  }
-  it("is seeded at layout-ready from the already open note", async () => {
-    const view = Object.assign(new MarkdownView({} as never), { file: new TFile() });
-    const { plugin } = await loaded(view, [{ view }]);
-    expect((plugin as any).lastEditor()).toBe(view);
-  });
-  it("is null when nothing is open, or when the remembered view left the workspace", async () => {
-    const view = Object.assign(new MarkdownView({} as never), { file: new TFile() });
-    expect(((await loaded(null, [])).plugin as any).lastEditor()).toBeNull();
-    expect(((await loaded(view, [])).plugin as any).lastEditor()).toBeNull();
-  });
-  it("follows active-leaf-change to a markdown view", async () => {
-    const { plugin, app } = await loaded(null, []);
-    const view = Object.assign(new MarkdownView({} as never), { file: new TFile() });
-    (app.workspace.getLeavesOfType as any) = vi.fn(() => [{ view }]);
-    const handler = (app.workspace.on as any).mock.calls.find((c: unknown[]) => c[0] === "active-leaf-change")[1];
-    handler({ view });
-    expect((plugin as any).lastEditor()).toBe(view);
-  });
-});
-
-describe("lastEditor prefers the most recent main-area leaf (view instance replaced in the same leaf)", () => {
-  const mdView = () => Object.assign(new MarkdownView({} as never), { file: new TFile() });
-  async function loaded(opts: { recent: unknown; active?: unknown; leaves?: unknown[] }) {
+describe("lastEditor (target of Apply while the panel has focus): Kit mainMarkdownView", () => {
+  const mdView = (file: unknown = new TFile()) => Object.assign(new MarkdownView({} as never), { file });
+  async function loaded(opts: { recent?: unknown; active?: unknown }) {
     const app = makeFakeApp();
     app.workspace.getActiveViewOfType = vi.fn(() => opts.active ?? null);
-    app.workspace.getLeavesOfType = vi.fn((t: string) => (t === "markdown" ? (opts.leaves ?? []) : []));
     app.workspace.getMostRecentLeaf = vi.fn(() => (opts.recent ? { view: opts.recent } : null));
     const plugin = new ThreeDCodeblocksPlugin(app, {} as any);
     await plugin.onload();
     return { plugin, app };
   }
-  it("returns the fresh view of the same leaf although the remembered one is detached", async () => {
+  it("takes the active note when the focus is in a note", async () => {
+    const view = mdView();
+    expect(((await loaded({ active: view })).plugin as any).lastEditor()).toBe(view);
+  });
+  it("with the panel focused: the most recent leaf of the main area AND the pop-outs (getMostRecentLeaf without rootSplit)", async () => {
+    const view = mdView();
+    const { plugin, app } = await loaded({ recent: view });
+    expect((plugin as any).lastEditor()).toBe(view);
+    expect((app.workspace.getMostRecentLeaf as any).mock.calls.at(-1)).toEqual([]);
+  });
+  it("follows the view instance that setViewState put into the same leaf (no remembered reference)", async () => {
     const stale = mdView();
     const fresh = mdView();
-    const { plugin, app } = await loaded({ recent: null, active: stale, leaves: [{ view: stale }] });
+    const { plugin, app } = await loaded({ recent: stale });
     expect((plugin as any).lastEditor()).toBe(stale);
-    // setViewState tauscht die Instanz: das Blatt haengt jetzt an `fresh`, `stale` ist abgehaengt.
-    (app.workspace.getLeavesOfType as any) = vi.fn(() => [{ view: fresh }]);
     (app.workspace.getMostRecentLeaf as any) = vi.fn(() => ({ view: fresh }));
     expect((plugin as any).lastEditor()).toBe(fresh);
   });
-  it("falls back to the remembered view when the main-area leaf is not a markdown view", async () => {
-    const remembered = mdView();
-    const { plugin } = await loaded({ recent: { file: new TFile() }, active: remembered, leaves: [{ view: remembered }] });
-    expect((plugin as any).lastEditor()).toBe(remembered);
-  });
-  it("is null when both are gone", async () => {
-    const { plugin } = await loaded({ recent: null, active: mdView(), leaves: [] });
-    expect((plugin as any).lastEditor()).toBeNull();
+  it("is null when nothing is open, when the recent leaf is no note, or when the view has no file", async () => {
+    expect(((await loaded({})).plugin as any).lastEditor()).toBeNull();
+    expect(((await loaded({ recent: { file: new TFile() } })).plugin as any).lastEditor()).toBeNull();
+    expect(((await loaded({ recent: mdView(null) })).plugin as any).lastEditor()).toBeNull();
   });
 });
 

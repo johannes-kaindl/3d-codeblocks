@@ -45,6 +45,9 @@ import { SourceEditor } from "./obsidian/source-editor";
 import { readSceneColors } from "./obsidian/theme";
 import { isWebGLAvailable } from "./obsidian/webgl";
 import { obsidianWritePorts } from "./vendor/kit-obsidian/write-ports";
+import { openPluginSettings } from "./vendor/kit-obsidian/plugin-settings";
+import { openSidebarView } from "./vendor/kit-obsidian/sidebar-view";
+import { mainMarkdownView } from "./vendor/kit-obsidian/main-markdown-view";
 import { loadModel } from "./viewer/loaders";
 import { Viewport } from "./viewer/viewport";
 import type { HostBaseDeps } from "./obsidian/viewer-host";
@@ -304,15 +307,9 @@ export default class ThreeDCodeblocksPlugin extends Plugin {
             },
           },
           readTargetText: (target) => readTargetText(this.acceptEnv(), target),
+          // Kit `openPluginSettings` (interne API, Formprüfung, wirft nie); klappt es nicht, sagt eine Notice, wo die Einstellungen stehen.
           openSettings: () => {
-            // Interne API: fehlt sie, sagt eine Notice, wo die Einstellungen stehen, statt zu werfen.
-            const setting = (this.app as unknown as { setting?: { open(): void; openTabById(id: string): void } }).setting;
-            if (!setting) {
-              new Notice(PANEL_TEXTS.settingsFallback);
-              return;
-            }
-            setting.open();
-            setting.openTabById(this.manifest.id);
+            if (!openPluginSettings(this.app, this.manifest.id)) new Notice(PANEL_TEXTS.settingsFallback);
           },
           accept: this.acceptEnv(),
           // Ein gespeichertes "ask" (frueher: Dialog) gilt als Standard dieses Plugins, "block".
@@ -345,26 +342,9 @@ export default class ThreeDCodeblocksPlugin extends Plugin {
     this.addCommand({
       id: "open-controls",
       name: t("cmd.openControls"),
+      // Kit `openSidebarView`: vorhandenes Blatt bleibt, sonst rechte Leiste (Rückfall Tab), danach `revealLeaf` (klappt die Leiste auf; minAppVersion 1.11.4 trägt es).
       callback: async () => {
-        const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_3D_CONTROLS);
-        if (existing.length > 0) {
-          // `revealLeaf` braucht Obsidian 1.7.2 (minAppVersion hier ist 1.5.0);
-          // `setActiveLeaf` deckt denselben Zweck ab und ist seit 0.16.3 verfuegbar.
-          // `revealLeaf` klappt zusaetzlich eine eingeklappte Seitenleiste auf — das
-          // holen wir uns explizit zurueck, sonst wirkt der Befehl bei kollabierter
-          // rechter Leiste (Normalzustand) wie ein Nichts-Tun. WICHTIG: `.expand()`
-          // aufrufen, nicht `.collapsed = false` zuweisen — `collapsed` ist nur ein
-          // Statusfeld, die eigentliche DOM-Arbeit (und der Abgleich mit Obsidians
-          // eigenem Zustand) steckt in `.expand()`. Eine blosse Feldzuweisung liess
-          // die Leiste optisch eingeklappt UND kippte beim naechsten Toggle die Logik.
-          this.app.workspace.rightSplit.expand();
-          this.app.workspace.setActiveLeaf(existing[0], { focus: true });
-          return;
-        }
-        const leaf = this.app.workspace.getRightLeaf(false);
-        if (!leaf) return;
-        await leaf.setViewState({ type: VIEW_TYPE_3D_CONTROLS, active: true });
-        this.app.workspace.rightSplit.expand();
+        await openSidebarView(this.app.workspace, VIEW_TYPE_3D_CONTROLS);
       },
     });
 
@@ -484,15 +464,10 @@ export default class ThreeDCodeblocksPlugin extends Plugin {
     // dieses Nachziehen bliebe die Hover-Leiste stehen, nachdem die Sidebar geoeffnet
     // wurde, bis der Block aus einem anderen Grund neu zeichnet.
     this.registerEvent(
-      this.app.workspace.on("active-leaf-change", (leaf) => {
-        if (leaf?.view instanceof MarkdownView) this.lastMarkdownView = leaf.view;
+      this.app.workspace.on("active-leaf-change", () => {
         this.refreshPromptAccept();
       }),
     );
-    // Nach dem Start gibt es noch kein active-leaf-change: die schon offene Notiz einmal vormerken.
-    this.app.workspace.onLayoutReady(() => {
-      this.lastMarkdownView ??= this.app.workspace.getActiveViewOfType(MarkdownView);
-    });
     this.registerEvent(this.app.workspace.on("layout-change", () => { this.syncAllToolbars(); this.refreshPromptAccept(); }));
 
     // `layout-change` allein reicht NICHT: es feuert, wenn Blaetter entstehen oder
@@ -531,20 +506,10 @@ export default class ThreeDCodeblocksPlugin extends Plugin {
     }
   }
 
-  // Die zuletzt bediente Markdown-Ansicht: das Panel hat den Fokus, wenn der Nutzer uebernimmt, `getActiveViewOfType`
-  // waere dann null.
-  private lastMarkdownView: MarkdownView | null = null;
-
-  /** Die zuletzt bediente Notiz. Primaer das zuletzt benutzte Blatt der Hauptflaeche (das Panel liegt in der
-   *  Seitenleiste): `setViewState` tauscht die View-Instanz im selben Blatt aus, ohne dass `active-leaf-change`
-   *  feuert, ein gemerkter Verweis haengt dann ab. Zweitens der gemerkte, solange er noch in einem Blatt haengt. */
+  /** Die zuletzt bediente Notiz (das Panel in der Seitenleiste hat beim Übernehmen den Fokus): Kit `mainMarkdownView`, `getMostRecentLeaf()` ohne Argument
+   *  sieht auch Popouts; der gemerkte Rückfall entfällt (obsidian-kit MIGRATION § 0.112.0 Punkt 6). */
   private lastEditor(): MarkdownView | null {
-    const workspace = this.app.workspace;
-    const recent = workspace.getMostRecentLeaf(workspace.rootSplit)?.view;
-    if (recent instanceof MarkdownView && recent.file) return recent;
-    const view = this.lastMarkdownView;
-    if (!view?.file) return null;
-    return this.app.workspace.getLeavesOfType("markdown").some((leaf) => leaf.view === view) ? view : null;
+    return mainMarkdownView(this.app)?.view ?? null;
   }
 
   private acceptEnv(): ReturnType<typeof buildAcceptEnv> {
@@ -584,16 +549,12 @@ export default class ThreeDCodeblocksPlugin extends Plugin {
       return;
     }
     try {
-      let leaf: WorkspaceLeaf | null = workspace.getLeavesOfType(VIEW_TYPE_PROMPT)[0] ?? null;
+      // Kit `openSidebarView` (vorhandenes Blatt bleibt, sonst rechte Leiste, Rückfall Tab, dann `revealLeaf`).
+      const leaf = await openSidebarView(workspace, VIEW_TYPE_PROMPT);
       if (!leaf) {
-        leaf = workspace.getRightLeaf(false);
-        if (!leaf) {
-          unavailable();
-          return;
-        }
-        await leaf.setViewState({ type: VIEW_TYPE_PROMPT, active: true });
+        unavailable();
+        return;
       }
-      await workspace.revealLeaf(leaf);
       if (target !== undefined) this.promptHost.offer(target);
     } catch (error) {
       console.warn("[three-d-codeblocks] could not open the prompt panel:", error);

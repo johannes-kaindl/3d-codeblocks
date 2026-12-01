@@ -3,7 +3,10 @@
 // Aufgeloest wird ueber `metadataCache.getFirstLinkpathDest` — also mit exakt der
 // Semantik eines Wikilinks (relativ zur Notiz, vault-absolut, Kurzform). Ein eigener
 // Aufloesungsweg wuerde sich vom Rest des Vaults unterscheiden und Nutzer ueberraschen.
-import { type App, TFile, normalizePath } from "obsidian";
+// Die Zerlegung (Alias, Anker, Prozent-Kodierung, `./`) macht Kit `resolveLinkTarget`; hier bleiben nur die Anführungszeichen
+// des Codeblock-Parameters (Syntax des Blocks, nicht des Links, benannte Grenze von `parseLinkTarget`).
+import type { App, TFile } from "obsidian";
+import { resolveLinkTarget } from "../vendor/kit-obsidian/resolve-link";
 
 export interface ResolvedModel {
   file: TFile;
@@ -14,9 +17,8 @@ export interface ResolvedModel {
 export function resolveModelPath(app: App, path: string, sourcePath: string): TFile | null {
   const cleaned = stripDecoration(path);
   if (cleaned === "") return null;
-
-  const found = app.metadataCache.getFirstLinkpathDest(normalizePath(cleaned), sourcePath);
-  return found instanceof TFile ? found : null;
+  const r = resolveLinkTarget(app, cleaned, sourcePath);
+  return r.ok ? r.file : null;
 }
 
 export async function readModel(app: App, file: TFile): Promise<ResolvedModel> {
@@ -26,7 +28,6 @@ export async function readModel(app: App, file: TFile): Promise<ResolvedModel> {
 
 function stripDecoration(path: string): string {
   let value = path.trim();
-  if (value.startsWith("[[") && value.endsWith("]]")) value = value.slice(2, -2).trim();
   const quoted =
     (value.startsWith('"') && value.endsWith('"')) ||
     (value.startsWith("'") && value.endsWith("'"));

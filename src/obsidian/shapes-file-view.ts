@@ -15,6 +15,7 @@ import type { TrackedView } from "./tracked-view";
 import { buildActionBar } from "./viewport-toolbar";
 import { ViewerHost, wrapBudgetWithActive, type HostBaseDeps } from "./viewer-host";
 import { t } from "../i18n/t";
+import { debounced } from "../vendor/kit/debounce";
 
 export const VIEW_TYPE_SHAPES = "tdcb-shapes-file";
 
@@ -40,7 +41,8 @@ export class ShapesFileView extends TextFileView implements TrackedView {
   private parts: BoxParts | null = null;
   private host: ViewerHost | null = null;
   private editor: SourceEditorLike | null = null;
-  private timer: number | null = null;
+  /** Neu zeichnen nach einer Tipp-Pause (code-kit `debounced`, Zeitgeber über `window`). */
+  private readonly rerender = debounced(() => { this.renderNow(); }, RERENDER_DELAY_MS, { setTimeout: (fn, ms) => window.setTimeout(fn, ms), clearTimeout: (id) => { window.clearTimeout(id); } });
   private observer: ResizeObserver | null = null;
   /** Laufendes Render-Promise (für Tests abwartbar). */
   rendering: Promise<void> = Promise.resolve();
@@ -129,8 +131,7 @@ export class ShapesFileView extends TextFileView implements TrackedView {
   }
 
   async onClose(): Promise<void> {
-    if (this.timer !== null) window.clearTimeout(this.timer);
-    this.timer = null;
+    this.rerender.cancel();
     this.observer?.disconnect();
     this.observer = null;
     this.editor?.destroy();
@@ -235,19 +236,12 @@ export class ShapesFileView extends TextFileView implements TrackedView {
   private onEdit(text: string): void {
     this.data = text;
     this.requestSave();
-    if (this.timer !== null) window.clearTimeout(this.timer);
-    this.timer = window.setTimeout(() => {
-      this.timer = null;
-      this.renderNow();
-    }, RERENDER_DELAY_MS);
+    this.rerender.schedule();
   }
 
   private renderNow(): void {
     // Ein anstehender Tipp-Timer wäre danach ein zweites, überflüssiges Rendern.
-    if (this.timer !== null) {
-      window.clearTimeout(this.timer);
-      this.timer = null;
-    }
+    this.rerender.cancel();
     const parsed = parseShapes(this.data);
     const issues: IssueLine[] = [
       ...parsed.errors.map((i) => ({ ...i, severity: "error" as const })),
