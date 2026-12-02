@@ -426,6 +426,18 @@ async function clickPanelButton(cdp: Cdp, label: string): Promise<boolean> {
   `);
 }
 
+/** Beantwortet die Rückfrage (Kit-Dialog) mit dem Knopf `label`; `false`, wenn innerhalb von 3 s keine kommt. */
+async function answerConfirm(cdp: Cdp, label: string): Promise<boolean> {
+  return cdp.evaluate<boolean>(`
+    for (let i = 0; i < 30; i++) {
+      const button = [...activeDocument.querySelectorAll(".modal-button-container button")].find((b) => b.textContent === ${JSON.stringify(label)});
+      if (button) { button.click(); await new Promise((r) => setTimeout(r, 300)); return true; }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return false;
+  `);
+}
+
 /** Ein WebGL-Canvas (oder ein `<img>`) auf Farbinhalt abtasten — als Renderer-Schnipsel
  *  zum Einspleissen. Beantwortet zwei Fragen, die man am DOM allein nicht stellen kann:
  *  "ist ueberhaupt etwas gezeichnet" (mehr als eine Farbe) und "welcher Grundton"
@@ -982,7 +994,16 @@ async function sectionSaveView(cdp: Cdp, model: string): Promise<void> {
     const text = await app.vault.read(file);
     return text.split("\\n").find((l) => l.startsWith("view:")) ?? null;
   `);
-  const cleared = await clickPanelButton(cdp, "Clear view");
+  // "Clear view" fragt nach: erst abbrechen (die Zeile muss stehen bleiben), dann bestätigen.
+  const asked = await clickPanelButton(cdp, "Clear view");
+  const refused = asked && (await answerConfirm(cdp, "Cancel"));
+  const keptLine = await cdp.evaluate<boolean>(`
+    await new Promise((r) => setTimeout(r, 600));
+    const file = app.vault.getAbstractFileByPath(${JSON.stringify(SMOKE_NOTE_VIEW)});
+    return (await app.vault.read(file)).split("\\n").some((l) => l.startsWith("view:"));
+  `);
+  const clicked = await clickPanelButton(cdp, "Clear view");
+  const cleared = clicked && (await answerConfirm(cdp, "Clear view"));
   const goneLine = await cdp.evaluate<string | null>(`
     const file = app.vault.getAbstractFileByPath(${JSON.stringify(SMOKE_NOTE_VIEW)});
     ${waitForAsync(`
@@ -992,12 +1013,12 @@ async function sectionSaveView(cdp: Cdp, model: string): Promise<void> {
   `);
   record(
     "V5. 'Clear view' entfernt die Zeile wieder (Lesemodus)",
-    beforeClear !== null && cleared && goneLine === "weg",
+    beforeClear !== null && refused && keptLine && cleared && goneLine === "weg",
     beforeClear === null
       ? "vorher stand gar keine view:-Zeile da — nichts zu entfernen, nicht aussagekräftig"
       : cleared
-        ? `${beforeClear} → ${goneLine ?? "steht noch in der Notiz"}`
-        : "Knopf war nicht bedienbar",
+        ? `Rückfrage: abgebrochen ${refused ? "ja" : "nein"}, Zeile dabei erhalten ${keptLine ? "ja" : "nein"} · bestätigt: ${beforeClear} → ${goneLine ?? "steht noch in der Notiz"}`
+        : "Knopf oder Rückfrage war nicht bedienbar",
   );
 
   // --- V6. Undo im Quelltext-Editor ---------------------------------------
@@ -5606,7 +5627,7 @@ async function sectionPromptPanel(cdp: Cdp, _model: string): Promise<void> {
       ppRecord(
         "PP2",
         T.PP2,
-        two.tabs.length === 0 && two.quality.startsWith(sprache("Not measured for this model", "Für dieses Modell nicht gemessen")) && (smokeDe ? /das eine getestete kleine Modell/ : /the one small model tested/).test(two.quality) && two.qualityWarning && (smokeDe ? /zum Beispiel/ : /e\.g\./).test(two.placeholder) && two.send === sprache("Create", "Erzeugen") && (smokeDe ? /Schneemann/ : /snowman/).test(two.examples),
+        two.tabs.length === 0 && two.quality.startsWith(sprache("Not measured for this model", "Für dieses Modell nicht gemessen")) && (smokeDe ? /das kleine Modell \S+ schaffte \d+ von \d+/ : /the small model \S+ managed \d+ of \d+/).test(two.quality) && two.qualityWarning && (smokeDe ? /zum Beispiel/ : /e\.g\./).test(two.placeholder) && two.send === sprache("Create", "Erzeugen") && (smokeDe ? /Schneemann/ : /snowman/).test(two.examples),
         `Tab-Leiste: ${two.tabs.length === 0 ? "keine (gewollt)" : two.tabs.join("/")} · Messzeile ${two.qualityWarning ? "is-warning" : "ohne is-warning"}: „${two.quality.slice(0, 60)}…“ · Platzhalter „${two.placeholder.slice(0, 50)}…“ · Knopf „${two.send}“ · Beispiel-Empty-State: ${two.examples ? `„${two.examples.slice(0, 40)}…“` : "nicht sichtbar"}`,
       );
     }
@@ -6907,7 +6928,7 @@ async function sectionClaude(cdp: Cdp, _model: string): Promise<void> {
 
     // --- CL4. Qualitätszeile ---------------------------------------------------------------------------------
     // Das Panel frisch öffnen und die Zeile zweimal lesen: gleich nach dem Öffnen und nach 1,5 s. Zeigte sie zuerst den Text für lokale Modelle
-    // (die Familie ist beim ersten Zeichnen noch nicht aufgelöst), stünde hier „the one small model tested“ und erst später der kurze Text.
+    // (die Familie ist beim ersten Zeichnen noch nicht aufgelöst), stünde hier der Satz mit dem kleinen Referenzmodell („the small model … managed“) und erst später der kurze Text.
     if (!(await ppOpenFresh(cdp))) {
       nothing("CL4", "das Panel öffnete nicht");
     } else {
