@@ -2,7 +2,7 @@
 
 3D-Artefakte (GLB, glTF, STL) in Obsidian ansehen — drehen, zoomen und schieben, ohne die Notiz zu verlassen. 3D-Dateien verhalten sich wie PDFs: klicken zum Öffnen, `![[…]]` zum Einbetten.
 
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/3d-codeblocks?label=release)](https://github.com/johannes-kaindl/3d-codeblocks/releases) [![Obsidian](https://img.shields.io/badge/obsidian-1.11.4%2B-purple)](https://obsidian.md)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/3d-codeblocks?label=release)](https://github.com/johannes-kaindl/3d-codeblocks/releases) [![Obsidian](https://img.shields.io/badge/obsidian-1.15.1%2B-purple)](https://obsidian.md)
 
 > **Hinweis:** Diese Übersetzung folgt der englischen [`README.md`](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/README.md). Bei Abweichungen gilt die englische Fassung.
 
@@ -22,7 +22,7 @@
 
 ## Voraussetzungen
 
-- **Obsidian 1.11.4** oder neuer.
+- **Obsidian 1.15.1** oder neuer.
 - Optional, für *Modell per Prompt*: ein OpenAI-kompatibler Sprachmodell-Endpunkt (siehe [Einrichtungsanleitung](https://jkaindl.de/uplink/llm-setup/)) oder ein Claude-Eintrag des LLM Endpoint Managers. Mit einem Claude-Eintrag geht dein Prompt (bei einer Änderung auch die aktuellen Teile des Modells) an Anthropic. Bei „automatisch (erster erreichbarer)“ gewinnt der erste erreichbare, aktivierte Eintrag in der Liste des Managers; steht ein Claude-Eintrag vor deinem lokalen, wird er zuerst genommen. Alles andere braucht kein Modell.
 - WebGL-Unterstützung im Renderer — auf dem Desktop Standard. Auf Mobilgeräten funktioniert es, aber große Modelle sind langsam und das Browser-Limit für gleichzeitige 3D-Ansichten ist früher erreicht.
 - **Kein Draco.** Meshopt-komprimierte Dateien funktionieren; Draco-komprimierte können nicht gelesen werden (siehe [Unterstützte Formate](#unterstützte-formate)).

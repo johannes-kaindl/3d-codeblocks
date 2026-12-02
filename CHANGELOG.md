@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- **Obsidian 1.15.1 or newer is required now** (shared libraries code-kit 0.97.0 and obsidian-kit 0.116.0). Older Obsidian versions keep offering the last release that supports them.
+- The settings tab is drawn by Obsidian from its declarative definitions only; the separate fallback drawing for Obsidian below 1.13 is gone.
+
 ## [0.16.0] — 2026-12-01
 
 ### Fixed

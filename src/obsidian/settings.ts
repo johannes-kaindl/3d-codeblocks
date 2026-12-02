@@ -1,16 +1,7 @@
-// Zweigleisige Settings — EINE Wahrheit fuer beide Renderpfade.
-//
-// Ab Obsidian 1.13 fragt der Host `getSettingDefinitions()` ab und ruft `display()`
-// nie; nur so erscheinen die Settings in der Settings-Suche. Unser `minAppVersion`
-// ist 1.11.4; unter 1.13 gibt es die deklarative API nicht — der Host ruft `display()`.
-//
-// Deshalb ist `getSettingDefinitions()` die einzige Definition, und `display()`
-// zeichnet DIESELBE Struktur mit der klassischen `Setting`-API nach. Kein zweiter
-// Definitionsbaum, der auseinanderlaufen kann.
-//
-// Muster uebernommen aus `vault-rag/src/settings.ts` + `vim-dojo/src/SettingsTab.ts`
-// (REGISTRY: „Zweigleisige deklarative Settings — eine-Wahrheit-Walker"). Fast alle Zeilen
-// sind reine Controls; die Hilfe-Zeile und der LLM-Abschnitt sind `render`-Hatches.
+// Deklarative Einstellungen: der Host fragt `getSettingDefinitions()` ab (Floor 1.15.1) und ruft
+// `display()` bei nichtleerer Liste nie. Nur so erscheinen die Zeilen in der Settings-Suche.
+// Fast alle Zeilen sind reine Controls; die Hilfe-Zeile, die Statusleisten-Zeile und der
+// LLM-Abschnitt sind `render`-Hatches.
 
 import {
   PluginSettingTab,
@@ -23,7 +14,7 @@ import type ThreeDCodeblocksPlugin from "../main";
 import { helpTexts } from "../i18n/strings";
 import { getLang, t } from "../i18n/t";
 import { githubHelpUrls, helpSettingDefinition } from "../vendor/kit-obsidian/help-setting";
-import { renderSettingDefinitions, settingBodyHost } from "../vendor/kit-obsidian/settings_walker";
+import { settingBodyHost } from "../vendor/kit-obsidian/settings_walker";
 import { statusBarSettingDefinition } from "../vendor/kit-obsidian/status-bar-item";
 
 export class SettingsTab extends PluginSettingTab {
@@ -40,8 +31,7 @@ export class SettingsTab extends PluginSettingTab {
   // (der Host liest den Wert nur ueber getControlValue).
   getSettingDefinitions(): SettingDefinitionItem<keyof PluginSettings>[] {
     return [
-      // Hilfe-Zeile (UI-STANDARD §8): immer das ERSTE Element, vor allem anderen. Der
-      // Fallback-Walker zeichnet sie ueber denselben Render-Hatch.
+      // Hilfe-Zeile (UI-STANDARD §8): immer das ERSTE Element, vor allem anderen.
       helpSettingDefinition({ ...githubHelpUrls("3d-codeblocks"), texts: helpTexts() }),
       {
         name: t("settings.viewMode"),
@@ -172,22 +162,8 @@ export class SettingsTab extends PluginSettingTab {
     }
   }
 
-  // ── Imperativer Fallback (Obsidian < 1.13) ───────────────────────────────
   override hide(): void {
     super.hide?.();
     this.plugin.llm.hideSettings();
-  }
-
-  private cleanupPrevious: () => void = () => {};
-
-  display(): void {
-    this.cleanupPrevious();
-    this.containerEl.empty();
-    this.cleanupPrevious = renderSettingDefinitions(
-      this.containerEl,
-      this.getSettingDefinitions(),
-      this,
-      this.app,
-    );
   }
 }

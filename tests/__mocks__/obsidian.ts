@@ -240,12 +240,17 @@ export class PluginSettingTab {
     public app: any,
     public plugin: any,
   ) {}
-  display() {}
+  /** Wie Obsidian 1.15.1: `update()` liest `getSettingDefinitions()` neu nach `settingItems`; bei nichtleerer Liste ruft der Host `display()` nie. */
+  settingItems: any[] = [];
+  update(): void {
+    const defs = (this as any).getSettingDefinitions?.();
+    this.settingItems = Array.isArray(defs) ? defs : [];
+  }
 }
 
 // Zeichnet auf, was gezeichnet wurde: Name/Desc und pro Widget Typ, gesetzter Wert,
-// Optionen/Limits und der onChange-Handler. Dadurch ist der imperative Fallback-Pfad
-// (Obsidian < 1.13) testbar, ohne echtes DOM — inklusive "was passiert beim Aendern".
+// Optionen/Limits und der onChange-Handler. Dadurch sind gezeichnete Definitionen
+// testbar, ohne echtes DOM — inklusive "was passiert beim Aendern".
 // Jede Instanz haengt sich in `containerEl.settings`, damit ein Test die gezeichnete
 // Liste in Reihenfolge lesen kann.
 export class Setting {

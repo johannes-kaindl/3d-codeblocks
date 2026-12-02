@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SettingDefinitionControl, SettingDefinitionItem } from "obsidian";
 import { SettingsTab } from "../../src/obsidian/settings";
+import { renderSettingDefinitions } from "../../src/vendor/kit-obsidian/settings_walker";
+import { makeFakeEl } from "../__mocks__/obsidian";
 import { setLang } from "../../src/i18n/t";
 import {
   DEFAULT_SETTINGS,
@@ -17,6 +19,13 @@ function makeTab(overrides: Partial<PluginSettings> = {}) {
     promptHost: { setStatusBarVisible: vi.fn() },
   };
   return { tab: new SettingsTab({} as any, plugin), plugin };
+}
+
+/** Zeichnet die Definitionen so, wie der Host sie zeichnet (Kit-Walker auf einem Fake-Element). Jeder Aufruf ist eine frische Seite. */
+function draw(tab: SettingsTab): { rows: any[]; cleanup: () => void } {
+  const el = makeFakeEl();
+  const cleanup = renderSettingDefinitions(el, tab.getSettingDefinitions(), tab as never, tab.app);
+  return { rows: (el as any).settings ?? [], cleanup };
 }
 
 /** Alle Control-Definitionen flach, Gruppen aufgeloest. */
@@ -121,14 +130,17 @@ describe("SettingsTab.getControlValue / setControlValue", () => {
   });
 });
 
-// Fallback-Pfad: Auf Obsidian < 1.13 ruft der Host display(). Bricht der, sehen
-// Nutzer unterhalb 1.13 GAR KEINE Settings — minAppVersion ist 1.11.4.
-describe("SettingsTab.display (Fallback unter Obsidian 1.13)", () => {
+// Der Floor ist 1.15.1: der Host zeichnet aus den Definitionen, eine eigene `display()` gibt es nicht
+// (`obsidianmd/settings-tab/no-deprecated-display`). Geprüft werden die gezeichneten Definitionen.
+describe("SettingsTab: die gezeichneten Definitionen", () => {
+  it("hat keine eigene display()-Methode", () => {
+    expect(Object.getOwnPropertyNames(SettingsTab.prototype)).not.toContain("display");
+  });
+
   it("zeichnet jede Definition als Setting-Zeile", () => {
     const { tab } = makeTab();
-    tab.display();
+    const { rows } = draw(tab);
 
-    const rows = (tab.containerEl as any).settings ?? [];
     // +1 Hilfe-Zeile (Render-Hatch), +1 Gruppen-Ueberschrift, +1 Statusleisten-Zeile (Render-Hatch), +1 LLM-Zeile (Render-Hatch).
     expect(rows).toHaveLength(controls(tab.getSettingDefinitions()).length + 4);
     expect(rows.map((r: any) => r.name)).toContain("View mode");
@@ -136,9 +148,8 @@ describe("SettingsTab.display (Fallback unter Obsidian 1.13)", () => {
 
   it("zeichnet die Hilfe-Zeile als ERSTE Zeile, vor allen anderen", () => {
     const { tab } = makeTab();
-    tab.display();
+    const { rows } = draw(tab);
 
-    const rows = (tab.containerEl as any).settings ?? [];
     expect(rows[0].name).toBe("Help");
     expect(rows[0].widgets.map((w: any) => w.type)).toEqual(["button", "extra-button"]);
     expect(rows[0].widgets[1].icon).toBe("bug");
@@ -146,10 +157,8 @@ describe("SettingsTab.display (Fallback unter Obsidian 1.13)", () => {
 
   it("waehlt pro Control-Typ das passende Widget", () => {
     const { tab } = makeTab();
-    tab.display();
-
     const byName = new Map(
-      ((tab.containerEl as any).settings ?? []).map((r: any) => [r.name, r.widgets[0]]),
+      draw(tab).rows.map((r: any) => [r.name, r.widgets[0]]),
     );
     expect((byName.get("View mode") as any).type).toBe("dropdown");
     expect((byName.get("Auto-rotate") as any).type).toBe("toggle");
@@ -160,9 +169,8 @@ describe("SettingsTab.display (Fallback unter Obsidian 1.13)", () => {
 
   it("setzt den gespeicherten Wert ins Widget", () => {
     const { tab } = makeTab({ viewMode: "on-click", maxContexts: 9 });
-    tab.display();
+    const { rows } = draw(tab);
 
-    const rows = (tab.containerEl as any).settings ?? [];
     const dropdown = rows.find((r: any) => r.name === "View mode").widgets[0];
     const slider = rows.find((r: any) => r.name === "Maximum live 3D views").widgets[0];
 
@@ -174,9 +182,7 @@ describe("SettingsTab.display (Fallback unter Obsidian 1.13)", () => {
 
   it("persistiert eine Aenderung aus dem Fallback-Widget", async () => {
     const { tab, plugin } = makeTab();
-    tab.display();
-
-    const toggle = ((tab.containerEl as any).settings ?? []).find(
+    const toggle = draw(tab).rows.find(
       (r: any) => r.name === "Show ground grid",
     ).widgets[0];
     await toggle.onChangeHandler(true);
@@ -189,9 +195,7 @@ describe("SettingsTab.display (Fallback unter Obsidian 1.13)", () => {
   // in den Settings, validateSettings verwirft ihn stumm auf den Default.
   it("wandelt die Texteingabe eines Zahlen-Controls in eine Zahl", async () => {
     const { tab, plugin } = makeTab();
-    tab.display();
-
-    const text = ((tab.containerEl as any).settings ?? []).find(
+    const text = draw(tab).rows.find(
       (r: any) => r.name === "Default height",
     ).widgets[0];
     await text.onChangeHandler("500");
@@ -201,9 +205,8 @@ describe("SettingsTab.display (Fallback unter Obsidian 1.13)", () => {
 
   it("zeichnet die Zeile fuer gesperrte Praefixe und speichert eine Aenderung", async () => {
     const { tab, plugin } = makeTab();
-    tab.display();
+    const { rows } = draw(tab);
 
-    const rows = (tab.containerEl as any).settings ?? [];
     const row = rows.find((r: any) => r.name === "Locked node prefixes");
     expect(row).toBeDefined();
     expect(String(row.desc ?? "")).toContain("env__");
@@ -212,15 +215,6 @@ describe("SettingsTab.display (Fallback unter Obsidian 1.13)", () => {
 
     expect(plugin.settings.lockedNodePrefixes).toBe("sky__, env__");
     expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
-  });
-
-  it("raeumt vor jedem Neuzeichnen auf, statt zu verdoppeln", () => {
-    const { tab } = makeTab();
-    tab.display();
-    const first = ((tab.containerEl as any).settings ?? []).length;
-    tab.display();
-
-    expect(((tab.containerEl as any).settings ?? []).length).toBe(first);
   });
 });
 
@@ -334,8 +328,7 @@ describe("SettingsTab: Model by prompt", () => {
 
   it("has the status-bar row (UI-STANDARD §8, default on): the switch tells the host, stores the value and saves", async () => {
     const { tab, plugin } = makeTab();
-    tab.display();
-    const row = ((tab.containerEl as any).settings ?? []).find((r: any) => r.name === "Status bar");
+    const row = draw(tab).rows.find((r: any) => r.name === "Status bar");
     expect(row, "Zeile „Status bar“").toBeDefined();
     const toggle = row.widgets.find((w: any) => w.type === "toggle");
     expect(toggle.value).toBe(true);
@@ -347,12 +340,12 @@ describe("SettingsTab: Model by prompt", () => {
 
   it("hands the LLM row body to llm.renderSettings with the language of the interface (the connection shows English without it)", () => {
     const { tab, plugin } = makeTab();
-    tab.display();
+    draw(tab);
     expect(plugin.llm.renderSettings).toHaveBeenCalledTimes(1);
     expect(plugin.llm.renderSettings.mock.calls[0]?.[1]).toEqual({ lang: "en" });
     setLang("de");
     try {
-      tab.display();
+      draw(tab);
       expect(plugin.llm.renderSettings.mock.calls[1]?.[1]).toEqual({ lang: "de" });
     } finally {
       setLang("en");
@@ -367,6 +360,6 @@ describe("SettingsTab: Model by prompt", () => {
 
   it("still opens for an install without any endpoint", () => {
     const { tab } = makeTab({ endpoints: [] });
-    expect(() => tab.display()).not.toThrow();
+    expect(() => draw(tab)).not.toThrow();
   });
 });

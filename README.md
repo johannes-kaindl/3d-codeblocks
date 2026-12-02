@@ -2,7 +2,7 @@
 
 View 3D artifacts (GLB, glTF, STL) inside Obsidian — orbit, zoom and pan without leaving your note. 3D files behave like PDFs: click to open, `![[…]]` to embed.
 
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/3d-codeblocks?label=release)](https://github.com/johannes-kaindl/3d-codeblocks/releases) [![Obsidian](https://img.shields.io/badge/obsidian-1.11.4%2B-purple)](https://obsidian.md)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/3d-codeblocks?label=release)](https://github.com/johannes-kaindl/3d-codeblocks/releases) [![Obsidian](https://img.shields.io/badge/obsidian-1.15.1%2B-purple)](https://obsidian.md)
 
 *Auch auf Deutsch verfügbar: [`README.de.md`](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/README.de.md).*
 
@@ -22,7 +22,7 @@ View 3D artifacts (GLB, glTF, STL) inside Obsidian — orbit, zoom and pan witho
 
 ## Requirements
 
-- Obsidian **1.11.4** or newer.
+- Obsidian **1.15.1** or newer.
 - Optional, for *Model by prompt*: an OpenAI-compatible language model endpoint (see the [setup guide](https://jkaindl.de/uplink/llm-setup/)) or a Claude entry of the LLM Endpoint Manager. With a Claude entry your prompt (and, for a change, the current parts of the model) goes to Anthropic. The first reachable, enabled entry in the manager's list wins under "automatic (first reachable)", so a Claude entry above your local one is used first. Nothing else needs a model.
 - WebGL support in the renderer — standard on desktop. Mobile works, but large models are slow and the browser's limit on simultaneous 3D views is reached sooner.
 - **No Draco compression.** Meshopt-compressed files work; Draco-compressed ones cannot be read (see [Supported formats](#supported-formats)).
