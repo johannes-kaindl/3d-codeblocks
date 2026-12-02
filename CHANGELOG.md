@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.17.0] — 2026-12-02
+
 ### Changed
 
 - **Obsidian 1.15.1 or newer is required now** (shared libraries code-kit 0.97.0 and obsidian-kit 0.116.0). Older Obsidian versions keep offering the last release that supports them.
