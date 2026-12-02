@@ -1,5 +1,4 @@
 import {
-  getLanguage,
   MarkdownView,
   Notice,
   Plugin,
@@ -8,14 +7,14 @@ import {
   type WorkspaceLeaf,
 } from "obsidian";
 import { PANEL_TEXTS } from "./i18n/strings";
-import { getLang, pickLang, setLang, t } from "./i18n/t";
-import { DEFAULT_SETTINGS, validateSettings, type PluginSettings } from "./core/settings-types";
+import { getLang, t } from "./i18n/t";
+import { DEFAULT_SETTINGS, loadSettings, type PluginSettings } from "./core/settings-types";
 import { ActiveViewport, type ViewportController } from "./core/active-viewport";
 import { MODEL_FILE_EXTENSIONS } from "./core/format";
 import { INITIAL_PANEL, type PanelState, type PanelTarget } from "./core/shapes/panel-state";
 import { ModelBlock } from "./obsidian/block-child";
-import { fillMissingRowModels } from "./vendor/kit/endpoint_config";
 import { confirmAction } from "./vendor/kit-obsidian/confirm";
+import { initPluginLanguage } from "./vendor/kit-obsidian/plugin-language";
 import { onEndpointManagerChanged } from "./vendor/kit-obsidian/endpoint-source";
 import { onLevelFor, thinkingFor, withThinkingLevel, type ThinkingLevel } from "./vendor/kit/sampling-profiles";
 import { createLlmConnection, type LlmConnection } from "./vendor/kit-obsidian/llm-connection";
@@ -71,15 +70,17 @@ export default class ThreeDCodeblocksPlugin extends Plugin {
 
   async onload(): Promise<void> {
     // Die Sprache vor allem, was Texte zeichnet (Befehle, Ansichten, Einstellungen); sie folgt der Obsidian-Oberfläche.
-    setLang(pickLang(getLanguage()));
+    initPluginLanguage();
     const stored: unknown = await this.loadData();
-    this.settings = validateSettings(stored);
-    // Das globale Modell-Feld ist weg, jede Zeile traegt ihr Modell. `validateSettings` verwirft den Altschluessel,
-    // deshalb wird er aus den Rohdaten gelesen; ohne ihn (zweiter Lauf) aendert sich nichts, eine geleerte Zeile bleibt leer.
-    if (typeof stored === "object" && stored !== null && "llmModel" in stored) {
-      this.settings.endpoints = fillMissingRowModels(this.settings.endpoints, (stored as { llmModel?: unknown }).llmModel);
-      await this.saveSettings();
+    const loaded = loadSettings(stored);
+    this.settings = loaded.settings;
+    if (loaded.dropped.length > 0) {
+      console.warn("[three-d-codeblocks] unreadable settings ignored:", loaded.dropped);
+      new Notice(t("notice.settingsDropped", loaded.dropped.join(", ")));
     }
+    // Das globale Modell-Feld ist weg, jede Zeile traegt ihr Modell: `loadSettings` fuellt es einmal in die Zeilen ohne
+    // Modell und verwirft den Altschluessel. Gespeichert wird nur, wenn er noch da war; eine geleerte Zeile bleibt leer.
+    if (typeof stored === "object" && stored !== null && "llmModel" in stored) await this.saveSettings();
     this.llm = createLlmConnection({
       app: this.app,
       pluginId: this.manifest.id,
@@ -178,6 +179,12 @@ export default class ThreeDCodeblocksPlugin extends Plugin {
           ...hostDeps,
           app: this.app,
           writePorts: obsidianWritePorts(this.app),
+          confirmClearView: () =>
+            confirmAction(this.app, {
+              message: t("confirm.clearView"),
+              confirmLabel: t("act.clearView"),
+              cancelLabel: t("confirm.cancel"),
+            }),
           sectionInfo: () => {
             const info = ctx.getSectionInfo(el);
             return info ? { lineStart: info.lineStart, lineEnd: info.lineEnd } : null;
@@ -298,7 +305,8 @@ export default class ThreeDCodeblocksPlugin extends Plugin {
             backend: () => this.llm.source().backend,
             current: () => thinkingFor(this.settings.request, "structured"),
             onLevel: () => onLevelFor(this.settings.request, "structured"),
-            levelPicker: () => this.settings.request.levelPickerInChat,
+            // Das Panel baut die Modellzeile des Kit (`inModelBar`), die eine Stufenwahl selbst zeigt; der Schalter `levelPickerInChat` wirkt hier nie und steht auch nicht in den Einstellungen.
+            levelPicker: () => false,
             // Dieselbe Schreibregel wie die Einstellungen (Kit `withThinkingLevel`): die Stufe wird auch als Ein-Stufe gemerkt.
             setLevel: async (level: ThinkingLevel) => {
               this.settings.request = withThinkingLevel(this.settings.request, "structured", level);

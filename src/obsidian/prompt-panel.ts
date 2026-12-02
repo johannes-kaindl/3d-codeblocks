@@ -22,6 +22,7 @@ import { sourceViewOf, type AcceptEnv } from "../vendor/kit-obsidian/panel-accep
 import { buildPromptPanel, type PromptPanel, type PromptPanelSlots, type PromptPanelWay } from "../vendor/kit-obsidian/prompt-panel";
 import type { PromptPanelHost } from "../vendor/kit-obsidian/prompt-panel-host";
 import type { PromptPanelStrings } from "../vendor/kit-obsidian/prompt-panel-strings";
+import { readLlmResult } from "../vendor/kit-obsidian/llm-ask";
 import type { ThinkingControlOptions } from "../vendor/kit-obsidian/thinking-control";
 import { acceptKind, acceptSpecFor, saveOpenShapesViews } from "./accept";
 import { VIEW_TYPE_PROMPT } from "./prompt-panel-id";
@@ -100,17 +101,17 @@ export function createShapesRun(d: ShapesRunDeps): (call: HostRunCall<PanelState
     const onContentReset = (): void => { raw = ""; io.onContentReset(); };
 
     const r = await d.llm.complete({ messages }, { onToken, onReasoning: (t) => { io.onReasoning(t); }, onContentReset, signal });
-    // Abgebrochen heißt abgebrochen, auch wenn das Ergebnis noch „ok“ ankam.
-    if (signal.aborted) return { ok: false, kind: "aborted" };
-
-    if (!r.ok) {
-      if (r.kind === "aborted") return { ok: false, kind: "aborted" };
-      if (r.kind === "no-endpoint") return { ok: false, kind: "no-endpoint", detail: PANEL_TEXTS.noEndpointDetail(r.detail, r.source?.kind) };
-      return { ok: false, kind: "error", message: r.detail };
-    }
+    // Abgebrochen heißt abgebrochen, auch wenn das Ergebnis noch „ok“ ankam; ein abgeschnittenes JSON ist nie eine Teilantwort.
+    const read = readLlmResult(r, { signal, streamed: raw, truncated: "error" });
     const hint = (): string => failureHint(model, kind, undefined, { family: d.llm.source().family });
-    if (r.truncated) return { ok: false, kind: "error", message: `${PANEL_TEXTS.cutOff} ${hint()}` };
-    const content = r.content !== "" ? r.content : raw;
+
+    if (!read.ok) {
+      if (read.kind === "aborted") return { ok: false, kind: "aborted" };
+      if (read.kind === "no-endpoint") return { ok: false, kind: "no-endpoint", detail: PANEL_TEXTS.noEndpointDetail(read.detail, read.sourceKind ?? undefined) };
+      if (read.kind === "truncated") return { ok: false, kind: "error", message: `${PANEL_TEXTS.cutOff} ${hint()}` };
+      return { ok: false, kind: "error", message: read.detail };
+    }
+    const content = read.content;
     const made = kind === "create" ? readCreate(content) : readRefine(content, base ?? "");
     // Der Rohtext bleibt im Antwortbereich stehen; keine Runde.
     if (!made.ok) return { ok: false, kind: "error", message: `${made.reason} ${hint()}` };

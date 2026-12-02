@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, validateSettings, parseLockedPrefixes } from "../../src/core/settings-types";
+import { DEFAULT_SETTINGS, loadSettings, validateSettings, parseLockedPrefixes } from "../../src/core/settings-types";
 
 describe("validateSettings", () => {
   it("returns the defaults for null or undefined", () => {
@@ -20,6 +20,7 @@ describe("validateSettings", () => {
       lighting: "faithful",
       modelLights: "prefer",
       endpoints: [],
+      endpointChoice: {},
       request: { overrides: {}, thinking: {}, lastOnLevel: {}, levelPickerInChat: false },
       acceptAs: "block",
       showStatusBar: true,
@@ -142,7 +143,7 @@ describe("validateSettings: prompt settings", () => {
     expect(s.acceptAs).toBe("block");
     expect(s.endpoints).toEqual([]);
     expect(s).not.toHaveProperty("llmModel");
-    expect(s.endpointChoice).toBeUndefined();
+    expect(s.endpointChoice).toEqual({});
     expect(s.request).toEqual({ overrides: {}, thinking: {}, lastOnLevel: {}, levelPickerInChat: false });
   });
 
@@ -200,7 +201,7 @@ describe("validateSettings: prompt settings", () => {
 
   it("falls back for a malformed endpointChoice and request", () => {
     const s = validateSettings({ endpointChoice: "x", request: { levelPickerInChat: "yes", overrides: 3 } });
-    expect(s.endpointChoice).toBeUndefined();
+    expect(s.endpointChoice).toEqual({});
     expect(s.request).toEqual({ overrides: {}, thinking: {}, lastOnLevel: {}, levelPickerInChat: false });
   });
 
@@ -218,18 +219,30 @@ describe("validateSettings: malformed endpoint entries never throw", () => {
     expect(() => eps([{ url: 5 }])).not.toThrow();
     expect(eps([{ url: 5 }])).toEqual([]);
   });
-  it("drops a non-string apiKey, keeping the entry", () => {
-    expect(eps([{ url: "x", apiKey: 5 }])).toEqual([{ url: "x" }]);
+  // Wie alle Träger über `loadLlmSettings` (Kit): ein Eintrag mit einem Nicht-Text-Feld fällt ganz weg und wird gezählt,
+  // statt still um das Feld gekürzt zu werden. Die guten Einträge daneben bleiben.
+  it("drops an entry with a non-string field and reports it, keeping the good ones", () => {
+    const bad = [
+      { url: "x", apiKey: 5 },
+      { url: "x", model: 5 },
+      { url: "x", id: 7 },
+      { url: "x", secretId: { a: 1 } },
+    ];
+    const r = loadSettings({ endpoints: [...bad, { url: "http://a/v1" }] });
+    expect(r.settings.endpoints).toEqual([{ url: "http://a/v1" }]);
+    expect(r.dropped).toEqual(["endpoints", "endpoints", "endpoints", "endpoints"]);
   });
-  it("drops a non-string model, keeping the entry", () => {
-    expect(eps([{ url: "x", model: 5 }])).toEqual([{ url: "x" }]);
+  it("reports a request field that cannot be read", () => {
+    expect(loadSettings({ request: { levelPickerInChat: "yes" } }).dropped).toEqual(["request.levelPickerInChat"]);
   });
-  it("drops non-string id and secretId", () => {
-    expect(eps([{ url: "x", id: 7, secretId: { a: 1 } }])).toEqual([{ url: "x" }]);
+  it("reports nothing for a clean file", () => {
+    expect(loadSettings({}).dropped).toEqual([]);
+    expect(loadSettings(null).dropped).toEqual([]);
   });
-  it("keeps a valid string id when only secretId is malformed, and vice versa", () => {
-    expect(eps([{ url: "x", id: UUID, secretId: 3 }])).toEqual([{ url: "x", id: UUID }]);
-    expect(eps([{ url: "x", id: 3, secretId: "s" }])).toEqual([{ url: "x", secretId: "s" }]);
+  it("moves a former global model into the rows without one, once", () => {
+    const r = loadSettings({ llmModel: "m1", endpoints: [{ url: "http://a/v1" }, { url: "http://b/v1", model: "own" }] });
+    expect(r.settings.endpoints.map((e) => e.model)).toEqual(["m1", "own"]);
+    expect(r.settings).not.toHaveProperty("llmModel");
   });
   it("leaves a valid entry unchanged", () => {
     const e = { url: "http://a/v1", id: UUID, secretId: `three-d-codeblocks-ep-${UUID}`, model: "m" };

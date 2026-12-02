@@ -13,14 +13,13 @@
 
 import type { PanelPlacement } from "./panel-target";
 import type { LightingMode, ModelLightsMode } from "./lighting";
-import { migrateEndpointList, type EndpointConfig } from "../vendor/kit/endpoint_config";
+import type { EndpointConfig } from "../vendor/kit/endpoint_config";
 import { splitList } from "../vendor/kit/split-list";
 import type { EndpointChoice } from "../vendor/kit/endpoint-source";
-import { DEFAULT_REQUEST_SETTINGS, sanitizeRequestSettings, type RequestSettings } from "../vendor/kit/sampling-profiles";
+import { DEFAULT_REQUEST_SETTINGS, type RequestSettings } from "../vendor/kit/sampling-profiles";
+import { loadLlmSettings } from "../vendor/kit/llm-settings";
 import {
-  arrayThen,
   check,
-  isPlainObject,
   oneOf,
   validateSettings as validateAgainstSchema,
   type FieldCheck,
@@ -72,8 +71,8 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   lighting: "faithful",
   modelLights: "prefer",
   endpoints: [],
-  // Schluessel muss existieren (geschlossene Welt in validateSettings), Wert ist "keine Wahl".
-  endpointChoice: undefined,
+  // Schluessel muss existieren (geschlossene Welt in validateSettings), `{}` ist "keine Wahl" (wie das Kit).
+  endpointChoice: {},
   request: DEFAULT_REQUEST_SETTINGS,
   acceptAs: "block",
   showStatusBar: true,
@@ -103,28 +102,8 @@ const clampContexts: FieldCheck<number> = (raw, fallback) => {
 // generische Bauform-Pruefung des Kit gegen ihren Default. Fuer `lockedNodePrefixes`
 // ist das Absicht und keine Luecke: "" ist hier ein gueltiger Wert ("nichts sperren"),
 // `nonEmptyString` wuerde ihn auf `env__` zurueckwerfen.
-const ENDPOINT_STRING_FIELDS = ["url", "apiKey", "model", "id", "secretId"] as const;
-
-/** Vor der Kit-Migration: `toConfig` wirft bei einem Nicht-String-Feld (`.trim`), und ein Nicht-String
- *  als `id`/`secretId` stuerzt spaeter im Kit ab. Behalten werden Strings und Objekte mit String-`url`;
- *  Felder ohne String-Wert fallen einzeln weg, der Eintrag (und ein gueltiges `secretId`) bleibt. */
-function sanitizeEndpointEntries(items: unknown[]): (string | EndpointConfig)[] {
-  const out: (string | EndpointConfig)[] = [];
-  for (const item of items) {
-    if (typeof item === "string") {
-      out.push(item);
-    } else if (isPlainObject(item) && typeof item["url"] === "string") {
-      const entry: Record<string, string> = {};
-      for (const field of ENDPOINT_STRING_FIELDS) {
-        const value = item[field];
-        if (typeof value === "string") entry[field] = value;
-      }
-      out.push(entry as unknown as EndpointConfig);
-    }
-  }
-  return out;
-}
-
+// Die drei LLM-Felder (`endpoints`, `endpointChoice`, `request`) liest der Kit-Baustein
+// `loadLlmSettings`, nicht dieses Schema.
 const SETTINGS_SCHEMA: SettingsSchema<PluginSettings> = {
   viewMode: oneOf(["immediate", "on-click"] as const),
   panelPlacement: oneOf(["auto", "sidebar", "toolbar"] as const),
@@ -138,21 +117,26 @@ const SETTINGS_SCHEMA: SettingsSchema<PluginSettings> = {
   maxContexts: clampContexts,
   // Ein gespeichertes "ask" (früher: Dialog bei jedem Übernehmen) gilt als Standard dieses Plugins; es wird ohne Meldung angenommen.
   acceptAs: (raw, fallback) => (raw === "file" ? "file" : raw === "block" || raw === "ask" ? "block" : fallback),
-  // Die Kit-Migration ist die einzige Stelle, die die Zeilenform kennt: sie reicht `id` und
-  // `secretId` durch (sonst ginge der Schluesselbund-Verweis beim Neustart verloren, waehrend der
-  // Schluessel schon aus data.json entfernt ist) und laesst einen Klartext-`apiKey` fuer die
-  // Migration stehen.
-  endpoints: arrayThen<EndpointConfig>((items) => migrateEndpointList(undefined, sanitizeEndpointEntries(items))),
-  endpointChoice: (raw, fallback) => {
-    if (!isPlainObject(raw)) return fallback;
-    const out: EndpointChoice = {};
-    if (typeof raw["endpointId"] === "string") out.endpointId = raw["endpointId"];
-    if (typeof raw["model"] === "string") out.model = raw["model"];
-    return out;
-  },
-  request: (raw) => sanitizeRequestSettings(raw).settings,
 };
 
+export interface LoadedSettings {
+  settings: PluginSettings;
+  /** Feldnamen, deren gespeicherte Werte nicht lesbar waren und verworfen wurden (einer je Eintrag). */
+  dropped: string[];
+}
+
+/** Liest die gespeicherten Einstellungen. Der LLM-Teil kommt aus dem Kit (`loadLlmSettings`): Zeilen mit
+ *  einem Nicht-Text-Feld fallen weg und stehen in `dropped`, ein früheres globales Modell (`llmModel`)
+ *  geht einmal in die Zeilen ohne Modell. */
+export function loadSettings(loaded: unknown): LoadedSettings {
+  const base = validateAgainstSchema(DEFAULT_SETTINGS, loaded, SETTINGS_SCHEMA);
+  const { llm, dropped } = loadLlmSettings(loaded, { choice: "endpointChoice", legacyModel: "llmModel" }, { defaultEndpoints: [] });
+  return {
+    settings: { ...base, endpoints: llm.endpoints, endpointChoice: llm.choice, request: llm.request },
+    dropped,
+  };
+}
+
 export function validateSettings(loaded: unknown): PluginSettings {
-  return validateAgainstSchema(DEFAULT_SETTINGS, loaded, SETTINGS_SCHEMA);
+  return loadSettings(loaded).settings;
 }

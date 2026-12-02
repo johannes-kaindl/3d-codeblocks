@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - **Obsidian 1.15.1 or newer is required now** (shared libraries code-kit 0.97.0 and obsidian-kit 0.116.0). Older Obsidian versions keep offering the last release that supports them.
 - The settings tab is drawn by Obsidian from its declarative definitions only; the separate fallback drawing for Obsidian below 1.13 is gone.
+- **"Clear view" asks before it removes the saved view from a code block** (toolbar, sidebar button and command), in the same confirm dialog as discarding edits.
+- Stored LLM endpoint settings are read by the shared loader (obsidian-kit 0.116.0): an entry with a field that is not text is dropped as a whole and a notice names it, instead of being shortened silently.
 
 ## [0.16.0] — 2026-12-01
 

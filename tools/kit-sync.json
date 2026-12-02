@@ -60,7 +60,8 @@
         "filename-policy",
         "is-record",
         "regexp-escape",
-        "debounce"
+        "debounce",
+        "answer-retry"
       ]
     },
     {
@@ -83,7 +84,8 @@
         "note-edit",
         "plugin-id",
         "filename-sanitizer-source",
-        "link-target"
+        "link-target",
+        "llm-settings"
       ],
       "rewrite": [
         [
@@ -154,7 +156,9 @@
         "plugin-settings",
         "resolve-link",
         "main-markdown-view",
-        "sidebar-view"
+        "sidebar-view",
+        "plugin-language",
+        "llm-ask"
       ],
       "rewrite": [
         [

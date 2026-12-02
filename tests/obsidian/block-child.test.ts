@@ -92,6 +92,7 @@ function makeDeps(overrides: Partial<Record<string, unknown>> = {}) {
       panelVisible: () => false,
       editIo: makeEditIo(),
       confirmDiscard: () => Promise.resolve(true),
+      confirmClearView: () => Promise.resolve(true),
       ...overrides,
     } as any,
   };
@@ -358,6 +359,22 @@ describe("as a ViewportController", () => {
     const { block, written } = await loadedBlock("file: model.glb\nview: top");
     await block.save(null);
     expect(written[0]).toBe("file: model.glb");
+  });
+
+  it("asks before removing the saved view and writes nothing when refused", async () => {
+    const confirmClearView = vi.fn().mockResolvedValue(false);
+    const { block, written } = await loadedBlock("file: model.glb\nview: top", { confirmClearView });
+    await block.save(null);
+    expect(confirmClearView).toHaveBeenCalledTimes(1);
+    expect(written).toEqual([]);
+  });
+
+  it("does not ask when there is no saved view to remove, nor when saving one", async () => {
+    const confirmClearView = vi.fn().mockResolvedValue(true);
+    const { block } = await loadedBlock("file: model.glb", { confirmClearView });
+    await block.save(null);
+    await block.save(NAMED_VIEWS.top);
+    expect(confirmClearView).not.toHaveBeenCalled();
   });
 
   it("writes nothing when the value would not change", async () => {

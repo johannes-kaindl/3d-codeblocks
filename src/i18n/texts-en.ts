@@ -88,6 +88,7 @@ export const EN: Record<string, string> = {
   "menu.blockToFile": "Move shapes block into a file",
   "menu.fileToBlock": "Move .shapes file into a code block",
   "notice.noActive": "No active 3D model",
+  "notice.settingsDropped": "3D Codeblocks: some stored settings could not be read and were ignored ({0}).",
   "notice.shapesUnavailable": "3D Codeblocks: ```shapes code blocks unavailable — another plugin already uses that language.",
   "notice.embedsUnavailable": "3D Codeblocks: ![[…]] embeds unavailable (Obsidian embedRegistry missing).",
   "notice.shapesFilesUnavailable": "3D Codeblocks: .shapes files unavailable — another plugin already handles that extension.",
@@ -96,6 +97,7 @@ export const EN: Record<string, string> = {
   "confirm.keepEditing": "Keep editing",
   "confirm.overwrite": "Overwrite",
   "confirm.cancel": "Cancel",
+  "confirm.clearView": "Remove the saved view from this code block?",
 
   // ── Aktionen (Seitenleiste, Werkzeugleiste, Knöpfe) ──
   "act.saveView": "Save view",

@@ -61,6 +61,8 @@ export interface BlockDeps {
   editIo: EditIo;
   /** Bestaetigungsdialog vorm Verwerfen ungespeicherter Edits. */
   confirmDiscard: () => Promise<boolean>;
+  /** Rueckfrage, bevor die gespeicherte Ansicht aus dem Block entfernt wird (UI-STANDARD: folgenreich, nicht rueckholbar ohne Undo). */
+  confirmClearView: () => Promise<boolean>;
 }
 
 export class ModelBlock extends MarkdownRenderChild implements ViewportController {
@@ -180,6 +182,12 @@ export class ModelBlock extends MarkdownRenderChild implements ViewportControlle
   }
 
   async save(spec: ViewSpec | null): Promise<void> {
+    // Entfernen fragt nach, aber nur wenn es etwas zu entfernen gibt (sonst die Meldung „unveraendert“ unten).
+    if (spec === null && this.deps.sectionInfo() !== null && applyViewKey(stripTrailingNewline(this.source), null) !== stripTrailingNewline(this.source)) {
+      if (!(await this.deps.confirmClearView())) return;
+    }
+
+    // Die Zeilen erst nach der Rueckfrage lesen: die Notiz kann sich waehrend des Dialogs verschoben haben.
     const info = this.deps.sectionInfo();
     if (info === null) {
       new Notice(t("reason.noBlock"));
