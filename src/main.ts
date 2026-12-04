@@ -50,6 +50,8 @@ import { mainMarkdownView } from "./vendor/kit-obsidian/main-markdown-view";
 import { loadModel } from "./viewer/loaders";
 import { Viewport } from "./viewer/viewport";
 import type { HostBaseDeps } from "./obsidian/viewer-host";
+import { cliState, shapesCliActions } from "./obsidian/cli";
+import { registerCliActions } from "./vendor/kit-obsidian/cli-actions";
 
 export default class ThreeDCodeblocksPlugin extends Plugin {
   settings: PluginSettings = DEFAULT_SETTINGS;
@@ -434,6 +436,9 @@ export default class ThreeDCodeblocksPlugin extends Plugin {
         }
       }),
     );
+
+    // Die Befehle am Obsidian-CLI (`three-d-codeblocks:status` und die Aktionen aus `obsidian/cli.ts`); in einer App ohne die API nichts.
+    registerCliActions(this, shapesCliActions(), { state: () => cliState(this.app, this.settings) });
 
     // Regenerierte Dateien (gleicher Pfad, neuer Inhalt) sollen ohne Neustart neu laden.
     this.registerEvent(

@@ -49,7 +49,7 @@ function sourceEditor(app: App): { view: MarkdownView; file: TFile } | null {
 }
 
 /** Prueft einen gefundenen ```shapes-Zaun auf alles, was einen Umzug unmoeglich macht. */
-function checkedFence(text: string, fence: Fence): { fence: Fence; lines: string[] } | { problem: string } {
+export function checkedFence(text: string, fence: Fence): { fence: Fence; lines: string[] } | { problem: string } {
   const lines = text.split(/\r?\n/);
   // BOM auf Zeile 0 gehoert nicht zur Einrueckung.
   const open = lines[fence.openLine].replace(/^\uFEFF/, "");
@@ -68,8 +68,13 @@ function checkedFence(text: string, fence: Fence): { fence: Fence; lines: string
 
 /** Der ```shapes-Block unter dem Cursor, oder der Grund, warum er nicht umgezogen werden kann. */
 function shapesFenceAtCursor(src: { view: MarkdownView }): { fence: Fence; lines: string[] } | { problem: string } | null {
-  const text = src.view.editor.getValue();
-  const fence = findFenceAt(text, src.view.editor.getCursor().line);
+  return shapesFenceAtLine(src.view.editor.getValue(), src.view.editor.getCursor().line);
+}
+
+/** Der ```shapes-Block, in dem die Zeile `line` (0-basiert, Zaunzeilen eingeschlossen) steht, oder der Grund, warum er nicht umgezogen werden
+ *  kann; `null`, wenn dort keiner ist. */
+export function shapesFenceAtLine(text: string, line: number): { fence: Fence; lines: string[] } | { problem: string } | null {
+  const fence = findFenceAt(text, line);
   if (fence?.lang !== "shapes") return null;
   return checkedFence(text, fence);
 }
@@ -95,45 +100,68 @@ export async function convertBlockToFile(env: ConvertEnv): Promise<boolean> {
   return moveFenceToFile(env, src.file, found.fence, found.lines);
 }
 
+/** Name der Datei, in die ein Block zieht: der Titel aus dem Kopf, sonst der Name der Notiz. */
+export function shapesFileName(fence: Fence, noteName: string): string {
+  return `${exportBaseName(parseShapes(fence.body).header, noteName)}.shapes`;
+}
+
+/** Ausgang eines Umzugs Block -> Datei, ohne Text der Oberfläche: der Befehl meldet ihn als Notice, das CLI als Antwort. */
+export type MoveResult =
+  | { ok: true; path: string }
+  | { ok: false; step: "exists"; path: string }
+  /** Anlegen gescheitert; `path` ist leer, wenn schon die Pfadvergabe scheiterte. */
+  | { ok: false; step: "create"; path: string; error: string }
+  /** Das Ersetzen im Block gescheitert, die neue Datei wieder entfernt. `error` ist `null`, wenn sich die Notiz geändert hatte. */
+  | { ok: false; step: "replace"; path: string; error: string | null; removeError: string | null };
+
 /** Der gemeinsame Umzug: erst die Datei anlegen, dann den Zaun ersetzen, bei Scheitern die Datei zurueck. */
-async function moveFenceToFile(env: ConvertEnv, file: TFile, fence: Fence, lines: string[]): Promise<boolean> {
-  const { app, ports, notice } = env;
+export async function moveShapesFence(app: App, ports: WritePorts, file: TFile, fence: Fence, lines: string[]): Promise<MoveResult> {
   const expected = lines.slice(fence.openLine, fence.closeLine + 1).join("\n");
 
   let created: TFile | null = null;
   let path = "";
   try {
-    const name = `${exportBaseName(parseShapes(fence.body).header, file.basename)}.shapes`;
+    const name = shapesFileName(fence, file.basename);
     // Anhang über den Kit-Baustein (obsidian-kit `createAttachmentFile`): Pfad von Obsidian, nie überschreiben, auch nicht bei einer Schreibweise, die die
     // Pfadvergabe übersieht (der Adapter kennt Groß/Klein). Die Datei endet mit genau einem Zeilenumbruch, LF.
     const r = await createAttachmentFile(app, { name, notePath: file.path, content: `${fence.body}\n` });
     path = r.path;
     if (!r.ok) {
-      if (r.code === "exists") notice(t("conv.exists", path));
-      else notice(path ? t("conv.createFailed", path, r.message) : t("conv.createFailedAnon", r.message));
-      return false;
+      if (r.code === "exists") return { ok: false, step: "exists", path };
+      return { ok: false, step: "create", path, error: r.message };
     }
     created = r.file;
   } catch (error) {
-    notice(path ? t("conv.createFailed", path, errorMessage(error)) : t("conv.createFailedAnon", errorMessage(error)));
-    return false;
+    return { ok: false, step: "create", path, error: errorMessage(error) };
   }
 
   try {
     const linktext = app.metadataCache.fileToLinktext(created, file.path, false);
     await replaceLines(ports, file.path, fence.openLine, fence.closeLine, expected, referenceBlock(linktext));
   } catch (error) {
-    const why = error instanceof BlockChangedError ? t("conv.whyNoteChanged") : t("conv.whyUpdateFailed", errorMessage(error));
+    const why = error instanceof BlockChangedError ? null : errorMessage(error);
     try {
       await app.fileManager.trashFile(created);
-      notice(t("conv.rolledBack", why));
+      return { ok: false, step: "replace", path, error: why, removeError: null };
     } catch (removeError) {
-      notice(t("conv.rollbackFailed", why, path, errorMessage(removeError)));
+      return { ok: false, step: "replace", path, error: why, removeError: errorMessage(removeError) };
     }
-    return false;
   }
-  notice(t("conv.moved", path));
-  return true;
+  return { ok: true, path };
+}
+
+function moveMessage(r: MoveResult): string {
+  if (r.ok) return t("conv.moved", r.path);
+  if (r.step === "exists") return t("conv.exists", r.path);
+  if (r.step === "create") return r.path ? t("conv.createFailed", r.path, r.error) : t("conv.createFailedAnon", r.error);
+  const why = r.error === null ? t("conv.whyNoteChanged") : t("conv.whyUpdateFailed", r.error);
+  return r.removeError === null ? t("conv.rolledBack", why) : t("conv.rollbackFailed", why, r.path, r.removeError);
+}
+
+async function moveFenceToFile(env: ConvertEnv, file: TFile, fence: Fence, lines: string[]): Promise<boolean> {
+  const result = await moveShapesFence(env.app, env.ports, file, fence, lines);
+  env.notice(moveMessage(result));
+  return result.ok;
 }
 
 

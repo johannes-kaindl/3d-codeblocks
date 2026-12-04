@@ -61,7 +61,8 @@
         "is-record",
         "regexp-escape",
         "debounce",
-        "answer-retry"
+        "answer-retry",
+        { "name": "cli-contract", "ref": "0.103.0" }
       ]
     },
     {
@@ -158,7 +159,9 @@
         "main-markdown-view",
         "sidebar-view",
         "plugin-language",
-        "llm-ask"
+        "llm-ask",
+        { "name": "cli-actions", "ref": "0.121.0" },
+        { "name": "attachment-path", "ref": "0.121.0" }
       ],
       "rewrite": [
         [
@@ -182,7 +185,8 @@
       "modules": [
         "kit-css",
         "window-timers",
-        "linear-probe"
+        "linear-probe",
+        { "name": "obsidian-mock", "ref": "0.121.0" }
       ]
     }
   ]

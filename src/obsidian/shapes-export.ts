@@ -51,6 +51,62 @@ export async function exportShapesAsGltf(app: App, confirm: (message: string) =>
   }
 }
 
+/** Wohin der Export ginge, ohne etwas zu schreiben. `pathFor` ist die Pfadvergabe fuer Anhaenge: die Oberflaeche fragt Obsidian
+ *  (`getAvailablePathForAttachment`, legt den Anhangordner an), ein Probelauf fragt ohne diese Nebenwirkung (Kit `peekAttachmentPath`);
+ *  `null` heisst, der Pfad ist so nicht zu sagen. */
+export type ExportTarget =
+  | { kind: "new"; path: string }
+  | { kind: "exists"; file: TFile }
+  /** Am Zielpfad liegt ein Ordner. */
+  | { kind: "folder"; path: string }
+  /** Der Name ist belegt, aber keine Datei dazu zu finden. */
+  | { kind: "taken"; path: string }
+  | { kind: "unknown" };
+
+export async function locateExportTarget(
+  app: App,
+  fileName: string,
+  sourcePath: string,
+  pathFor: (fileName: string, sourcePath: string) => Promise<string | null>,
+): Promise<ExportTarget> {
+  const freePath = await pathFor(fileName, sourcePath);
+  if (freePath === null) return { kind: "unknown" };
+  const slash = freePath.lastIndexOf("/");
+  const wanted = slash >= 0 ? `${freePath.slice(0, slash)}/${fileName}` : fileName;
+  let target = app.vault.getAbstractFileByPath(wanted);
+
+  if (target && !(target instanceof TFile)) return { kind: "folder", path: wanted };
+  // freePath ist nummeriert, wenn der Name belegt ist. Findet der exakte Pfad nichts (Groß-/
+  // Kleinschreibung auf macOS), wird der Treffer ohne Rücksicht auf die Schreibweise gesucht.
+  if (!target && freePath !== wanted) {
+    const lower = wanted.toLowerCase();
+    target = app.vault.getFiles().find((f) => f.path.toLowerCase() === lower) ?? null;
+    if (!target) return { kind: "taken", path: wanted };
+  }
+  return target instanceof TFile ? { kind: "exists", file: target } : { kind: "new", path: wanted };
+}
+
+/** Legt die Exportdatei an und überschreibt nie; `false`: der Pfad gilt inzwischen als belegt, nichts geschrieben. */
+export async function createExportFile(app: App, path: string, json: string): Promise<boolean> {
+  // Reservieren (Kit `path-reservation`, obsidian-kit 0.114.0): ein gleichzeitiges `create` auf denselben Pfad überschriebe still. Ist der Pfad
+  // reserviert oder inzwischen angelegt, gilt er als belegt (der Nutzer entscheidet beim nächsten Export über das Überschreiben).
+  const release = reservePath(app, path);
+  if (release === null || app.vault.getAbstractFileByPath(path) !== null) {
+    release?.();
+    return false;
+  }
+  try {
+    await app.vault.create(path, json);
+  } finally {
+    release();
+  }
+  return true;
+}
+
+export function exportFileName(title: string | undefined, fallbackName: string): string {
+  return `${exportBaseName(title === undefined ? {} : { title }, fallbackName)}.gltf`;
+}
+
 async function runExport(app: App, confirm: (message: string) => Promise<boolean>): Promise<void> {
   const source = await findSource(app);
   if (!source) {
@@ -63,45 +119,28 @@ async function runExport(app: App, confirm: (message: string) => Promise<boolean
     return;
   }
 
-  const fileName = `${exportBaseName({ title: built.title }, source.fallbackName)}.gltf`;
-  const freePath = await app.fileManager.getAvailablePathForAttachment(fileName, source.sourcePath);
-  const slash = freePath.lastIndexOf("/");
-  const wanted = slash >= 0 ? `${freePath.slice(0, slash)}/${fileName}` : fileName;
-  let target = app.vault.getAbstractFileByPath(wanted);
-
-  if (target && !(target instanceof TFile)) {
-    new Notice(t("export.isFolder", wanted));
+  const fileName = exportFileName(built.title, source.fallbackName);
+  const target = await locateExportTarget(app, fileName, source.sourcePath, (name, from) => app.fileManager.getAvailablePathForAttachment(name, from));
+  // `unknown` kommt nur von einer Pfadvergabe, die passen darf; die der Oberfläche liefert immer einen Pfad.
+  if (target.kind === "unknown") throw new Error("no attachment path");
+  if (target.kind === "folder") {
+    new Notice(t("export.isFolder", target.path));
     return;
   }
-  // freePath ist nummeriert, wenn der Name belegt ist. Findet der exakte Pfad nichts (Groß-/
-  // Kleinschreibung auf macOS), wird der Treffer ohne Rücksicht auf die Schreibweise gesucht.
-  if (!target && freePath !== wanted) {
-    const lower = wanted.toLowerCase();
-    target = app.vault.getFiles().find((f) => f.path.toLowerCase() === lower) ?? null;
-    if (!target) {
-      new Notice(t("export.taken", wanted));
-      return;
-    }
+  if (target.kind === "taken") {
+    new Notice(t("export.taken", target.path));
+    return;
   }
 
-  if (target instanceof TFile) {
-    if (!(await confirm(t("export.overwrite", target.path)))) return;
-    await app.vault.modify(target, built.json);
-    new Notice(exportedNotice(target.path, built.notes));
+  if (target.kind === "exists") {
+    if (!(await confirm(t("export.overwrite", target.file.path)))) return;
+    await app.vault.modify(target.file, built.json);
+    new Notice(exportedNotice(target.file.path, built.notes));
     return;
   }
-  // Reservieren (Kit `path-reservation`, obsidian-kit 0.114.0): ein gleichzeitiges `create` auf denselben Pfad überschriebe still. Ist der Pfad
-  // reserviert oder inzwischen angelegt, gilt er als belegt (der Nutzer entscheidet beim nächsten Export über das Überschreiben).
-  const release = reservePath(app, wanted);
-  if (release === null || app.vault.getAbstractFileByPath(wanted) !== null) {
-    release?.();
-    new Notice(t("export.taken", wanted));
+  if (!(await createExportFile(app, target.path, built.json))) {
+    new Notice(t("export.taken", target.path));
     return;
   }
-  try {
-    await app.vault.create(wanted, built.json);
-  } finally {
-    release();
-  }
-  new Notice(exportedNotice(wanted, built.notes));
+  new Notice(exportedNotice(target.path, built.notes));
 }
