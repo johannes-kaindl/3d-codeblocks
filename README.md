@@ -191,6 +191,61 @@ Leaving with unsaved changes shows a confirm dialog ("Discard unsaved edits?" �
 
 **Known limitation:** node identity relies on the glTF node indices three.js's `GLTFLoader` reports via `parser.associations`. In files where several top-level nodes share a single mesh, that association can become ambiguous — a three.js `GLTFLoader` quirk, not something this plugin controls. Mis-selection is now prevented: nodes whose index is ambiguous simply become unselectable, so a click never moves the wrong room. Editing files with shared meshes is still unsupported — those nodes cannot be edited at all. One mesh per node avoids it; most generators (CAD exports, floor-plan scripts) already produce models this way.
 
+## Command line
+
+The plugin adds commands to Obsidian's command line interface (it has to be switched on in Obsidian's general settings). The commands need Obsidian 1.12.2 or newer, and this plugin needs 1.15.1 anyway. They run as `obsidian <command>`, work against the running desktop app and answer in English. In a vault that is not the default vault, only `vault=<name>` as the **first** argument reaches them; without it the command line answers `Error: Command … not found`. The exit code of the command line is 0 even for an error, and stderr stays empty; `obsidian-shell run` turns such an answer into exit code 20. Add `format=json` for scripts, and read `ok` in that answer.
+
+| Command | Parameters | What it does |
+|---|---|---|
+| `three-d-codeblocks:status` | | Lists the commands and the settings of the plugin |
+| `three-d-codeblocks:check-shapes` | `path=` or `file=`; `line=` for a note; `limit=` (default 50) | Reads: parts, errors and warnings of a shapes model, line by line |
+| `three-d-codeblocks:export-shapes-gltf` | `path=` or `file=`; `line=` for a note; `dry-run` | Writes a shapes model as `.gltf` into the attachment folder; never overwrites a file with other content |
+| `three-d-codeblocks:shapes-block-to-file` | `path=` or `file=`; `line=`; `dry-run` | Moves a `shapes` block into a new `.shapes` file and leaves a `3d` block that refers to it |
+| `three-d-codeblocks:clear-view` | `path=` or `file=`; `line=`; `delete`; `dry-run` | Removes the saved `view:` from a `3d` block |
+
+`path=` is an exact path from the vault root, `file=` is resolved like a wikilink. A shapes model is either a `.shapes` file (no `line=`) or a `shapes` block of a note. `line=` is any line of the block, fences included, counted from 1; blocks inside a quote or callout are not reached. `dry-run` writes nothing and names the files the real call would write.
+
+```text
+$ obsidian vault=<vault> three-d-codeblocks:check-shapes path=parts/Lamp.shapes
+Checked parts/Lamp.shapes: 1 part, 0 errors, 0 warnings.
+```
+
+A wrong line in a block, with its line in the block and in the note (answers shortened to the fields that carry the result):
+
+```text
+$ obsidian vault=<vault> three-d-codeblocks:check-shapes path=parts/Broken.md line=2 format=json
+{"ok":true,"effect":"none","data":{"parts":1,"errors":1,"issues":[{"line":2,"note_line":3,"severity":"error","message":"Unknown shape `blob` — use box, cylinder, sphere or cone"}], …}, …}
+```
+
+A dry run and the move itself:
+
+```text
+$ obsidian vault=<vault> three-d-codeblocks:shapes-block-to-file path=room/Room.md line=3 dry-run format=json
+{"ok":true,"effect":"none","dry_run":true,"planned":{"effect":"changed","paths":["files/Stool.shapes","room/Room.md"]}, …}
+
+$ obsidian vault=<vault> three-d-codeblocks:shapes-block-to-file path=room/Room.md line=3 format=json
+{"ok":true,"effect":"changed","paths":["files/Stool.shapes","room/Room.md"], …}
+```
+
+The app asks before it overwrites an export. The command line does not ask and does not overwrite: when the `.gltf` file exists with other content, it stays as it is and is named under `needs_review`.
+
+```text
+$ obsidian vault=<vault> three-d-codeblocks:export-shapes-gltf path=room/Room.md line=4 format=json
+{"ok":true,"effect":"unchanged","paths":[],"needs_review":["files/Stool.gltf"], …}
+```
+
+Removing a saved view needs the switch `delete`, in place of the question the app asks:
+
+```text
+$ obsidian vault=<vault> three-d-codeblocks:clear-view path=room/Views.md line=1 format=json
+{"ok":false,"error":{"code":"refused", …},"data":{"planned":{"effect":"changed","paths":["room/Views.md"]}, …}}
+
+$ obsidian vault=<vault> three-d-codeblocks:clear-view path=room/Views.md line=1 delete format=json
+{"ok":true,"effect":"changed","paths":["room/Views.md"], …}
+```
+
+Besides the files in `paths`, a real export or move creates the attachment folder if it is missing. A dry run creates nothing; in the rare case that the path cannot be told without Obsidian creating the folder, it is refused and says so. Camera, view controls, edit mode and model by prompt need the running view and have no command.
+
 ## Configuration
 
 | Setting | Default | Meaning |

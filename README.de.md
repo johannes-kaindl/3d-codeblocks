@@ -179,6 +179,20 @@ Verlässt du den Modus mit ungesicherten Änderungen, erscheint eine Rückfrage 
 
 **Bekannte Grenze:** die Knoten-Identität hängt an den glTF-Knotenindizes, die der `GLTFLoader` von three.js über `parser.associations` meldet. In Dateien, in denen sich mehrere oberste Knoten ein einziges Mesh teilen, kann diese Zuordnung mehrdeutig werden — eine Eigenheit des `GLTFLoader`, nichts, was dieses Plugin steuert. Eine Fehlauswahl ist inzwischen ausgeschlossen: Knoten mit mehrdeutigem Index sind schlicht nicht auswählbar, ein Klick verschiebt also nie den falschen Raum. Dateien mit geteilten Meshes zu bearbeiten bleibt dennoch nicht unterstützt — diese Knoten lassen sich gar nicht bearbeiten. Ein Mesh pro Knoten vermeidet das; die meisten Erzeuger (CAD-Exporte, Grundriss-Skripte) liefern Modelle ohnehin so.
 
+## Kommandozeile
+
+Das Plugin ergänzt die Kommandozeile von Obsidian (sie muss in den allgemeinen Einstellungen von Obsidian eingeschaltet sein). Die Befehle brauchen Obsidian ab 1.12.2, dieses Plugin ohnehin 1.15.1. Sie laufen als `obsidian <befehl>` gegen die laufende Desktop-App und antworten auf Englisch. In einem Vault, der nicht der Standard-Vault ist, erreicht sie nur `vault=<name>` an erster Stelle, ohne antwortet das CLI `Error: Command … not found`. Der Exit-Code des CLI ist auch bei Fehlern 0 und stderr leer, `obsidian-shell run` macht daraus Exit 20. Für Skripte `format=json` anhängen und in der Antwort `ok` lesen.
+
+| Befehl | Parameter | Wirkung |
+|---|---|---|
+| `three-d-codeblocks:status` | | Nennt die Befehle und die Einstellungen des Plugins |
+| `three-d-codeblocks:check-shapes` | `path=` oder `file=`; `line=` bei einer Notiz; `limit=` (Standard 50) | Liest Teile, Fehler und Warnungen eines shapes-Modells, zeilenweise |
+| `three-d-codeblocks:export-shapes-gltf` | `path=` oder `file=`; `line=` bei einer Notiz; `dry-run` | Schreibt ein shapes-Modell als `.gltf` in den Anhangordner; überschreibt nie eine Datei mit anderem Inhalt, sondern nennt sie unter `needs_review` |
+| `three-d-codeblocks:shapes-block-to-file` | `path=` oder `file=`; `line=`; `dry-run` | Verschiebt einen `shapes`-Block in eine neue `.shapes`-Datei und hinterlässt einen `3d`-Block mit Verweis |
+| `three-d-codeblocks:clear-view` | `path=` oder `file=`; `line=`; `delete`; `dry-run` | Entfernt die gespeicherte `view:` aus einem `3d`-Block; ohne `delete` wird abgelehnt |
+
+`line=` ist eine beliebige Zeile des Blocks (Zaunzeilen eingeschlossen), ab 1 gezählt. `dry-run` schreibt nichts und nennt die Dateien, die der echte Aufruf schriebe. Beispiele mit Antworten stehen in der [englischen README](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/README.md#command-line).
+
 ## Konfiguration
 
 | Einstellung | Standard | Bedeutung |
