@@ -7,10 +7,11 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - The “Model from prompt” panel has a copy button below the model's answer (it copies the raw text of the shown round).
+- The “Model from prompt” panel has a button for the earlier versions of the target file: it lists the states saved before the plugin overwrote it, compares them and restores one.
 
 ### Changed
 
-- The whole plugin code now lives in obsidian-kit (app `three-d-codeblocks`, vendored to `src/vendor/kit-app/`); the plugin only mounts it. Settings, commands, command-line actions and behaviour are unchanged. Kit pins move to obsidian-kit 0.127.1 and code-kit 0.106.1.
+- The whole plugin code now lives in obsidian-kit (app `three-d-codeblocks`, vendored to `src/vendor/kit-app/`); the plugin only mounts it. Settings, commands, command-line actions and behaviour are unchanged. Kit pins move to obsidian-kit 0.129.0 and code-kit 0.107.0.
 
 ## [0.18.0] — 2026-12-05
 

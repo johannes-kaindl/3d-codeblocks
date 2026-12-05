@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/three-d-codeblocks/viewer/loaders.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/viewer/loaders.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // ArrayBuffer → Object3D. Kennt Obsidian nicht.
 //
 // KEINE DRACOLoader-Registrierung: `DRACOLoader` konstruiert `new Worker(...)` fest

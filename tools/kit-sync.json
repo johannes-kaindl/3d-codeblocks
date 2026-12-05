@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "09e4b83a"
+      "ref": "0.129.0"
     },
     "code-kit": {
-      "ref": "0.106.1"
+      "ref": "0.107.0"
     }
   },
   "targets": [
@@ -19,10 +19,18 @@
         "block-lines",
         "bytes-equal",
         "capabilities",
+        "change-review",
         "cli-contract",
+        "clip-context",
+        "code-spans",
+        "critic-compare",
+        "critic-markup",
+        "critic-proposal",
+        "critic-review",
         "css-color",
         "data-url",
         "debounce",
+        "diff",
         "editor-span",
         "embeddings-client",
         "endpoint",
@@ -33,6 +41,9 @@
         "error_body",
         "fences",
         "filename-policy",
+        "fnv1a",
+        "fold-case",
+        "format-bytes",
         "i18n",
         "is-record",
         "llm-json",
@@ -50,16 +61,20 @@
         "replace-span",
         "rotation",
         "rounds",
+        "run-manifest",
         "run-slot",
+        "safe-markdown",
         "sampling-profiles",
         "secrets",
         "settings_schema",
         "sha256",
         "split-list",
         "sse",
+        "text-anchor",
         "text-window",
         "think-splitter",
-        "timeout"
+        "timeout",
+        "word-diff"
       ]
     },
     {
@@ -83,7 +98,9 @@
         "llm-settings",
         "note-edit",
         "override-guard",
-        "plugin-id"
+        "plugin-id",
+        "vault-path",
+        "vault-write-guard"
       ],
       "rewrite": [
         [
@@ -108,6 +125,8 @@
         "anthropic-transport",
         "attachment-path",
         "backend-probe",
+        "change-review",
+        "change-review-strings",
         "chat-client",
         "chat-host",
         "chat-transport",
@@ -143,15 +162,24 @@
         "prompt-panel",
         "prompt-panel-host",
         "prompt-panel-strings",
+        "prompt-text",
+        "redline",
+        "redline-strings",
         "request-section",
         "request-session",
         "resolve-link",
+        "review-list",
+        "run-restore-modal",
+        "run-snapshot",
         "safe-file-name",
         "secrets",
+        "segmented-control",
         "setting-body-host",
         "settings_walker",
         "shortcuts-bridge",
         "sidebar-view",
+        "snapshot-browser",
+        "snapshot-strings",
         "status-bar-item",
         "status-indicator",
         "stream-area",

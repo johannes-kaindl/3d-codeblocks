@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/three-d-codeblocks/obsidian/read-only-controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/obsidian/read-only-controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Controller fuer die Wege ohne Codeblock (Embed, FileView): steuerbar, aber
 // nicht speicherbar. Bewusst eine geteilte Fabrik statt zweier gleicher
 // Methodensaetze — der Unterschied zwischen den beiden Wegen ist nur, woher

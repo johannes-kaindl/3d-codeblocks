@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/three-d-codeblocks/obsidian/render-box.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/obsidian/render-box.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // DOM-Geruest eines Blocks. Bewusst ohne Entscheidungslogik: diese Datei konsumiert
 // nur das ViewModel und zeichnet (UI-STANDARD §6). Kein innerHTML, nur createEl.
 import { setIcon } from "obsidian";

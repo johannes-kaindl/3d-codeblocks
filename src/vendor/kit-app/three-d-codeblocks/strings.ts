@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/three-d-codeblocks/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Übersetzungsfunktion des Plugins. Die Engine ist code-kit `i18n` (EN kanonisch, Fallback en → Schlüssel); die Wörterbücher werden hier beim Laden
 // des Moduls registriert, damit jeder Aufrufer (auch ein Test ohne `onload`) Englisch bekommt. Die Sprache setzt `obsidian/app.ts` einmal beim Laden (`initPluginLanguage`).
 import { defineStrings, getLang, pickLang, setLang, t, type Lang } from "../../kit/i18n";

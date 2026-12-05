@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/three-d-codeblocks/viewer/file-camera.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/viewer/file-camera.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Eine in der Datei definierte Kamera → `CameraFit`. Kennt Obsidian nicht.
 //
 // Der Gegenpol zu `viewToCamera` in `core/view-spec.ts`: dort wird eine Ansicht aus

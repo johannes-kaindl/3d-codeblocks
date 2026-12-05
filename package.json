@@ -38,8 +38,8 @@
     "three": "^0.169.0"
   },
   "devDependencies": {
-    "@codemirror/commands": "^6.11.1",
-    "@codemirror/search": "^6.7.2",
+    "@codemirror/commands": "6.8.1",
+    "@codemirror/search": "6.7.0",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.38.6",
     "@types/node": "^20",

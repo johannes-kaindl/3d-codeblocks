@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/three-d-codeblocks/core/shapes/format.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/core/shapes/format.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Teile → kanonischer shapes-Text, und LLM-JSON → Teile. Pure.
 // Das LLM antwortet in JSON (so ist es gemessen, Spike A); gespeichert wird Zeilentext.
 import { isValidName, normalizeColor, normalizeSize } from "./parse";

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/three-d-codeblocks/obsidian/block-child.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/obsidian/block-child.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der ` ```3d file: `-Codeblock als MarkdownRenderChild — jetzt ein duenner Adapter
 // um `ViewerHost`. Der Block kuemmert sich nur um: Config parsen, Datei aufloesen,
 // `modify`-Abo, Sichtbarkeits-Observer. Alles Byte→Viewport→Poster→Fehler liegt im Host.

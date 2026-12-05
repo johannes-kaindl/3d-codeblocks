@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/three-d-codeblocks/core/edit-session.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/core/edit-session.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Edit-Zustand — die Wahrheit des Editors. Pure; die three.js-Szene ist nur Anzeige.
 //
 // Zwei Bezugspunkte, bewusst getrennt: `changes()` vergleicht gegen das ORIGINAL

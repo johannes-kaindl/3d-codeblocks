@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/three-d-codeblocks/obsidian/save-image.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/obsidian/save-image.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Befehl "Save current view as image": legt den aktuellen Frame des aktiven Viewports als PNG im Attachment-Ordner ab
 // (Grundlage ist `capturePoster()`, unveraendert). Eine vorhandene Datei bleibt unberuehrt: Kit `createAttachmentFile` nummeriert ueber
 // `getAvailablePathForAttachment` und reserviert den Pfad gegen ein gleichzeitiges Anlegen (obsidian-kit 0.114.0), das Plugin ueberschreibt nie.

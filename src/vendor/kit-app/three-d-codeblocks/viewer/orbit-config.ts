@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/three-d-codeblocks/viewer/orbit-config.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/viewer/orbit-config.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Bedienung der Kamera, ein Ort fuer Codeblock UND Dateiansicht (beide bauen denselben `Viewport`).
 // Zwei-Finger-Scrollen auf dem Trackpad ist Zoom; deshalb gibt es Pan auf drei weiteren Wegen: Rechtsklick-
 // Ziehen, Umschalt-Ziehen (OrbitControls: Umschalt/Strg/Cmd + linke Taste) und die Pfeiltasten, sobald die

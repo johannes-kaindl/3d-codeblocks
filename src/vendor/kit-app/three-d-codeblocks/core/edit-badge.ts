@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/three-d-codeblocks/core/edit-badge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/core/edit-badge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Zeigt der Viewer gerade das Original, obwohl daneben schon eine `.edit.`-Datei
 // liegt? Genau dieser Zustand hat im GUI-Smoke #5 verwirrt: nach "Save edits" und
 // dem Verlassen des Edit-Modus steht wieder das unbearbeitete Modell da, und die
