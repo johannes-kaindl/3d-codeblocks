@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.18.0] — 2026-12-05
+
 ### Added
 
 - **Commands for Obsidian's command line interface** (`obsidian three-d-codeblocks:<name>`): `status`, `check-shapes` (lines with errors or warnings in a shapes model), `export-shapes-gltf`, `shapes-block-to-file` and `clear-view` (needs the switch `delete`). Writing commands have `dry-run`; the export never overwrites an existing file with other content.
