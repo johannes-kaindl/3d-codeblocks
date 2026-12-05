@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.116.0"
+      "ref": "0.126.0"
     },
     "code-kit": {
-      "ref": "0.97.0"
+      "ref": "0.105.0"
     }
   },
   "targets": [
@@ -62,7 +62,7 @@
         "regexp-escape",
         "debounce",
         "answer-retry",
-        { "name": "cli-contract", "ref": "0.103.0" }
+        "cli-contract"
       ]
     },
     {
@@ -160,8 +160,8 @@
         "sidebar-view",
         "plugin-language",
         "llm-ask",
-        { "name": "cli-actions", "ref": "0.121.0" },
-        { "name": "attachment-path", "ref": "0.121.0" }
+        "cli-actions",
+        "attachment-path"
       ],
       "rewrite": [
         [
@@ -186,7 +186,7 @@
         "kit-css",
         "window-timers",
         "linear-probe",
-        { "name": "obsidian-mock", "ref": "0.121.0" }
+        "obsidian-mock"
       ]
     }
   ]

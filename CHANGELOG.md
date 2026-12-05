@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - **Commands for Obsidian's command line interface** (`obsidian three-d-codeblocks:<name>`): `status`, `check-shapes` (lines with errors or warnings in a shapes model), `export-shapes-gltf`, `shapes-block-to-file` and `clear-view` (needs the switch `delete`). Writing commands have `dry-run`; the export never overwrites an existing file with other content.
 
+### Changed
+
+- Kit pins move to obsidian-kit 0.126.0 and code-kit 0.105.0. The language-model block on the settings tab now keeps the same inner spacing and divider line as the rows next to it.
+
 ## [0.17.0] — 2026-12-02
 
 ### Changed
