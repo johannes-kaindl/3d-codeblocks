@@ -214,7 +214,7 @@ Erzeugte 3D-Ausgaben — ein Grundriss, ein Scan, ein CAD-Export — liegen meis
 
 Es gibt keine dauerhafte Render-Schleife. Ein Bild wird nur gezeichnet, wenn sich etwas ändert — eine offene Notiz mit mehreren 3D-Blöcken kostet beim Lesen keine GPU-Zeit. Blöcke bauen ihr Ansichtsfenster auf, wenn sie ins Sichtfeld scrollen, und geben es wieder frei, wenn sie es verlassen.
 
-Der Code ist so geschnitten, dass jede Schicht für sich testbar bleibt: `src/core/` trägt die pure Logik (Konfigurations-Parsing, Formaterkennung, Kamera-Einpassung, Kontext-Budget) und importiert weder `obsidian` noch `three` — erzwungen von `check:pure`. `src/viewer/` kapselt three.js und weiß nichts von Obsidian. `src/obsidian/` verbindet beide und besitzt den Lebenszyklus.
+Der Code liegt in der gemeinsamen Bibliothek obsidian-kit (App `three-d-codeblocks`) und wird nach `src/vendor/kit-app/` vendort; `src/main.ts` bindet ihn nur ein. Die App ist so geschnitten, dass jede Schicht für sich testbar bleibt: `core/` trägt die pure Logik (Konfigurations-Parsing, Formaterkennung, Kamera-Einpassung, Kontext-Budget) und importiert weder `obsidian` noch `three`, geprüft von den Tests der Bibliothek. `viewer/` kapselt three.js und weiß nichts von Obsidian. `obsidian/` verbindet beide und besitzt den Lebenszyklus.
 
 ## Dokumentation
 

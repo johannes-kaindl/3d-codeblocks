@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { LineSegments, Mesh, Points, type Object3D } from "three";
 import { unzipSync } from "three/examples/jsm/libs/fflate.module.js";
-import { loadModel } from "../src/viewer/loaders";
+import { loadModel } from "../src/vendor/kit-app/three-d-codeblocks/viewer/loaders";
 import { coloredCubeObj, cube3mf, octahedronPly, sphereXyz, spherePcd, towerGcode } from "../docs/images/fixture/make-models.mjs";
 
 const bytes = (text: string): ArrayBuffer => new TextEncoder().encode(text).buffer as ArrayBuffer;

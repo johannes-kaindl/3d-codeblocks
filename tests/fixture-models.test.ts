@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Object3D } from "three";
-import { loadModel } from "../src/viewer/loaders";
+import { loadModel } from "../src/vendor/kit-app/three-d-codeblocks/viewer/loaders";
 import {
   cameraFloorGltf,
   colouredOctahedronStl,
@@ -16,10 +16,10 @@ import {
   octahedronStl,
   splitGroundFloor,
 } from "../docs/images/fixture/make-models.mjs";
-import { inspectGlb, unsupportedRequired } from "../src/core/gltf-inspect";
-import { fitCamera } from "../src/core/camera-fit";
-import { fileCameraNames, findFileCamera, type FileCameraInfo } from "../src/core/gltf-cameras";
-import { fileCameraFit } from "../src/viewer/file-camera";
+import { inspectGlb, unsupportedRequired } from "../src/vendor/kit-app/three-d-codeblocks/core/gltf-inspect";
+import { fitCamera } from "../src/vendor/kit-app/three-d-codeblocks/core/camera-fit";
+import { fileCameraNames, findFileCamera, type FileCameraInfo } from "../src/vendor/kit-app/three-d-codeblocks/core/gltf-cameras";
+import { fileCameraFit } from "../src/vendor/kit-app/three-d-codeblocks/viewer/file-camera";
 
 /** Ohne Leerzeichen — three.js' GLTFLoader wuerde sie sonst zu Unterstrichen machen,
  *  und der Screenshot zeigte einen anderen Namen als die Fixture-Datei traegt. */

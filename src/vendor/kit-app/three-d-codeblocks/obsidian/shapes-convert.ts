@@ -1,0 +1,436 @@
+// vendored from obsidian-kit@0.127.1, src/apps/three-d-codeblocks/obsidian/shapes-convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// Umwandeln ```shapes-Block <-> .shapes-Datei (Spec Modell per Prompt § 5.2). Beide Richtungen sind
+// ein UMZUG, keine Kopie: hinterher gibt es den Text genau einmal. Datenschutz geht vor Komfort:
+// jede Unsicherheit ist eine Ablehnung MIT Meldung, nie ein stilles Nichts und nie ein Schreibversuch.
+//
+// Block -> Datei: erst die Datei anlegen (nummerierter freier Pfad, nie ueberschreiben), dann den Zaun
+//   ersetzen. Scheitert das Ersetzen, wird die eben angelegte Datei wieder entfernt.
+// Datei -> Block: erst die Notiz aendern (replaceLines prueft den erwarteten Text), DANACH die Datei in
+//   den Papierkorb. Scheitert das Ersetzen, bleibt die Datei unberuehrt; scheitert der Papierkorb, bleibt
+//   die Datei stehen (nie ein Rollback durch Neuanlegen).
+import { MarkdownView, TFile, type App } from "obsidian";
+import { parseBlockConfig } from "../core/block-config";
+import { findFenceAt, listFences, type Fence } from "../../../kit/fences";
+import { exportBaseName } from "../core/shapes/export";
+import { parseShapes } from "../core/shapes/parse";
+import {
+  findModelReferences,
+  referenceBlock,
+  shapesBlock,
+  unaccountedMentions,
+  type AloneReason,
+  type ModelReference,
+  type NoteText,
+} from "../core/shapes/references";
+import { BlockChangedError, replaceLines, type WritePorts } from "../../../kit/block-writer";
+import { resolveModelPath } from "./file-source";
+import { VIEW_TYPE_SHAPES } from "./shapes-file-view";
+import { t } from "../strings";
+import { errorMessage } from "../../../kit/error-message";
+import { createAttachmentFile } from "../../../kit-obsidian/panel-accept";
+
+export interface ConvertEnv {
+  app: App;
+  ports: WritePorts;
+  notice: (message: string) => void;
+}
+
+/** Schlusszeile passend zum Oeffner: gleiches Zeichen, mindestens so lang (`~~~` schliesst keinen Backtick-Zaun). */
+function closesFence(openLine: string, closeLine: string): boolean {
+  const open = /^\s*(`{3,}|~{3,})/.exec(openLine.replace(/^\uFEFF/, ""));
+  if (!open) return false;
+  const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(closeLine);
+  return close !== null && close[1]![0] === open[1]![0] && close[1]!.length >= open[1]!.length;
+}
+
+function sourceEditor(app: App): { view: MarkdownView; file: TFile } | null {
+  const view = app.workspace.getActiveViewOfType(MarkdownView);
+  if (!view?.file || view.getMode() !== "source") return null;
+  return { view, file: view.file };
+}
+
+/** Prueft einen gefundenen ```shapes-Zaun auf alles, was einen Umzug unmoeglich macht. */
+export function checkedFence(text: string, fence: Fence): { fence: Fence; lines: string[] } | { problem: string } {
+  const lines = text.split(/\r?\n/);
+  // BOM auf Zeile 0 gehoert nicht zur Einrueckung.
+  const open = lines[fence.openLine]!.replace(/^\uFEFF/, "");
+  // Eingerückt oder hinter einem Listen-/Zitatmarker (`- ```shapes`, seit code-kit 0.78.0 als Zaun gefunden): die Öffnungszeile beginnt nicht mit dem Zaun.
+  if (/^\s/.test(open) || !/^(`{3,}|~{3,})/.test(open)) {
+    return { problem: t("conv.indented") };
+  }
+  if (fence.closeLine <= fence.openLine || !closesFence(lines[fence.openLine]!, lines[fence.closeLine]!)) {
+    return { problem: t("conv.noClose") };
+  }
+  if (fence.body.trim() === "") {
+    return { problem: t("conv.empty") };
+  }
+  return { fence, lines };
+}
+
+/** Der ```shapes-Block unter dem Cursor, oder der Grund, warum er nicht umgezogen werden kann. */
+function shapesFenceAtCursor(src: { view: MarkdownView }): { fence: Fence; lines: string[] } | { problem: string } | null {
+  return shapesFenceAtLine(src.view.editor.getValue(), src.view.editor.getCursor().line);
+}
+
+/** Der ```shapes-Block, in dem die Zeile `line` (0-basiert, Zaunzeilen eingeschlossen) steht, oder der Grund, warum er nicht umgezogen werden
+ *  kann; `null`, wenn dort keiner ist. */
+export function shapesFenceAtLine(text: string, line: number): { fence: Fence; lines: string[] } | { problem: string } | null {
+  const fence = findFenceAt(text, line);
+  if (fence?.lang !== "shapes") return null;
+  return checkedFence(text, fence);
+}
+
+/** Billig und ohne Nebenwirkung: steht der Cursor in einem ```shapes-Block (im Quellmodus)? */
+export function canConvertBlockToFile(app: App): boolean {
+  const src = sourceEditor(app);
+  return src !== null && shapesFenceAtCursor(src) !== null;
+}
+
+export async function convertBlockToFile(env: ConvertEnv): Promise<boolean> {
+  const { app, notice } = env;
+  const src = sourceEditor(app);
+  const found = src ? shapesFenceAtCursor(src) : null;
+  if (!src || !found) {
+    notice(t("conv.placeCursor"));
+    return false;
+  }
+  if ("problem" in found) {
+    notice(found.problem);
+    return false;
+  }
+  return moveFenceToFile(env, src.file, found.fence, found.lines);
+}
+
+/** Name der Datei, in die ein Block zieht: der Titel aus dem Kopf, sonst der Name der Notiz. */
+export function shapesFileName(fence: Fence, noteName: string): string {
+  return `${exportBaseName(parseShapes(fence.body).header, noteName)}.shapes`;
+}
+
+/** Ausgang eines Umzugs Block -> Datei, ohne Text der Oberfläche: der Befehl meldet ihn als Notice, das CLI als Antwort. */
+export type MoveResult =
+  | { ok: true; path: string }
+  | { ok: false; step: "exists"; path: string }
+  /** Anlegen gescheitert; `path` ist leer, wenn schon die Pfadvergabe scheiterte. */
+  | { ok: false; step: "create"; path: string; error: string }
+  /** Das Ersetzen im Block gescheitert, die neue Datei wieder entfernt. `error` ist `null`, wenn sich die Notiz geändert hatte. */
+  | { ok: false; step: "replace"; path: string; error: string | null; removeError: string | null };
+
+/** Der gemeinsame Umzug: erst die Datei anlegen, dann den Zaun ersetzen, bei Scheitern die Datei zurueck. */
+export async function moveShapesFence(app: App, ports: WritePorts, file: TFile, fence: Fence, lines: string[]): Promise<MoveResult> {
+  const expected = lines.slice(fence.openLine, fence.closeLine + 1).join("\n");
+
+  let created: TFile | null = null;
+  let path = "";
+  try {
+    const name = shapesFileName(fence, file.basename);
+    // Anhang über den Kit-Baustein (obsidian-kit `createAttachmentFile`): Pfad von Obsidian, nie überschreiben, auch nicht bei einer Schreibweise, die die
+    // Pfadvergabe übersieht (der Adapter kennt Groß/Klein). Die Datei endet mit genau einem Zeilenumbruch, LF.
+    const r = await createAttachmentFile(app, { name, notePath: file.path, content: `${fence.body}\n` });
+    path = r.path;
+    if (!r.ok) {
+      if (r.code === "exists") return { ok: false, step: "exists", path };
+      return { ok: false, step: "create", path, error: r.message };
+    }
+    created = r.file;
+  } catch (error) {
+    return { ok: false, step: "create", path, error: errorMessage(error) };
+  }
+
+  try {
+    const linktext = app.metadataCache.fileToLinktext(created, file.path, false);
+    await replaceLines(ports, file.path, fence.openLine, fence.closeLine, expected, referenceBlock(linktext));
+  } catch (error) {
+    const why = error instanceof BlockChangedError ? null : errorMessage(error);
+    try {
+      await app.fileManager.trashFile(created);
+      return { ok: false, step: "replace", path, error: why, removeError: null };
+    } catch (removeError) {
+      return { ok: false, step: "replace", path, error: why, removeError: errorMessage(removeError) };
+    }
+  }
+  return { ok: true, path };
+}
+
+function moveMessage(r: MoveResult): string {
+  if (r.ok) return t("conv.moved", r.path);
+  if (r.step === "exists") return t("conv.exists", r.path);
+  if (r.step === "create") return r.path ? t("conv.createFailed", r.path, r.error) : t("conv.createFailedAnon", r.error);
+  const why = r.error === null ? t("conv.whyNoteChanged") : t("conv.whyUpdateFailed", r.error);
+  return r.removeError === null ? t("conv.rolledBack", why) : t("conv.rollbackFailed", why, r.path, r.removeError);
+}
+
+async function moveFenceToFile(env: ConvertEnv, file: TFile, fence: Fence, lines: string[]): Promise<boolean> {
+  const result = await moveShapesFence(env.app, env.ports, file, fence, lines);
+  env.notice(moveMessage(result));
+  return result.ok;
+}
+
+
+/**
+ * Wie `convertBlockToFile`, aber ohne Cursor: der Block wird ueber die Zeilen aus dem Markdown-
+ * Nachbearbeiter (`lineStart`/`lineEnd` = die Zaunzeilen, 0-basiert) gefunden. Die Notiz wird neu gelesen
+ * und der Zaun an `lineStart` geprueft (Sprache, Schlusszeile); stimmt etwas nicht, ist der Block gewandert
+ * und nichts wird geaendert. Ein Zaun in einem Zitat/Callout ist von hier aus nicht auffindbar: dieselbe Ablehnung. `expectedBody` ist der gerenderte Blocktext.
+ */
+export async function convertBlockAt(env: ConvertEnv, path: string, lineStart: number, lineEnd: number, expectedBody: string): Promise<boolean> {
+  const { app, ports, notice } = env;
+  const file = app.vault.getFileByPath(path);
+  let text: string;
+  try {
+    text = ports.editorFor(path)?.getValue() ?? (await ports.vault.read(path));
+  } catch (error) {
+    notice(t("conv.readFailed", path, errorMessage(error)));
+    return false;
+  }
+  if (file === null || typeof text !== "string") {
+    notice(t("conv.notFound", path));
+    return false;
+  }
+  const fence = locateShapesFence(text, lineStart, lineEnd);
+  if (!fence) {
+    notice(t("conv.blockMoved"));
+    return false;
+  }
+  // Zeilennummern allein tragen nicht: nach einer Aenderung darueber trifft eine veraltete Position einen ANDERN,
+  // gleich langen shapes-Block. Der Inhalt muss der sein, den der Nachbearbeiter gerendert hat. `source` kann ein
+  // abschliessendes Zeilenende tragen (siehe ModelBlock.stripTrailingNewline) — beide Seiten ohne eines vergleichen.
+  const norm = (t: string) => t.replace(/\r\n/g, "\n").replace(/\n$/, "");
+  if (norm(fence.body) !== norm(expectedBody)) {
+    notice(t("conv.blockMoved"));
+    return false;
+  }
+  const checked = checkedFence(text, fence);
+  if ("problem" in checked) {
+    notice(checked.problem);
+    return false;
+  }
+  return moveFenceToFile(env, file, checked.fence, checked.lines);
+}
+
+/** Der ```shapes-Zaun, der GENAU an `lineStart` oeffnet und an `lineEnd` schliesst (Zeilen aus dem Nachbearbeiter,
+ *  0-basiert, beide inklusive) — sonst `null` (Block gewandert, andere Sprache, andere Laenge). Streng auf die Zeilen:
+ *  das Prompt-Panel findet seinen Block ueber das Kit (`readBlockText`/`acceptPanel`) auch nach einer Zeile darueber wieder. */
+export function locateShapesFence(text: string, lineStart: number, lineEnd: number): Fence | null {
+  const fence = listFences(text).find((f) => f.openLine === lineStart);
+  return fence && fence.lang === "shapes" && fence.closeLine === lineEnd ? fence : null;
+}
+
+
+/** Welche .shapes-Datei ist gemeint? Cursor auf ```3d-Block oder Embed-Zeile, sonst die aktive Datei. */
+function targetFile(app: App): TFile | null {
+  const src = sourceEditor(app);
+  if (src) {
+    const text = src.view.editor.getValue();
+    const line = src.view.editor.getCursor().line;
+    const fence = findFenceAt(text, line);
+    if (fence?.lang === "3d") {
+      const link = parseBlockConfig(fence.body).config?.file;
+      const file = link ? resolveModelPath(app, link, src.file.path) : null;
+      if (file?.extension === "shapes") return file;
+    }
+    const embed = /!\[\[([^\]|#^]+)/.exec(text.split(/\r?\n/)[line] ?? "");
+    if (embed) {
+      const file = resolveModelPath(app, embed[1]!.trim(), src.file.path);
+      if (file?.extension === "shapes") return file;
+    }
+  }
+  const active = app.workspace.getActiveFile();
+  return active instanceof TFile && active.extension === "shapes" ? active : null;
+}
+
+export function canConvertFileToBlock(app: App): boolean {
+  return targetFile(app) !== null;
+}
+
+interface OpenShapesView {
+  file: TFile | null;
+  save(): Promise<void>;
+  getViewData(): string;
+}
+
+const SCANNED_EXTENSIONS = new Set(["md", "canvas", "base"]);
+
+const reasonText = (reason: AloneReason): string => t(`conv.reason.${reason}`);
+
+const KEY_LINE = /^([A-Za-z][A-Za-z0-9_-]*)\s*:/;
+
+/** Schluessel (oder Zeilentext) jeder Zeile des ```3d-Blocks ausser der EINEN Datei-Zeile, dazu ob `#`-Kommentare
+ *  darin stehen (sie gingen mit dem Block verloren). Leerzeilen zaehlen nicht, eine unbekannte Schluesselzeile schon. */
+function extraBlockKeys(blockText: string): { keys: string[]; comments: boolean } {
+  const lines = blockText.split(/\r?\n/);
+  const body = lines.slice(1, /^\s*(`{3,}|~{3,})\s*$/.test(lines[lines.length - 1] ?? "") ? -1 : undefined);
+  const extras: string[] = [];
+  let fileSeen = false;
+  let comments = false;
+  for (const raw of body) {
+    const line = raw.trim();
+    if (line === "") continue;
+    if (line.startsWith("#")) {
+      comments = true;
+      continue;
+    }
+    const key = KEY_LINE.exec(line)?.[1]!.toLowerCase();
+    if (key === "file" || key === undefined) {
+      // `key === undefined` ist die Pfad-Kurzform; die erste Datei-Zeile ist der Verweis selbst.
+      if (!fileSeen) {
+        fileSeen = true;
+        continue;
+      }
+      extras.push(key ?? line);
+    } else extras.push(key);
+  }
+  return { keys: [...new Set(extras)], comments };
+}
+
+function refusal(file: TFile, refs: ModelReference[]): string | null {
+  const name = file.name;
+  const where = (list: ModelReference[]) => [...new Set(list.map((r) => r.notePath))].join(", ");
+  if (refs.length === 0) return t("conv.unused", name);
+  if (refs.length > 1) {
+    return t("conv.multiple", name, refs.length, where(refs));
+  }
+  const ref = refs[0];
+  const at = t("conv.at", ref!.notePath, ref!.from + 1);
+  if (ref!.kind === "link") {
+    return t("conv.onlyLinked", name, at);
+  }
+  if (ref!.kind === "block" && ref!.nested) {
+    return t("conv.nested3d", name, at);
+  }
+  if (ref!.kind === "block") {
+    const extras = extraBlockKeys(ref!.text);
+    if (extras.keys.length > 0) {
+      return t("conv.extraKeys", name, at, extras.keys.join(", "));
+    }
+    if (extras.comments) {
+      return t("conv.comments", name, at);
+    }
+  }
+  if (ref!.kind === "embed" && !ref!.alone) {
+    if (ref!.aloneReason === "markdown-embed") {
+      return t("conv.embedMarkdown", name, at, reasonText("markdown-embed"));
+    }
+    const reason = ref!.aloneReason ? reasonText(ref!.aloneReason) : t("conv.reason.notAlone");
+    return t("conv.embedReason", name, at, reason);
+  }
+  if (ref!.kind === "embed" && ref!.options) {
+    return t("conv.embedOptions", name, at, ref!.options);
+  }
+  return null;
+}
+
+export async function convertFileToBlock(env: ConvertEnv): Promise<boolean> {
+  const { app, ports, notice } = env;
+  const file = targetFile(app);
+  if (!file) {
+    notice(t("conv.placeRef"));
+    return false;
+  }
+  try {
+    return await run(app, ports, notice, file);
+  } catch (error) {
+    notice(t("conv.convertFailed", file.name, errorMessage(error)));
+    return false;
+  }
+}
+
+function mentionNotice(file: TFile, mentions: { notePath: string; line: number }[]): string {
+  const list = mentions.slice(0, 3).map((m) => t("conv.at", m.notePath, m.line + 1)).join("; ");
+  const more = mentions.length > 3 ? t("conv.andMore", mentions.length - 3) : "";
+  return t("conv.mention", file.name, `${list}${more}`);
+}
+
+/** Was mit der Datei passiert, sagt die Obsidian-Einstellung "Deleted files" (trashOption), nicht wir. */
+function trashOutcome(app: App): string {
+  let option: unknown;
+  try {
+    option = (app.vault as unknown as { getConfig?: (key: string) => unknown }).getConfig?.("trashOption");
+  } catch {
+    // Eine werfende Einstellungsabfrage darf eine gelungene Umwandlung nicht in eine Fehlermeldung verwandeln.
+    option = undefined;
+  }
+  if (option === "local") return t("conv.trash.local");
+  if (option === "system") return t("conv.trash.system");
+  return t("conv.trash.other");
+}
+
+async function run(app: App, ports: WritePorts, notice: (m: string) => void, file: TFile): Promise<boolean> {
+  // Markdown UND Canvas/Base: eine Canvas-Datei oder eine Base kann die Datei einbetten. Gelesen wird
+  // von der Platte (read), nicht aus dem Cache: ein veralteter Cache liesse einen Verweis verschwinden.
+  const scanned = app.vault.getFiles().filter((f) => SCANNED_EXTENSIONS.has(f.extension.toLowerCase()));
+  if (scanned.length > 300) notice(t("conv.checking", scanned.length));
+  // Ungespeichertes Tippen in einer offenen Notiz steht nur im Editor-Puffer, nicht auf der Platte.
+  const notes: NoteText[] = await Promise.all(
+    scanned.map(async (f) => ({ path: f.path, text: ports.editorFor(f.path)?.getValue() ?? (await app.vault.read(f)) })),
+  );
+  const markdown = notes.filter((n) => /\.md$/i.test(n.path));
+  const refs = findModelReferences(markdown, file.path, (link, sourcePath) => resolveModelPath(app, link, sourcePath)?.path ?? null);
+
+  const mentions = unaccountedMentions(notes, file.path, refs);
+  // Ohne strukturierten Verweis, aber mit einer Erwaehnung (Canvas, Base, Text): "nicht verwendet" waere falsch.
+  const refused = refs.length === 0 && mentions.length > 0 ? mentionNotice(file, mentions) : refusal(file, refs);
+  if (refused) {
+    notice(refused);
+    return false;
+  }
+  const ref = refs[0];
+
+  // Sicherheitsnetz: jede Erwaehnung des Dateinamens, die kein gefundener Verweis ist (Text, gleichnamige
+  // Datei woanders, Canvas, Base). Im Zweifel bleibt die Datei, wo sie ist.
+  if (mentions.length > 0) {
+    notice(mentionNotice(file, mentions));
+    return false;
+  }
+
+  // Offene Ansichten der Datei: ungespeicherte Eingaben zuerst auf die Platte (save), sonst zoege der
+  // Umzug den veralteten Plattentext in die Notiz und die Eingaben gingen mit dem Papierkorb verloren.
+  const leaves = app.workspace.getLeavesOfType(VIEW_TYPE_SHAPES).filter((l) => (l.view as unknown as OpenShapesView).file?.path === file.path);
+  const views = leaves.map((l) => l.view as unknown as OpenShapesView);
+  for (const view of views) await view.save();
+  const text = await app.vault.read(file);
+  // Unmittelbar vor dem Schreiben: hat sich die Datei seit dem Lesen geaendert, wuerde der Umzug
+  // fremde Aenderungen verlieren.
+  if ((await app.vault.read(file)) !== text) {
+    notice(t("conv.fileChanged", file.name));
+    return false;
+  }
+  try {
+    await replaceLines(ports, ref!.notePath, ref!.from, ref!.to, ref!.text, shapesBlock(text));
+  } catch (error) {
+    if (error instanceof BlockChangedError) {
+      notice(t("conv.noteChangedKept", ref!.notePath, file.name));
+      return false;
+    }
+    throw error;
+  }
+
+  // Die Notiz traegt den Block. Aenderte sich die Datei seit dem Lesen, bleibt sie stehen (sonst gingen
+  // die Aenderungen mit dem Papierkorb verloren).
+  try {
+    // Auch Tippen waehrend des Umzugs zaehlt: der Ansichtspuffer muss noch dem gelesenen Text entsprechen.
+    if ((await app.vault.read(file)) !== text || views.some((v) => v.getViewData() !== text)) {
+      notice(t("conv.doneFileChanged", file.name, ref!.notePath, file.path));
+      return true;
+    }
+    // Offene Ansicht schliessen, solange die Datei noch existiert: ihr Schlusssichern schreibt dann
+    // denselben Text, und kein veralteter Puffer kann die Datei nach dem Papierkorb neu anlegen.
+    for (const leaf of leaves) leaf.detach();
+    // Die Notiz mit dem neuen Block muss auf der Platte stehen, bevor die Datei geht (ein offener Editor
+    // sichert verzoegert). Scheitert das Sichern, bleibt die Datei.
+    try {
+      for (const leaf of app.workspace.getLeavesOfType("markdown")) {
+        const view = leaf.view as unknown as { file?: TFile | null; save?: () => Promise<void> };
+        if (view.file?.path === ref!.notePath) await view.save?.();
+      }
+    } catch (error) {
+      notice(t("conv.doneNoteNotSaved", file.name, ref!.notePath, errorMessage(error), file.path));
+      return true;
+    }
+    await app.fileManager.trashFile(file);
+  } catch (error) {
+    notice(t("conv.doneTrashFailed", file.name, ref!.notePath, errorMessage(error), file.path));
+    return true;
+  }
+  notice(t("conv.done", file.name, ref!.notePath, trashOutcome(app)));
+  return true;
+}

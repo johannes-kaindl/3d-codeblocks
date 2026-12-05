@@ -17,7 +17,8 @@ npm run dev        # esbuild im Watch-/Dev-Modus
 npm run build      # Typecheck + Production-Bundle
 npm test           # Pfad-Guard + vitest run
 npm run lint       # eslint src (0 Warnungen erlaubt)
-npm run gate       # lint + typecheck(+test) + test + check:pure + check:bundle
+npm run gate       # lint + typecheck(+test) + test + check:bundle
+npm run styles     # styles.css aus den vendorten CSS-Konstanten erzeugen (nach jedem Neu-Vendoring)
 npm run deploy     # build + Kopie nach $OBSIDIAN_PLUGIN_DIR
 npm run smoke:gui  # GUI-Smoke gegen ein laufendes Obsidian (CDP; s. scripts/gui-smoke.ts)
 npm run release    # Release via ../tools/release/ (braucht das Dach-Verzeichnis)
@@ -26,8 +27,8 @@ npm run release    # Release via ../tools/release/ (braucht das Dach-Verzeichnis
 ## Conventions
 
 - Conventional Commits, deutsche Beschreibung erlaubt. Nur berührte Dateien stagen.
-- Pure-Core-Trennung: `src/core/` bleibt Obsidian-frei (`npm run check:pure` erzwingt das); Tests mit vitest.
-- **`src/vendor/` ist ein Verbatim-Snapshot aus `obsidian-kit` und `code-kit`** — nie von Hand editieren, sondern `sh tools/sync-kit.sh` fahren (dünner Wrapper auf das zentrale `../tools/kit-sync/kit-sync.mjs`; Quellen, Pins und Zielordner stehen in `tools/kit-sync.json`, `VENDOR.json` wird gemergt, `sh tools/sync-kit.sh --check` misst Drift ohne zu schreiben). Der Zielordner ist Vertrag, nicht Geschmack: `src/vendor/kit/` ← reine Module, `src/vendor/kit-obsidian/` ← Kit-`src/obsidian/`. Bricht ein Kit-Modul hier, gehört der Fix ins Kit und danach ein erneutes Vendoring — nicht eine Änderung an der Kopie.
+- **Der Code liegt in obsidian-kit** (App `src/apps/three-d-codeblocks/`, Tests `tests/apps/three-d-codeblocks/`, seit Welle 42): Fachänderungen dort, hier danach neu vendoren. Im Plugin bleiben `src/main.ts` (Hülle, ruft `mountThreeDCodeblocks`), `styles.css` (erzeugt, `npm run styles`), die Treiber unter `scripts/` und die Tests der Verdrahtung, des Layout-Vertrags und der Fixture-Dateien; Tests mit vitest. Die Pure-Core-Trennung prüft das Kit (`tests/apps/three-d-codeblocks/core-pure.test.ts`).
+- **`src/vendor/` ist ein Verbatim-Snapshot aus `obsidian-kit` und `code-kit`** — nie von Hand editieren, sondern `sh tools/sync-kit.sh` fahren (dünner Wrapper auf das zentrale `../tools/kit-sync/kit-sync.mjs`; Quellen, Pins und Zielordner stehen in `tools/kit-sync.json`, `VENDOR.json` wird gemergt, `sh tools/sync-kit.sh --check` misst Drift ohne zu schreiben). Der Zielordner ist Vertrag, nicht Geschmack: `src/vendor/kit/` ← reine Module, `src/vendor/kit-obsidian/` ← Kit-`src/obsidian/`, `src/vendor/kit-app/three-d-codeblocks/` ← die App. Bricht ein Kit-Modul hier, gehört der Fix ins Kit und danach ein erneutes Vendoring — nicht eine Änderung an der Kopie.
 
 ## Memory
 

@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Object3D } from "three";
-import { loadModel } from "../src/viewer/loaders";
+import { loadModel } from "../src/vendor/kit-app/three-d-codeblocks/viewer/loaders";
 
 const GUIDE_DIR = "docs/guide";
 

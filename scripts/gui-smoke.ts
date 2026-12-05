@@ -48,7 +48,7 @@ import { join } from "node:path";
 import { cwd } from "node:process";
 
 import { cameraFloorGltf, groundFloorGltf, coloredCubeObj, cube3mf, dracoDeclaredGlb, octahedronPly, spherePcd, sphereXyz, towerGcode } from "../docs/images/fixture/make-models.mjs";
-import { readChangesAnswer, readPartsAnswer } from "../src/core/shapes/protocol";
+import { readChangesAnswer, readPartsAnswer } from "../src/vendor/kit-app/three-d-codeblocks/core/shapes/protocol";
 import { LLM_CONNECTION_STRINGS_DE, LLM_CONNECTION_STRINGS_EN } from "../src/vendor/kit-obsidian/llm-connection-strings";
 import {
   AbbruchAusnahme,

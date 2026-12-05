@@ -1,8 +1,5 @@
-// Globaler Test-Setup: Node kennt (Stand Node 24) kein `ProgressEvent`, three's
-// FileLoader nutzt es aber beim Fetch von data-URI-Buffern (GLTFLoader.parse fuer
-// JSON-glTF ohne Texturen). Minimaler, spec-treuer Polyfill, damit der Loader
-// headless laeuft -- keine Aenderung am Verhalten in echten Browsern.
-import { installWindowTimers } from "./vendor/kit/window-timers";
+// Node kennt (Stand Node 24) kein `ProgressEvent`, three's FileLoader nutzt es beim Laden von data-URI-Buffern (GLTFLoader.parse fuer JSON-glTF ohne Texturen).
+// Minimaler, spec-treuer Polyfill, damit die Loader-Tests der Fixtures headless laufen -- keine Aenderung am Verhalten in echten Browsern.
 if (typeof globalThis.ProgressEvent === "undefined") {
   class ProgressEventPolyfill extends Event {
     readonly lengthComputable: boolean;
@@ -17,10 +14,5 @@ if (typeof globalThis.ProgressEvent === "undefined") {
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (globalThis as any).ProgressEvent = ProgressEventPolyfill;
+  (globalThis as unknown as { ProgressEvent: unknown }).ProgressEvent = ProgressEventPolyfill;
 }
-
-// Der Obsidian-Lint verlangt `window.setTimeout` (Popout-Fenster); in Node gibt es kein `window`.
-// Der Kit-Shim liefert die vier Timer und delegiert je Aufruf an `globalThis`, `vi.useFakeTimers()` greift also weiter.
-installWindowTimers();

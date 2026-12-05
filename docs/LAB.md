@@ -4,11 +4,15 @@ This lab measures how well a model builds and refines 3D models with the shapes 
 
 It is not part of the test gate. The lab test file only runs when the environment asks for it and shows up as skipped otherwise.
 
+## Where the code lives
+
+Since the code moved into obsidian-kit, the lab test, its helpers, the fixtures and the shapes core live there: run the commands below in a checkout of obsidian-kit. Paths of the form `tests/...` below are relative to `tests/apps/three-d-codeblocks/`, paths of the form `src/core/...` to `src/apps/three-d-codeblocks/`. This repository keeps copies of two fixtures only, the ones the GUI smoke driver replays.
+
 ## How to run
 
 Create task (ten prompts from spike A, one request per case, no retries):
 
-`SHAPES_LAB_URL=<chat completions URL> SHAPES_LAB_MODEL=<model id> SHAPES_LAB_TASK=create SHAPES_LAB_OUT=<file>.jsonl npx vitest run tests/lab/shapes-lab.test.ts`
+`SHAPES_LAB_URL=<chat completions URL> SHAPES_LAB_MODEL=<model id> SHAPES_LAB_TASK=create SHAPES_LAB_OUT=<file>.jsonl npx vitest run tests/apps/three-d-codeblocks/lab/shapes-lab.test.ts`
 
 Refine task (eight change requests on a fixed table, answered as a change list): set `SHAPES_LAB_TASK=refine`.
 

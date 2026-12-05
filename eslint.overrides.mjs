@@ -24,7 +24,8 @@ export default [
     },
   },
   {
-    files: ["src/main.ts"],
+    // Der Code der App liegt vendort unter src/vendor/kit-app/; die Overrides folgen den Dateien dorthin.
+    files: ["src/vendor/kit-app/three-d-codeblocks/obsidian/app.ts"],
     rules: {
       // "3D Codeblocks" (Plugin-Eigenname) und "embedRegistry" (API-Name) sind keine
       // Satzwörter — sentence-case wäre hier eine Falschschreibung.
@@ -32,16 +33,10 @@ export default [
     },
   },
   {
-    files: ["src/obsidian/settings.ts"],
+    files: ["src/vendor/kit-app/three-d-codeblocks/obsidian/settings.ts"],
     rules: {
-      // Kein Override mehr fuer prefer-setting-definitions: die Regel war hier als
-      // "Versionskonflikt-Fehlalarm" abgeschaltet, das war ein Denkfehler. minAppVersion
-      // 1.5.0 und getSettingDefinitions() schliessen sich nicht aus — beide Renderpfade
-      // koennen aus DERSELBEN Definition bedient werden (s. settings.ts). Der
-      // Store-Scanner prueft dieselbe Regel und laesst sich nicht abschalten.
-      //
-      // "3D" ist ein Fachbegriff, kein Satzanfang — die Regel wuerde daraus "3d"
-      // machen ("Maximum live 3d views"), was schlicht falsch geschrieben ist.
+      // Kein Override fuer prefer-setting-definitions (der Store-Scanner prueft dieselbe Regel und laesst sich nicht abschalten).
+      // "3D" ist ein Fachbegriff, kein Satzanfang — die Regel wuerde daraus "3d" machen ("Maximum live 3d views"), was schlicht falsch geschrieben ist.
       "obsidianmd/ui/sentence-case": "off",
     },
   },

@@ -2,6 +2,8 @@
 
 Das Warum hinter Bauentscheidungen, die man dem Code nicht ansieht. Eine Entscheidung steht hier mit Anlass, Unterschied und Grund; sie ist ein Anlass nachzusehen, kein Grund (AGENTS.md des Dachs).
 
+Seit Welle 42 liegen Code und Tests in obsidian-kit: Pfade `src/…` und `tests/…` unten meinen den Stand des jeweiligen Datums, heute `src/apps/three-d-codeblocks/…` und `tests/apps/three-d-codeblocks/…` im Kit.
+
 ## Zaun-Scanner aus dem Kit, Rundenkette teils beim Träger (2026-11-14)
 
 Anlass: Der Eigenbau `fence.ts` (entfallen) und die Kette in `panel-state.ts` (Ordner `src/core/shapes/`) waren die Vorlage für `fence-scan` (obsidian-kit 0.80.1) und `panel-session` (code-kit 0.54.0); beide Fassungen liefen parallel (Drift-Gefahr, Bibliothek ab Eins). Verglichen wurde Zeile für Zeile.

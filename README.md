@@ -267,7 +267,7 @@ Generated 3D output — a floor plan, a scan, a CAD export — usually lives nex
 
 There is no continuous render loop. A frame is drawn only when something changes — an open note with several 3D blocks costs no GPU time while you read it. Blocks build their viewport when they scroll into view and release it again when they leave.
 
-The code is split so that each layer can be tested on its own: `src/core/` holds the pure logic (config parsing, format detection, camera fitting, context budget) and imports neither `obsidian` nor `three` — enforced by `check:pure`. `src/viewer/` wraps three.js and knows nothing about Obsidian. `src/obsidian/` connects the two and owns the lifecycle.
+The code lives in the shared library obsidian-kit (app `three-d-codeblocks`) and is vendored into `src/vendor/kit-app/`; `src/main.ts` only mounts it. The app is split so that each layer can be tested on its own: `core/` holds the pure logic (config parsing, format detection, camera fitting, context budget) and imports neither `obsidian` nor `three`, which the library's tests enforce. `viewer/` wraps three.js and knows nothing about Obsidian. `obsidian/` connects the two and owns the lifecycle.
 
 ## Documentation
 
