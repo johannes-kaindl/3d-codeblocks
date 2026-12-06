@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/texts-en.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/texts-en.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Englische Oberflächentexte (kanonisch, universeller Fallback). Schlüssel `bereich.name`; `{0}`, `{1}` … sind Platzhalter der Engine (code-kit `i18n`).
 // Die deutsche Fassung steht in `texts-de.ts`; tests/i18n.test.ts verlangt dieselben Schlüssel und Platzhalter.
 export const EN: Record<string, string> = {
@@ -68,7 +68,8 @@ export const EN: Record<string, string> = {
   "settings.placement.toolbar": "Toolbar only",
   "settings.locked": "Locked node prefixes",
   "settings.locked.desc": "Comma-separated name prefixes protected from editing (e.g. env__).",
-  "settings.promptGroup": "Model by prompt",
+  "settings.areaView": "3D view",
+  "settings.areaView.desc": "How blocks are drawn and operated",
   "settings.acceptAs": "Main button for new models",
   "settings.acceptAs.desc": "Which of the two ways to apply a new model is the main button in the prompt panel. Both stay available as buttons.",
   "settings.acceptAs.block": "Code block at the cursor",

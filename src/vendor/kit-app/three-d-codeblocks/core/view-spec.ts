@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/core/view-spec.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/core/view-spec.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die gespeicherte Ansicht eines Modells. Pure: kein obsidian-, kein three-Import.
 //
 // Bewusst orbit-relativ statt in Weltkoordinaten: `distance` ist ein Vielfaches der

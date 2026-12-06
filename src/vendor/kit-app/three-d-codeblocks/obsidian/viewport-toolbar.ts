@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/obsidian/viewport-toolbar.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/obsidian/viewport-toolbar.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Kleine Icon-Leiste oben rechts im Viewport — der Ersatz fuer die Sidebar,
 // wenn sie geschlossen ist. Sichtbarkeit steuert CSS (hover/focus-within),
 // die Entscheidung "gibt es sie ueberhaupt" trifft `resolvePanelTarget`.

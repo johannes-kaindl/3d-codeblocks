@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/core/panel-target.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/core/panel-target.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Wo die Bedienung erscheint. Pure.
 //
 // Uebernommen von `vim-dojo/src/hudPlacement.ts` (resolveHudTarget) — dort entschied

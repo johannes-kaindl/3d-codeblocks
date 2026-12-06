@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- The settings page is now an overview with sections (3D view, Storage, Appearance, Connection, Advanced) and a help line on top. No keys change and nothing needs migrating.
 - The whole plugin code now lives in obsidian-kit (app `three-d-codeblocks`, vendored to `src/vendor/kit-app/`); the plugin only mounts it. Settings, commands, command-line actions and behaviour are unchanged. Kit pins move to obsidian-kit 0.129.0 and code-kit 0.107.0.
 
 ## [0.18.0] — 2026-12-05

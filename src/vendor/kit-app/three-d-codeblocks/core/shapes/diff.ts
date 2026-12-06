@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/core/shapes/diff.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/core/shapes/diff.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Teile-Diff zweier Stände, als Anzeigezeilen (Spec § 6.1, Runden UND Versionen). Pure.
 //
 // Regeln (der Diff entscheidet, was die Nutzerin annimmt, er muss wahrhaftig sein):

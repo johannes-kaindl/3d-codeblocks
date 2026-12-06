@@ -1032,6 +1032,17 @@ textarea.okit-prompt-field { resize: vertical; min-height: calc(var(--size-4-12)
   display: none;
 }
 
+/* Der Editor-Slot (Eingabefelder, die beim Tippen stehen bleiben). */
+.okit-prompt-panel-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+
+.okit-prompt-panel-editor:empty {
+  display: none;
+}
+
 /* Der Kopier-Knopf unter der Antwort (Station 4); sein Aussehen und die Tippfläche am Handy bringt COPY_BUTTON_CSS mit. */
 .okit-prompt-panel-answer-actions {
   display: flex;
@@ -1221,6 +1232,9 @@ textarea.okit-prompt-field { resize: vertical; min-height: calc(var(--size-4-12)
 .okit-status.is-checking .okit-status-icon svg { animation: okit-status-spin 1.2s linear infinite; }
 @keyframes okit-status-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .okit-status.is-checking .okit-status-icon svg { animation: none; } }
+
+/* ── SETTINGS_OVERVIEW_CSS (src/vendor/kit-obsidian/settings-overview.ts) ── */
+.okit-overview-warning .okit-status { font-size: var(--font-ui-medium); color: var(--text-normal); }
 
 /* ── ENDPOINT_LIST_CSS (src/vendor/kit-obsidian/endpoint-list.ts) ── */
 /* Pro-Zeile-Status der Endpunkt-Fallback-Liste: Form trägt die Bedeutung, Farbe sekundär (WCAG 1.4.1). */

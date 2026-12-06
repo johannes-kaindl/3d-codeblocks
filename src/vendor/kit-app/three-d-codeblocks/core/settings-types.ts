@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/core/settings-types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/core/settings-types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Settings-Typ, Defaults und der validierende Merge. Pure.
 //
 // `validateSettings` prueft jedes Feld einzeln statt `{...DEFAULTS, ...loaded}` —
@@ -75,6 +75,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   // Schluessel muss existieren (geschlossene Welt in validateSettings), `{}` ist "keine Wahl" (wie das Kit).
   endpointChoice: {},
   request: DEFAULT_REQUEST_SETTINGS,
+  // Codeblock, nicht Datei (svg-studio: umgekehrt, bewusst; Einstellungs-Spec E9): ein 3D-Modell zeigt Obsidian ohne dieses Plugin nicht an, erst der Codeblock rendert es, also ist er der Hauptweg.
   acceptAs: "block",
   showStatusBar: true,
 };

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/core/camera-fit.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/core/camera-fit.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Bounding-Box → Kameraposition/-ziel. Pure, ohne three-Typen.
 
 export interface Vec3 {

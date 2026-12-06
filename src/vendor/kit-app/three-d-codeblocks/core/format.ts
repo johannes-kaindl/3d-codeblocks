@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/core/format.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/core/format.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Dateiendung → Format. Pure.
 
 export type ModelFormat = "gltf" | "stl" | "shapes" | "3mf" | "obj" | "ply" | "gcode" | "xyz" | "pcd";

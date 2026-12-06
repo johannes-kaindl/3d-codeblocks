@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/texts-de.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/texts-de.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Deutsche Oberflächentexte (du-Form, „Übernehmen“ für Apply, Tresor für Vault wie die Obsidian-Oberfläche). Schlüssel und Platzhalter wie in `texts-en.ts`.
 export const DE: Record<string, string> = {
 
@@ -67,7 +67,8 @@ export const DE: Record<string, string> = {
   "settings.placement.toolbar": "Nur Werkzeugleiste",
   "settings.locked": "Gesperrte Knoten-Präfixe",
   "settings.locked.desc": "Kommagetrennte Namenspräfixe, die vor Änderungen geschützt sind (zum Beispiel env__).",
-  "settings.promptGroup": "Modell per Prompt",
+  "settings.areaView": "3D-Ansicht",
+  "settings.areaView.desc": "Wie die Blöcke gezeichnet und bedient werden",
   "settings.acceptAs": "Hauptknopf für neue Modelle",
   "settings.acceptAs.desc": "Welcher der beiden Wege, ein neues Modell zu übernehmen, im Prompt-Panel der Hauptknopf ist. Beide bleiben als Knöpfe da.",
   "settings.acceptAs.block": "Codeblock am Cursor",

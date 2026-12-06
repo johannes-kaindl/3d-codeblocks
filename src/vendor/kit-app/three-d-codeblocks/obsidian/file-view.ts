@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/obsidian/file-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/obsidian/file-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Datei direkt öffnen: `.gltf/.glb/.stl/.3mf/.obj/.ply/.gcode/.xyz/.pcd` im Datei-Explorer anklicken öffnet diese
 // View im ganzen Pane — wie der PDF-Viewer. `registerExtensions` verdrahtet die
 // Endungen mit `VIEW_TYPE_3D` (in main.ts).

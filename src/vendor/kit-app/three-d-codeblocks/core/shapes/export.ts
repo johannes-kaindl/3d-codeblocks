@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/core/shapes/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/core/shapes/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // glTF-Export einer shapes-Quelle. Pure. Der Export ist eine Ableitung in EINE Richtung:
 // `asset.extras.generatedFrom` nennt die Quelle, damit niemand die Datei für sie hält.
 import { convertShapesText } from "./convert";

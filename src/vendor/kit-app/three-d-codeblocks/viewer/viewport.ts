@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/viewer/viewport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/viewer/viewport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Renderer-Lebenszyklus, on-demand-Rendering, Poster. Kennt Obsidian nicht.
 //
 // Zwei Eigenheiten, die kein Detail sind:

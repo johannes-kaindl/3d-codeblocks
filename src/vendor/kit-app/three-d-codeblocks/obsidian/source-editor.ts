@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/obsidian/source-editor.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/obsidian/source-editor.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // uebernommen aus json-editor/src/obsidian/SourceView.ts, 2026-10-03
 // Abweichungen vom Original: umbenannt (SourceView -> SourceEditor, SourceViewOptions -> SourceEditorOptions);
 // weggelassen: JSON-Sprachmodus (`json()`), Such-Öffner (`openSearchPanel`) und die private `mount`-Methode

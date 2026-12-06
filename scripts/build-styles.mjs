@@ -22,6 +22,7 @@ const SOURCES = [
   ["src/vendor/kit-obsidian/chat-host.ts", "CHAT_HOST_CSS"],
   ["src/vendor/kit-app/three-d-codeblocks/styles.ts", "THREE_D_CODEBLOCKS_PANEL_CSS"],
   ["src/vendor/kit-obsidian/status-indicator.ts", "STATUS_INDICATOR_CSS"],
+  ["src/vendor/kit-obsidian/settings-overview.ts", "SETTINGS_OVERVIEW_CSS"],
   ["src/vendor/kit-obsidian/endpoint-list.ts", "ENDPOINT_LIST_CSS"],
   ["src/vendor/kit-obsidian/collapsible.ts", "COLLAPSIBLE_CSS"],
   ["src/vendor/kit-obsidian/request-section.ts", "REQUEST_SECTION_CSS"],

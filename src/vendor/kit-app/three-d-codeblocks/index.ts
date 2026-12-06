@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** App `three-d-codeblocks` (Plugin 3D Codeblocks): GLB, glTF, STL und weitere Formate in Notizen, die Shapes-Sprache und „Modell per Prompt“.
  *  Die CSS-Konstanten (`./styles`) laufen nicht über diesen Index, sonst landeten sie in `main.js`. */
 import type { Plugin } from "obsidian";

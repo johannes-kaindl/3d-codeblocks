@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/three-d-codeblocks/core/shapes/geometry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/core/shapes/geometry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Dreiecksnetze je Form, im Ursprung zentriert. Pure.
 // Wickelrichtung gegen den Uhrzeigersinn von außen gesehen (glTF-Vorgabe) — ein Test prüft
 // jedes Dreieck, weil eine falsche Richtung im Viewer als "Teil fehlt" erscheint.
