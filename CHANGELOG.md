@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.19.0] — 2026-12-06
+
 ### Added
 
 - The “Model from prompt” panel has a copy button below the model's answer (it copies the raw text of the shown round).
