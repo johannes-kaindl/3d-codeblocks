@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/obsidian/gltf-resources.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/obsidian/gltf-resources.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Nebendateien einer glTF-Datei (`.bin`, Texturen) aus dem Vault aufloesen.
 //
 // Das Urteil ueber eine URI faellt `core/gltf-uri.ts` — hier wird es nur ausgefuehrt und
@@ -21,20 +21,29 @@ export interface ResourceResolver {
   resolve: (uri: string) => string;
   /** Je URI hoechstens einmal; der Loader fragt dieselbe Textur mehrfach. */
   problems: ResourceProblem[];
+  /** Vergisst `problems` (und was als gemeldet gilt): der Host ruft es vor jedem Laden, weil dieselbe Quelle bei Standbild-Klick und „Retry“
+      erneut rendert, die Einstellung dazwischen aber gewechselt haben kann; ein alter Hinweis stuende sonst weiter da. */
+  reset: () => void;
 }
 
 /** 1x1 transparentes GIF. */
 const BLOCKED_PIXEL = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 
+/** `app` ist `null` im Inline-Block (` ```gltf `): ohne Modelldatei gibt es nichts, wogegen ein relativer Pfad aufzuloesen waere; `data:` geht durch,
+ *  jeder Vault-Pfad ist `missing` (Platzhalter, Hinweiszeile), eine Netz-URI folgt der Einstellung wie bei einer Datei.
+ *  `allowExternal` als Funktion wird bei JEDER Referenz gelesen: der Host haelt die Quelle samt Resolver und rendert sie bei Standbild-Klick und
+ *  „Retry“ erneut, ein beim Anlegen eingefrorener Wert liesse die Einstellung bis zum Neuladen der Notiz ins Leere laufen (Fable-Review a1, Befund 1). */
 export function createResourceResolver(
-  app: App,
+  app: App | null,
   modelPath: string,
-  allowExternal: boolean,
+  allowExternal: boolean | (() => boolean),
 ): ResourceResolver {
   const slash = modelPath.lastIndexOf("/");
   const baseDir = slash < 0 ? "" : modelPath.slice(0, slash);
   const problems: ResourceProblem[] = [];
   const seen = new Set<string>();
+
+  const allowed = (): boolean => (typeof allowExternal === "function" ? allowExternal() : allowExternal);
 
   function note(uri: string, reason: ResourceProblem["reason"]): void {
     if (seen.has(uri)) return;
@@ -44,13 +53,17 @@ export function createResourceResolver(
 
   return {
     problems,
+    reset: () => {
+      problems.length = 0;
+      seen.clear();
+    },
     resolve: (uri: string): string => {
       const verdict = classifyUri(uri, baseDir);
 
       if (verdict.kind === "embedded") return verdict.uri;
 
       if (verdict.kind === "external") {
-        if (!allowExternal) {
+        if (!allowed()) {
           note(uri, "external-blocked");
           return BLOCKED_PIXEL;
         }
@@ -62,8 +75,8 @@ export function createResourceResolver(
         return BLOCKED_PIXEL;
       }
 
-      const file = app.vault.getFileByPath(verdict.path);
-      if (file === null) {
+      const file = app === null ? null : app.vault.getFileByPath(verdict.path);
+      if (app === null || file === null) {
         note(uri, "missing");
         return BLOCKED_PIXEL;
       }

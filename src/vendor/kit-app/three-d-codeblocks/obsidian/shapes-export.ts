@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/obsidian/shapes-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/obsidian/shapes-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Befehl "Export shapes model as glTF": Quelle ist der ```shapes-Block unter dem Cursor
 // oder die aktive .shapes-Datei. Ziel ist der Attachment-Ordner; eine vorhandene Datei
 // wird nur nach Rückfrage überschrieben — nie still, und nie als "Tisch 1.gltf"-Kette.

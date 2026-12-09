@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/core/shapes/quality.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/core/shapes/quality.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Messtabelle (Spec § 7.3): das Panel sagt nur, was gemessen ist. Pure.
 // Kein Raten aus Familie oder Namen: endpoint-source liefert die Familie, nicht die Größe,
 // und Aliasnamen sagen nichts. Neue Zeilen kommen NUR aus einem Messlauf (Protokoll: docs/LAB.md). `measuredAt` ist je Eintrag das Datum des aufgezeichneten Laufs;

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/obsidian/embed.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/obsidian/embed.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // `![[datei.gltf]]`-Embeds über Obsidians embedRegistry.
 //
 // WICHTIG — inoffizielle API: `app.embedRegistry` ist nicht Teil der öffentlichen
@@ -205,7 +205,7 @@ export class ModelEmbed extends MarkdownRenderChild implements TrackedView {
       resources: createResourceResolver(
         this.deps.app,
         file.path,
-        this.deps.settings().allowExternalResources,
+        () => this.deps.settings().allowExternalResources,
       ),
       label: file.basename,
     });

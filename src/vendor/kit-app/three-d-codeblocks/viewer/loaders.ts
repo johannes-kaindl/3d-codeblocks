@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/viewer/loaders.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/viewer/loaders.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // ArrayBuffer → Object3D. Kennt Obsidian nicht.
 //
 // KEINE DRACOLoader-Registrierung: `DRACOLoader` konstruiert `new Worker(...)` fest
@@ -104,12 +104,27 @@ async function loadPlain(
 
 const decodeText = (buffer: ArrayBuffer): string => new TextDecoder().decode(buffer);
 
-function loadGltf(buffer: ArrayBuffer, resolveUrl?: (uri: string) => string): Promise<LoadedModel> {
+/** Ohne Resolver des Aufrufers: nur `data:` kommt durch, alles andere wird das 1x1-GIF (Fable-Review a1, H1). Sonst luede ein kuenftiger Aufrufer mit
+ *  `format: "gltf"` ohne `resources` wieder jede Netz-URI aus `buffers`/`images`, gleich wie „Allow external resources“ steht. */
+const dataOnly = (uri: string): string => (uri.startsWith("data:") ? uri : BLOCKED_PIXEL);
+
+function loadGltf(buffer: ArrayBuffer, callerResolveUrl?: (uri: string) => string): Promise<LoadedModel> {
   const manager = new LoadingManager();
-  if (resolveUrl) manager.setURLModifier(resolveUrl);
+  const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);
+  const resolveUrl = callerResolveUrl ?? dataOnly;
+  // Fuer ein Bild aus `bufferView` legt three selbst eine `blob:`-URL an und schickt sie durch den Modifier (`.glb` mit eingebetteter Textur, auch ein
+  // Block mit `data:`-Puffer). Die ist eigen und bleibt unberuehrt; eine `blob:`-URI, die im JSON STEHT, ist fremd und geht wie jede Referenz an den
+  // Resolver. Die Menge der im JSON stehenden Referenzen kommt vom Parser selbst, bevor irgendetwas geladen wird.
+  const declared = new Set<string>();
+  loader.register((parser) => {
+    const json = parser.json as { images?: { uri?: unknown }[]; buffers?: { uri?: unknown }[] };
+    for (const def of [...(json.images ?? []), ...(json.buffers ?? [])]) if (typeof def?.uri === "string") declared.add(def.uri);
+    return { name: "TDCB_declared_uris" };
+  });
+  manager.setURLModifier((uri) => (uri.startsWith("blob:") && !declared.has(uri) ? uri : resolveUrl(uri)));
 
   return new Promise((resolve, reject) => {
-    new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).parse(
+    loader.parse(
       buffer,
       "",
       (gltf) => {

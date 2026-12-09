@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/texts-en.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/texts-en.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Englische Oberflächentexte (kanonisch, universeller Fallback). Schlüssel `bereich.name`; `{0}`, `{1}` … sind Platzhalter der Engine (code-kit `i18n`).
 // Die deutsche Fassung steht in `texts-de.ts`; tests/i18n.test.ts verlangt dieselben Schlüssel und Platzhalter.
 export const EN: Record<string, string> = {
@@ -58,7 +58,7 @@ export const EN: Record<string, string> = {
   "settings.modelLights.prefer": "Use them — the plugin stops adding its own",
   "settings.modelLights.ignore": "Ignore them — always use the plugin's lighting",
   "settings.external": "Allow external resources",
-  "settings.external.desc": "A .gltf file can point at files it needs (geometry, textures). Normally only files inside your vault are loaded. Turn this on to also allow http(s) addresses — opening such a note then contacts those servers.",
+  "settings.external.desc": "A .gltf file or a gltf code block can point at files it needs (geometry, textures). Normally only files inside your vault are loaded. Turn this on to also allow http(s) addresses — opening such a note then contacts those servers. Every address counts as external, including localhost and devices on your home network: a note from someone else can then make requests to services on your computer or local network.",
   "settings.maxContexts": "Maximum live 3D views",
   "settings.maxContexts.desc": "How many inline models stay interactive at once. Older ones become still images. 0 turns the limit off (the browser then caps it itself).",
   "settings.placement": "Controls placement",

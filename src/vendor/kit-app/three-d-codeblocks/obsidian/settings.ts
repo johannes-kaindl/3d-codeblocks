@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Deklarative Einstellungen: der Host fragt `getSettingDefinitions()` ab (Floor 1.15.1) und ruft
 // `display()` bei nichtleerer Liste nie. Nur so erscheinen die Zeilen in der Settings-Suche.
 // Fast alle Zeilen sind reine Controls; die Hilfe-Zeile, die Statusleisten-Zeile und der

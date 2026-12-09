@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/core/shapes/convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/core/shapes/convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // shapes-Text → glTF. Die EINE Stelle, durch die jeder Weg geht (Block, Datei, Embed,
 // Dateiansicht über den ViewerHost; Export). Pure.
 import { parseShapes } from "./parse";

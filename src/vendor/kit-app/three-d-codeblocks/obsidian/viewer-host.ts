@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/obsidian/viewer-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/obsidian/viewer-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Gemeinsamer Render-Kern aller vier Wege (Codeblock, gltf-Block, Embed, FileView).
 //
 // Aus einer Byte-Quelle + Format wird in `stage` ein Viewport — mit Fehlerbehandlung,
@@ -120,8 +120,8 @@ export interface RenderSource {
   inspectContainer: boolean;
   /** alt-Text des Poster-Bilds. */
   label: string;
-  /** Loest Nebendateien (`.bin`, Texturen) auf. Fehlt bei Inline-glTF: dort gibt es
-      keine Datei, neben der etwas liegen koennte. */
+  /** Loest Nebendateien (`.bin`, Texturen) auf und haelt Netz-URIs bei ausgeschalteter Einstellung zurueck.
+      Bei Inline-glTF ohne Vault-Pfade (`createResourceResolver(null, …)`): dort gibt es keine Datei, neben der etwas liegen koennte. */
   resources?: ResourceResolver;
   view?: ViewRef;
 }
@@ -286,6 +286,7 @@ export class ViewerHost {
     this.viewport = viewport;
     let cameraNotes: string[] = [];
 
+    source.resources?.reset();
     try {
       const model = await this.deps.loadModel(
         bytes,

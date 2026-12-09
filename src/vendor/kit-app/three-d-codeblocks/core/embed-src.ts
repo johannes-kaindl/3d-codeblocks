@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/core/embed-src.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/core/embed-src.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Embed-Dimension aus den Attributen des `.internal-embed`-Spans lesen. Pure.
 //
 // Verifiziert per Diagnose (2026-07-24): Obsidian legt `![[x|N]]` als `width="N"` ab

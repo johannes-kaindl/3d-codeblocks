@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/obsidian/block-child.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/obsidian/block-child.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der ` ```3d file: `-Codeblock als MarkdownRenderChild — jetzt ein duenner Adapter
 // um `ViewerHost`. Der Block kuemmert sich nur um: Config parsen, Datei aufloesen,
 // `modify`-Abo, Sichtbarkeits-Observer. Alles Byte→Viewport→Poster→Fehler liegt im Host.
@@ -253,7 +253,7 @@ export class ModelBlock extends MarkdownRenderChild implements ViewportControlle
       resources: createResourceResolver(
         this.deps.app,
         file.path,
-        this.deps.settings().allowExternalResources,
+        () => this.deps.settings().allowExternalResources,
       ),
       label: this.config.title ?? file.path,
       view: this.config.view,

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/texts-de.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/texts-de.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Deutsche Oberflächentexte (du-Form, „Übernehmen“ für Apply, Tresor für Vault wie die Obsidian-Oberfläche). Schlüssel und Platzhalter wie in `texts-en.ts`.
 export const DE: Record<string, string> = {
 
@@ -57,7 +57,7 @@ export const DE: Record<string, string> = {
   "settings.modelLights.prefer": "Verwenden — das Plugin fügt dann keine eigenen hinzu",
   "settings.modelLights.ignore": "Ignorieren — immer die Beleuchtung des Plugins nutzen",
   "settings.external": "Externe Ressourcen erlauben",
-  "settings.external.desc": "Eine .gltf-Datei kann auf Dateien verweisen, die sie braucht (Geometrie, Texturen). Normalerweise werden nur Dateien in deinem Tresor geladen. Schalte das ein, um auch http(s)-Adressen zu erlauben — das Öffnen einer solchen Notiz kontaktiert dann diese Server.",
+  "settings.external.desc": "Eine .gltf-Datei und ein gltf-Block können auf Dateien verweisen, die sie brauchen (Geometrie, Texturen). Normalerweise werden nur Dateien in deinem Tresor geladen. Schalte das ein, um auch http(s)-Adressen zu erlauben — das Öffnen einer solchen Notiz kontaktiert dann diese Server. Als extern gilt dabei jede Adresse, auch localhost und Geräte im Heimnetz: eine fremde Notiz kann damit Anfragen an Dienste auf deinem Rechner oder im lokalen Netz auslösen.",
   "settings.maxContexts": "Höchstzahl lebendiger 3D-Ansichten",
   "settings.maxContexts.desc": "Wie viele Modelle in Notizen gleichzeitig interaktiv bleiben. Ältere werden zu Standbildern. 0 schaltet die Grenze ab (dann begrenzt der Browser selbst).",
   "settings.placement": "Ort der Bedienelemente",

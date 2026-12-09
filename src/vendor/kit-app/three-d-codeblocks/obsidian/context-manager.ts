@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/obsidian/context-manager.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/obsidian/context-manager.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Plugin-weites WebGL-Kontext-Budget.
 //
 // Browser schiessen ueberzaehlige Kontexte stillschweigend ab — mit sichtbar kaputten

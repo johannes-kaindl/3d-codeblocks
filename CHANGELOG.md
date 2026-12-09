@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- **A `gltf` code block no longer loads web addresses while "Allow external resources" is off.** The addresses in a block's `buffers` and `images` (and in a `shapes` block) went straight to the model loader and were fetched (measured in Obsidian 1.15.1: five requests to a local counting server with the setting off, including a spelling with a tab inside `http`). The block now follows the setting like a model file: `data:` addresses load, everything else becomes a 1×1 placeholder, and the info line names the setting. With the setting on, the addresses load as before.
+- **The setting is read on every load.** Switching it off now also stops a model that already showed a still image; a click on the still no longer re-loads the addresses it had seen with the setting on, and the reverse switch no longer keeps the "not loaded" note.
+- **Images inside a model's binary data load again** (a `.glb` with a texture, or a `gltf` block with a `data:` buffer); a `blob:` address written in the glTF JSON itself stays refused.
+- The description of "Allow external resources" now says that every address counts as external, including localhost and devices on the home network.
+
 ## [0.19.0] — 2026-12-06
 
 ### Added

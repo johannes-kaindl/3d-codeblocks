@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/obsidian/gltf-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/obsidian/gltf-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der ` ```gltf `-Codeblock: glTF-JSON steht direkt im Block (kein Datei-Verweis).
 // Fuer kleine, handgeschriebene oder Skizzen-Modelle im Vault. GLB (binaer) passt
 // nicht in einen Text-Block — dafuer bleibt `file:`/Embed der Weg.
@@ -20,6 +20,7 @@ import type { PanelTarget } from "../core/shapes/panel-state";
 import { parseShapes } from "../core/shapes/parse";
 import type { ShapesHeader } from "../core/shapes/types";
 import type { ViewRef } from "../core/view-spec";
+import { createResourceResolver } from "./gltf-resources";
 import { buildBox, type BoxParts } from "./render-box";
 import { readOnlyController } from "./read-only-controller";
 import { buildActionBar, type ActionButton } from "./viewport-toolbar";
@@ -145,6 +146,8 @@ export class GltfBlock extends MarkdownRenderChild {
       provideBytes: () => Promise.resolve(new TextEncoder().encode(this.source).buffer),
       format: this.kind === "shapes" ? "shapes" : "gltf",
       inspectContainer: false,
+      // Auch ohne Datei neben dem Block: sonst bekaeme three die Netz-URIs aus `buffers`/`images` unveraendert und lueden sie trotz „Allow external resources: aus“.
+      resources: createResourceResolver(null, "", () => this.deps.settings().allowExternalResources),
       label: this.kind === "shapes" ? t("view.shapesBlock") : t("view.gltfBlock"),
       ...(view ? { view } : {}),
     });

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/core/active-viewport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/core/active-viewport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Welcher Viewport wird gerade bedient? Pure — kein obsidian, kein three.
 //
 // Eine Notiz kann mehrere Modelle zeigen (fuenf Etagen). Aktiv ist der zuletzt

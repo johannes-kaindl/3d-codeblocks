@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/core/gltf-uri.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/core/gltf-uri.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Eine URI aus einer glTF-Datei einordnen: darf sie geladen werden, und wenn ja, woher?
 // Pure: kein obsidian-, kein three-Import.
 //

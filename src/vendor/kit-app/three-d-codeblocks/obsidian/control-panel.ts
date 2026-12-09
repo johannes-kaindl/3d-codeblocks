@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/three-d-codeblocks/obsidian/control-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/obsidian/control-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Bedienung des aktiven Viewports in der rechten Leiste.
 //
 // Die Ansichts-Entscheidungen stecken in `panelModel` (pur, testbar); diese Klasse
