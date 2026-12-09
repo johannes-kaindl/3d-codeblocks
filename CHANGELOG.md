@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.19.1] — 2026-12-09
+
 ### Fixed
 
 - **A `gltf` code block no longer loads web addresses while "Allow external resources" is off.** The addresses in a block's `buffers` and `images` (and in a `shapes` block) went straight to the model loader and were fetched (measured in Obsidian 1.15.1: five requests to a local counting server with the setting off, including a spelling with a tab inside `http`). The block now follows the setting like a model file: `data:` addresses load, everything else becomes a 1×1 placeholder, and the info line names the setting. With the setting on, the addresses load as before.
