@@ -1,16 +1,11 @@
-// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/obsidian/embed.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// `![[datei.gltf]]`-Embeds über Obsidians embedRegistry.
-//
-// WICHTIG — inoffizielle API: `app.embedRegistry` ist nicht Teil der öffentlichen
-// Obsidian-Typen. Sie ist der EINZIGE zuverlässige Weg, echte Datei-Embeds
-// (`![[x.gltf]]`) zu rendern — der Markdown-Postprocessor-Weg greift für Datei-Embeds
-// nicht (er läuft vor Obsidians Embed-Laden, und Obsidian verwaltet den Span selbst).
-// Deshalb: Feature-Detection (nur registrieren, wenn vorhanden) + eigene, minimale
-// Typ-Deklaration statt einer Dependency. Verschwindet die API, fehlen nur Embeds.
+// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/obsidian/embed.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// `![[datei.gltf]]`-Embeds. Die Registrierung an Obsidians (inoffizieller) Einbettungs-Registry
+// trägt das Kit (`file-embed`); fehlt die API, fehlen nur die Embeds.
 //
 // Kein Codeblock dahinter → nur steuerbar (Fit/Presets), nie speicherbar; siehe
 // `readOnlyController`, den sich diese Klasse mit `ModelFileView` teilt.
 import { MarkdownRenderChild, Notice, type App, type TFile } from "obsidian";
+import { registerFileEmbed } from "../../../kit-obsidian/file-embed";
 import type { ActiveViewport } from "../core/active-viewport";
 import { embedHeightFromAttrs } from "../core/embed-src";
 import { MODEL_FILE_EXTENSIONS, detectFormat } from "../core/format";
@@ -39,30 +34,6 @@ export interface EmbedDeps extends HostBaseDeps {
   editIo: EditIo;
   /** Bestaetigungsdialog vorm Verwerfen ungespeicherter Edits. */
   confirmDiscard: () => Promise<boolean>;
-}
-
-// --- minimale Deklaration der inoffiziellen embedRegistry-API --------------------
-// Verifiziert gegen obsidian-typings (release/obsidian-catalyst/1.11.7):
-//   EmbedCreator = (context, file, subpath?) => EmbedComponent
-//   EmbedComponent extends Component { loadFile(): void }   ← OHNE Parameter!
-// Die Datei kommt über den Creator (Konstruktor), NICHT über loadFile.
-interface EmbedContext {
-  app: App;
-  containerEl: HTMLElement;
-  /** Angezeigter Text des Embeds; bei `![[x|250]]` steht hier die Höhe. */
-  linktext?: string;
-  sourcePath?: string;
-}
-interface EmbedComponentLike {
-  loadFile(): void;
-}
-interface EmbedRegistry {
-  isExtensionRegistered?(extension: string): boolean;
-  registerExtension(
-    extension: string,
-    creator: (context: EmbedContext, file: TFile, subpath?: string) => EmbedComponentLike,
-  ): void;
-  unregisterExtension?(extension: string): void;
 }
 
 const MODEL_EXTENSIONS = [...MODEL_FILE_EXTENSIONS, "shapes"] as const;
@@ -226,31 +197,25 @@ export class ModelEmbed extends MarkdownRenderChild implements TrackedView {
   }
 }
 
-/** Registriert die 3d-Endungen bei der (inoffiziellen) embedRegistry. `track` meldet
-    jeden Embed für modify/Theme-Wechsel an. Gibt `false` zurück, wenn die API fehlt. */
+/** Registriert die 3d-Endungen über das Kit. `track` meldet jeden Embed für modify/Theme-Wechsel an.
+    Eine schon belegte Endung bleibt beim fremden Creator. Rückgabe: die Abmeldung der selbst
+    registrierten Endungen (gehört an `plugin.register`), `null`, wenn die API fehlt. */
 export function registerModelEmbeds(
   app: App,
   deps: EmbedDeps,
   track: (view: TrackedView) => void,
-): boolean {
-  const registry = (app as unknown as { embedRegistry?: EmbedRegistry }).embedRegistry;
-  if (!registry || typeof registry.registerExtension !== "function") return false;
-
+): (() => void) | null {
+  const unregister: Array<() => void> = [];
   for (const ext of MODEL_EXTENSIONS) {
-    if (registry.isExtensionRegistered?.(ext)) continue;
-    registry.registerExtension(ext, (context, file) => {
+    const result = registerFileEmbed(app, ext, (context, file) => {
       const embed = new ModelEmbed(context.containerEl, file, deps);
       track(embed);
       return embed;
     });
+    if (result.ok) unregister.push(result.unregister);
+    else if (result.reason === "unavailable") return null;
   }
-  return true;
-}
-
-/** Beim Plugin-Entladen die Endungen wieder freigeben (sonst hält die Registry
-    tote Creators). */
-export function unregisterModelEmbeds(app: App): void {
-  const registry = (app as unknown as { embedRegistry?: EmbedRegistry }).embedRegistry;
-  if (!registry?.unregisterExtension) return;
-  for (const ext of MODEL_EXTENSIONS) registry.unregisterExtension(ext);
+  return () => {
+    for (const off of unregister) off();
+  };
 }

@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.138.0",
-  "sha": "5890350",
+  "version": "0.146.0",
+  "sha": "788eee3",
   "vendored": "edit-controls.ts, file-camera.ts, loaders.ts, orbit-config.ts, scene.ts, viewport.ts",
   "license": "AGPL-3.0-or-later"
 }

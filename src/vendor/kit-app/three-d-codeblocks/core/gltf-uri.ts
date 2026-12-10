@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/core/gltf-uri.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/core/gltf-uri.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Eine URI aus einer glTF-Datei einordnen: darf sie geladen werden, und wenn ja, woher?
 // Pure: kein obsidian-, kein three-Import.
 //
@@ -16,6 +16,7 @@ export type UriClass =
 
 import { resolveRelPath } from "../../../kit/rel-path";
 import { t } from "../strings";
+import { summarizeList } from "../../../kit/list-summary";
 
 const SCHEME = /^([A-Za-z][A-Za-z0-9+.-]*):/;
 
@@ -93,9 +94,8 @@ export function resourceProblemNotes(problems: readonly ResourceProblem[]): stri
     const uris = problems.filter((p) => p.reason === reason).map((p) => p.uri);
     if (uris.length === 0) continue;
 
-    const named = uris.slice(0, MAX_NAMED).join(", ");
-    const rest = uris.length - MAX_NAMED;
-    notes.push(`${reasonText(reason)}: ${named}${rest > 0 ? t("core.res.andMore", rest) : ""}`);
+    const { shown, rest } = summarizeList(uris, MAX_NAMED);
+    notes.push(`${reasonText(reason)}: ${shown.join(", ")}${rest > 0 ? t("core.res.andMore", rest) : ""}`);
   }
 
   return notes;

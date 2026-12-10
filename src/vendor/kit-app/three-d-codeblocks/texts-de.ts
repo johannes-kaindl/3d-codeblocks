@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/texts-de.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/texts-de.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Deutsche Oberflächentexte (du-Form, „Übernehmen“ für Apply, Tresor für Vault wie die Obsidian-Oberfläche). Schlüssel und Platzhalter wie in `texts-en.ts`.
 export const DE: Record<string, string> = {
 

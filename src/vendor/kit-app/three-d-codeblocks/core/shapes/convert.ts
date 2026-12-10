@@ -1,10 +1,11 @@
-// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/core/shapes/convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/core/shapes/convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // shapes-Text → glTF. Die EINE Stelle, durch die jeder Weg geht (Block, Datei, Embed,
 // Dateiansicht über den ViewerHost; Export). Pure.
 import { parseShapes } from "./parse";
 import { shapesToGltf, type GltfDocument } from "./to-gltf";
 import type { LineIssue, ParsedShapes } from "./types";
 import { t } from "../../strings";
+import { summarizeList } from "../../../../kit/list-summary";
 
 const emptyHint = (): string => t("core.convert.emptyHint");
 
@@ -15,8 +16,8 @@ export function formatIssue(issue: LineIssue): string {
 /** Hoechstens `max` Eintraege, der Rest als "… and N more" — eine umbenannte Nicht-shapes-
     Datei erzeugt sonst eine Meldung je Zeile. */
 export function capList(items: readonly string[], max: number): string[] {
-  if (items.length <= max) return [...items];
-  return [...items.slice(0, max), t("core.convert.more", items.length - max)];
+  const { shown, rest } = summarizeList(items, max);
+  return rest > 0 ? [...shown, t("core.convert.more", rest)] : shown;
 }
 
 export function convertShapesText(

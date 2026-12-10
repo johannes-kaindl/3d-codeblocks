@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import {
   MarkdownView,
   Notice,
@@ -23,7 +23,7 @@ import { createLlmConnection, type LlmConnection } from "../../../kit-obsidian/l
 import { ControlPanelView, VIEW_TYPE_3D_CONTROLS } from "./control-panel";
 import { ContextManager } from "./context-manager";
 import { vaultEditIo } from "./edit-mode";
-import { registerModelEmbeds, unregisterModelEmbeds } from "./embed";
+import { registerModelEmbeds } from "./embed";
 import type { TrackedView } from "./tracked-view";
 import { ModelFileView, VIEW_TYPE_3D } from "./file-view";
 import { GltfBlock } from "./gltf-block";
@@ -168,8 +168,7 @@ export class ThreeDCodeblocksApp {
     const editIo = vaultEditIo(this.app);
     // Kit-Dialog statt eigener Fassung: die lokale hatte den destruktiven Knopf LINKS
     // (UI-STANDARD §2 verlangt Abbrechen links, Bestaetigen rechts). `warning` ist Default
-    // true und markiert "Discard" versionsunabhaengig als destruktiv — setDestructive() gibt
-    // es erst ab Obsidian 1.13, unser minAppVersion ist 1.5.0.
+    // true und markiert "Discard" als destruktiv.
     const confirmDiscard = () =>
       confirmAction(this.app, {
         message: t("confirm.discardEdits"),
@@ -268,11 +267,11 @@ export class ThreeDCodeblocksApp {
     // ![[datei.gltf]] — Embed in einer Notiz über die (inoffizielle) embedRegistry.
     // Fehlt die API in einer künftigen Obsidian-Version, laufen die anderen drei Wege
     // weiter; nur Embeds entfallen dann.
-    const embedsOk = registerModelEmbeds(this.app, { ...hostDeps, app: this.app }, (view) =>
+    const unregisterEmbeds = registerModelEmbeds(this.app, { ...hostDeps, app: this.app }, (view) =>
       this.track(view),
     );
-    if (embedsOk) {
-      this.plugin.register(() => unregisterModelEmbeds(this.app));
+    if (unregisterEmbeds) {
+      this.plugin.register(unregisterEmbeds);
     } else {
       // Sichtbar machen (statt still): dann ist im Smoke sofort klar, ob Embeds fehlen,
       // weil die API weg ist — oder aus einem anderen Grund.
@@ -373,7 +372,7 @@ export class ThreeDCodeblocksApp {
     this.plugin.addCommand({
       id: "open-controls",
       name: t("cmd.openControls"),
-      // Kit `openSidebarView`: vorhandenes Blatt bleibt, sonst rechte Leiste (Rückfall Tab), danach `revealLeaf` (klappt die Leiste auf; minAppVersion 1.11.4 trägt es).
+      // Kit `openSidebarView`: vorhandenes Blatt bleibt, sonst rechte Leiste (Rückfall Tab), danach `revealLeaf` (klappt die Leiste auf).
       callback: async () => {
         await openSidebarView(this.app.workspace, VIEW_TYPE_3D_CONTROLS);
       },
@@ -554,9 +553,6 @@ export class ThreeDCodeblocksApp {
     return { app: this.app, ports: obsidianWritePorts(this.app), notice: (m: string) => { new Notice(m); } };
   }
 
-  /** Das Prompt-Panel in der rechten Leiste oeffnen (oder zeigen) und ihm das Ziel geben. Solange die View
-   *  nicht registriert ist (Task 6), meldet das eine Notice statt ein leeres Blatt anzulegen. */
-  /** Zeichnet die Modellzeile jedes offenen Prompt-Panels aus dem Zustand neu (ohne Abruf). */
   /** Die Sperrgründe der Schreibwege des Prompt-Panels („Open a note first“, Lesemodus) folgen der zuletzt bedienten Notiz. */
   private refreshPromptAccept(): void {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_PROMPT)) {
@@ -564,13 +560,15 @@ export class ThreeDCodeblocksApp {
     }
   }
 
+  /** Zeichnet die Modellzeile jedes offenen Prompt-Panels aus dem Zustand neu (ohne Abruf). */
   private refreshPromptPanels(): void {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_PROMPT)) {
       if (leaf.view instanceof PromptPanelView) leaf.view.refreshModelBar();
     }
   }
 
-  /** `target` fehlt, wenn nur das Fenster geöffnet wird (Klick auf den Eintrag der Statusleiste): dann bleibt das Ziel des Halters, wie es ist. */
+  /** Das Prompt-Panel in der rechten Leiste öffnen (oder zeigen) und ihm das Ziel geben. Ist die View nicht registriert, meldet eine Notice das, statt ein leeres Blatt anzulegen.
+   *  `target` fehlt, wenn nur das Fenster geöffnet wird (Klick auf den Eintrag der Statusleiste): dann bleibt das Ziel des Halters, wie es ist. */
   async openPromptPanel(target?: PanelTarget): Promise<void> {
     const workspace = this.app.workspace;
     const unavailable = () => new Notice(PANEL_TEXTS.unavailable);

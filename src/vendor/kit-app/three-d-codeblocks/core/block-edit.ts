@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/core/block-edit.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/core/block-edit.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Blockquelltext → Blockquelltext mit gesetztem/entferntem `view:`. Pure.
 //
 // Alles ausser der `view:`-Zeile bleibt buchstabengetreu erhalten: Kommentare,

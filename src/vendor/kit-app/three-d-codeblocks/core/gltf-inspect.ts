@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/core/gltf-inspect.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/core/gltf-inspect.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // GLB-Container pruefen und `extensionsRequired` lesen — pure, ohne three.
 //
 // Zweck: VOR dem Loader-Aufruf erkennen, ob eine Datei Draco/Meshopt verlangt.

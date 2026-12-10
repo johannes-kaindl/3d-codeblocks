@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/core/settings-types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/core/settings-types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Settings-Typ, Defaults und der validierende Merge. Pure.
 //
 // `validateSettings` prueft jedes Feld einzeln statt `{...DEFAULTS, ...loaded}` —

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/core/edit-target.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/core/edit-target.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Wohin speichert der Editor? Pure. Das "nie in-place"-Verbot des Kontrakts schuetzt
 // Originale (der Generator ueberschreibt sie); eine .edit.-Datei ist bereits User-Edit
 // und wird deshalb in-place fortgeschrieben.

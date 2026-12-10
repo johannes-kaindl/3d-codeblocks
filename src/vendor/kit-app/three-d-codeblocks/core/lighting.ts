@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/core/lighting.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/core/lighting.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Beleuchtungs-Entscheidung: zwei Einstellungen + eine Modell-Eigenschaft → Render-Plan.
 // Pure (kein three, kein obsidian) — die Anwendung des Plans passiert in `viewer/viewport.ts`.
 //

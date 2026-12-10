@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/obsidian/edit-mode.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/obsidian/edit-mode.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Orchestriert den Edit-Modus: Betreten (mit Overlay), Speichern (Patch aufs frisch
 // gelesene Original), Verwerfen, Reload-Ueberleben. I/O und Host sind injiziert —
 // die Klasse ist ohne Obsidian und ohne three testbar.

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/obsidian/tracked-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/obsidian/tracked-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { TFile } from "obsidian";
 
 /** Eine View (Codeblock, gltf-Block, Embed, FileView), die auf Datei-Änderungen und

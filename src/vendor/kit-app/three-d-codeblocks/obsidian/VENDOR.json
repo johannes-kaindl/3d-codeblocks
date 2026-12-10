@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.138.0",
-  "sha": "5890350",
+  "version": "0.146.0",
+  "sha": "788eee3",
   "vendored": "accept.ts, app.ts, block-child.ts, cli.ts, context-manager.ts, control-panel.ts, edit-mode.ts, embed.ts, file-source.ts, file-view.ts, gltf-block.ts, gltf-resources.ts, prompt-panel.ts, prompt-panel-id.ts, read-only-controller.ts, render-box.ts, save-image.ts, settings.ts, shapes-convert.ts, shapes-export.ts, shapes-file-view.ts, source-editor.ts, theme.ts, tracked-view.ts, viewer-host.ts, viewport-toolbar.ts, webgl.ts",
   "license": "AGPL-3.0-or-later"
 }

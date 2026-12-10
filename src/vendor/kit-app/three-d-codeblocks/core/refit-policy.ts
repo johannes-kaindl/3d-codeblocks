@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/core/refit-policy.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/core/refit-policy.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Wann zieht der Viewport die Kamera nach, wenn sich der Container aendert? Pure.
 // Regel: ein Blick, den der Nutzer NICHT bewegt hat, wird bei jeder Groessenaenderung neu eingepasst — der
 // Modellmittelpunkt bleibt im Zentrum des Panes, der Abstand folgt dem neuen Seitenverhaeltnis. Ein bewusst

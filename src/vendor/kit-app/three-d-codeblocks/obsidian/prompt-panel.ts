@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Prompt-Panel (Spec Modell per Prompt § 6). Seit K9 Etappe 3 (Welle 36) eine dünne Ansicht über dem Kit-Rahmen `buildPromptPanel`:
 // der Rahmen zeichnet die acht Stationen (Ziel, Modellzeile, Auftrag, Lauf, Ergebnis, Runden, Übernehmen, Schließen), der Halter
 // (`createPromptPanelHost`, in `main.ts` gebaut) hält Lauf, Sitzung und Entwurf über das Schließen hinaus. Hier steht nur, was `shapes` ist:

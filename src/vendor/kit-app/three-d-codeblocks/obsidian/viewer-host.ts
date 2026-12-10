@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/obsidian/viewer-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/obsidian/viewer-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Gemeinsamer Render-Kern aller vier Wege (Codeblock, gltf-Block, Embed, FileView).
 //
 // Aus einer Byte-Quelle + Format wird in `stage` ein Viewport — mit Fehlerbehandlung,

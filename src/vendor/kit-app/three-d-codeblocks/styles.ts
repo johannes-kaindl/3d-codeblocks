@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Die eigenen Regeln der App, nur Theme-Variablen (UI-STANDARD §3). Die `styles.css` des Plugins setzt sie mit den CSS-Konstanten der Kit-Bausteine zusammen:
  *  `THREE_D_CODEBLOCKS_CSS` steht vor den Kit-Blöcken, `THREE_D_CODEBLOCKS_PANEL_CSS` nach dem Prompt-Fenster (diese Reihenfolge trägt die Kaskade). */
 export const THREE_D_CODEBLOCKS_CSS = `

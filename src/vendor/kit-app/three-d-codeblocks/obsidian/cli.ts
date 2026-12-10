@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.138.0, src/apps/three-d-codeblocks/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Befehle des Plugins am Obsidian-CLI (`three-d-codeblocks:<name>`) unter dem Vertrag des Kits (`cli-actions`). Jede Aktion uebersetzt
 // Parameter in den Aufruf, den auch die Oberflaeche macht, und das Ergebnis in eine Antwort; die Arbeit liegt in `shapes-export.ts`,
 // `shapes-convert.ts`, `core/block-edit.ts` und im Block-Schreiber des Kits. Die Antworten sind englisch.
@@ -12,7 +12,7 @@ import { BlockChangedError, writeBlockBody } from "../../../kit/block-writer";
 import { CliActionError, cliNumberParam, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
 import { findFenceAt, type Fence } from "../../../kit/fences";
 import { peekAttachmentPath } from "../../../kit-obsidian/attachment-path";
-import type { CliAction, CliCall } from "../../../kit-obsidian/cli-actions";
+import { cliTargetNote, type CliAction, type CliCall } from "../../../kit-obsidian/cli-actions";
 import { obsidianWritePorts } from "../../../kit-obsidian/write-ports";
 import { moveShapesFence, shapesFenceAtLine, shapesFileName } from "./shapes-convert";
 import { createExportFile, exportFileName, locateExportTarget } from "./shapes-export";
@@ -69,8 +69,7 @@ function givenLine(call: CliCall): number | null {
 }
 
 function noteWithLine(call: CliCall): { file: TFile; line: number } {
-  const file = targetFile(call);
-  if (file.extension !== "md") throw new CliActionError("usage", `${file.path} is not a Markdown note`, "Give a note (.md).");
+  const file = cliTargetNote(call);
   const line = givenLine(call);
   if (line === null) throw new CliActionError("usage", "this action needs line=", "line= is a line of the block, counted from 1.");
   return { file, line };
