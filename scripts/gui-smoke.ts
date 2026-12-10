@@ -4946,6 +4946,11 @@ function loadPpAnswers(): { ok: true; create: string; refine: string; sources: s
 
 /** Renderer-Schnipsel: Ersatz-Zeile und Ersatz-Modell aus den Einstellungen nehmen, Panel-Blätter schliessen.
  *  Speichert nur, wenn etwas zu entfernen war. Liefert, was entfernt wurde. */
+/** Renderer-Ausdruck: alle Treffer in `document` UND `activeDocument`. Obsidian öffnet Rückfragen im aktiven Dokument, und das ist nach PP1 das offene
+ *  Einstellungen-Pop-out, solange es niemand schließt. Wer nur in `document` sucht, sieht den Dialog nicht: Er bleibt offen, die Dialoge stapeln sich, PP18 und
+ *  PP32 werden rot (gemessen 2026-12-10, Gesamtlauf mit `activeDocument !== document`, bis zu sechs ungeklickte Rückfragen). */
+const ppAll = (selector: string): string => `[...new Set([document, activeDocument])].flatMap((d) => [...d.querySelectorAll(${JSON.stringify(selector)})])`;
+
 /** Panel schließen wie ein Nutzer: Blatt lösen, und fragt das Fenster wegen offener Runden („Discard“/„Keep“), „Discard“ klicken. Seit dem Kit-Rahmen
  *  hält der Halter die Runden über das Schließen hinaus; ein bloßes `detachLeavesOfType` räumt sie nicht ab, und das nächste Fenster behält sein Ziel
  *  („Target kept — discard to switch“), was alle Folgepunkte auf ein falsches Ziel setzt (k9d3, Lauf 1: PP9, PP11, PP23 bis PP25, PP31 bis PP33, PP36 bis PP40). */
@@ -4953,7 +4958,7 @@ const PP_CLOSE_DISCARDING = `
   app.workspace.detachLeavesOfType(${JSON.stringify(PANEL_VIEW_TYPE)});
   for (let i = 0; i < 10; i++) {
     await new Promise((r) => setTimeout(r, 120));
-    const b = [...document.querySelectorAll(".modal button")].find((x) => /^(discard|verwerfen)$/i.test((x.textContent ?? "").trim()));
+    const b = ${ppAll(".modal button")}.find((x) => /^(discard|verwerfen)$/i.test((x.textContent ?? "").trim()));
     if (b) { b.click(); await new Promise((r) => setTimeout(r, 300)); break; }
     if (app.workspace.getLeavesOfType(${JSON.stringify(PANEL_VIEW_TYPE)}).length === 0 && i >= 2) break;
   }
@@ -5963,6 +5968,11 @@ async function sectionPromptPanel(cdp: Cdp, _model: string): Promise<void> {
       }
     }
 
+    // Ab hier misst der Abschnitt nur noch am Panel. Das Einstellungen-Pop-out aus PP1 muss vorher zu: Solange es offen ist, bleibt es `activeDocument`,
+    // Rückfragen öffnen dort, und Tasten (Escape in PP32) gehen an das Hauptfenster daran vorbei; PP18 sendete im Gesamtlauf ins Leere (2026-12-10).
+    // Nicht früher: Das Schließen vor den Lesemodus-Punkten ließ das Hauptfenster nichts mehr rendern (gemessen 2026-10-04, siehe PP1).
+    await schliesseEinstellungen(cdp);
+
     // --- PP11. Panel mit zwei Runden und Diff-Liste: nichts abgeschnitten, nichts ueberlagert --------
     // Befund der Realprobe (Fenster 1500x949): der Stream-Bereich fiel auf einen leeren Streifen zusammen, die
     // Statuszeile ueberlagerte „Preview of round 2“, Apply/Discard waren unten halb abgeschnitten. Gemessen werden
@@ -6433,7 +6443,7 @@ async function sectionPromptPanel(cdp: Cdp, _model: string): Promise<void> {
       } else {
         const dialogOf = (): Promise<{ text: string; buttons: string[] }> =>
           cdp.evaluate(`
-            const modal = [...document.querySelectorAll(".modal")].find((m) => m.querySelector("button"));
+            const modal = ${ppAll(".modal:not(.mod-settings)")}.find((m) => m.querySelector("button"));
             return { text: modal?.textContent?.trim() ?? "", buttons: [...(modal?.querySelectorAll("button") ?? [])].map((b) => (b.textContent ?? "").trim()) };
           `);
         // 1. Schließen wie ein Nutzer (Blatt lösen) und nach der Rückfrage sehen.
@@ -6452,7 +6462,7 @@ async function sectionPromptPanel(cdp: Cdp, _model: string): Promise<void> {
         await sleepMs(1500);
         const dlg2 = await dialogOf();
         const clickedDiscard = await cdp.evaluate<boolean>(`
-          const b = [...document.querySelectorAll(".modal button")].find((x) => /^(discard|verwerfen)$/i.test((x.textContent ?? "").trim()));
+          const b = ${ppAll(".modal button")}.find((x) => /^(discard|verwerfen)$/i.test((x.textContent ?? "").trim()));
           if (!b) return false;
           b.click();
           return true;
@@ -6662,11 +6672,11 @@ async function sectionPromptPanel(cdp: Cdp, _model: string): Promise<void> {
       await cdp.evaluate(`${PP_CLOSE_DISCARDING} const h = ${pluginJs}.promptHost; h.startNew(); h.setDraft(""); await new Promise((r) => setTimeout(r, 300)); return true;`);
       // Die Rückfrage beim Schließen kann nach der Wartezeit von PP_CLOSE_DISCARDING erscheinen (Runde aus PP37); stehen geblieben deckt sie alles ab
       // (Lauf 4, Welle 37: `.modal-bg` unter dem Senden-Knopf). Abwarten, protokollieren, mit „Verwerfen“ schließen.
-      const dialog = await pollState<{ text: string }>(cdp, `const m = document.querySelector(".modal"); return m ? { text: (m.textContent ?? "").trim().slice(0, 120) } : { text: "" };`, (x) => x.text !== "", 1500, 150);
+      const dialog = await pollState<{ text: string }>(cdp, `const m = ${ppAll(".modal:not(.mod-settings)")}[0]; return m ? { text: (m.textContent ?? "").trim().slice(0, 120) } : { text: "" };`, (x) => x.text !== "", 1500, 150);
       if (dialog.reached) {
         console.log(`  PP41 vorher: Dialog stand offen („${dialog.state?.text}“), wird verworfen`);
-        await cdp.evaluate(`const b = [...document.querySelectorAll(".modal button")].find((x) => /^(discard|verwerfen)$/i.test((x.textContent ?? "").trim())); b?.click(); await new Promise((r) => setTimeout(r, 400)); return true;`);
-        if (await cdp.evaluate<boolean>(`return !!document.querySelector(".modal");`)) await schliesseDialog(cdp, { fristMs: 3000 });
+        await cdp.evaluate(`const b = ${ppAll(".modal button")}.find((x) => /^(discard|verwerfen)$/i.test((x.textContent ?? "").trim())); b?.click(); await new Promise((r) => setTimeout(r, 400)); return true;`);
+        if (await cdp.evaluate<boolean>(`return ${ppAll(".modal:not(.mod-settings)")}.length > 0;`)) await schliesseDialog(cdp, { fristMs: 3000 });
         await cdp.evaluate(`const h = ${pluginJs}.promptHost; h.startNew(); h.setDraft(""); return true;`);
       }
       const vorher = await cdp.evaluate<{ kind: string; open: number }>(`return { kind: ${pluginJs}.promptHost.session().target.kind, open: app.workspace.getLeavesOfType(${JSON.stringify(PANEL_VIEW_TYPE)}).length };`);
