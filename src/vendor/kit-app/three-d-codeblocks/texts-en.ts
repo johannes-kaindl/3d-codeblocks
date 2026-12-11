@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/texts-en.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/three-d-codeblocks/texts-en.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Englische Oberflächentexte (kanonisch, universeller Fallback). Schlüssel `bereich.name`; `{0}`, `{1}` … sind Platzhalter der Engine (code-kit `i18n`).
 // Die deutsche Fassung steht in `texts-de.ts`; tests/i18n.test.ts verlangt dieselben Schlüssel und Platzhalter.
 export const EN: Record<string, string> = {
@@ -12,9 +12,6 @@ export const EN: Record<string, string> = {
   "panel.done": "Done — check the preview, then apply or change further.",
   "panel.doneCreate": "Done — check the preview, then apply or change further, or press New to start another model.",
   "panel.unsupported": "{0} can't be changed by prompt.",
-  "panel.emptyText": "Nothing created yet. Describe a model in words. Try one of these:",
-  "panel.example1": "A snowman from three spheres with a cone nose.",
-  "panel.example2": "A bookshelf with three shelves, 1.8 m high.",
   "panel.acceptBlock": "As block",
   "panel.acceptFile": "As file",
   "panel.noNoteOpen": "Open a note to insert a code block.",

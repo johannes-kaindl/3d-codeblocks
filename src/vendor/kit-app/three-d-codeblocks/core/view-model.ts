@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/core/view-model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/three-d-codeblocks/core/view-model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Viewer-Zustand → Anzeigemodell. Pure: die Render-Schicht konsumiert nur das
 // ViewModel und trifft keine Entscheidungen (UI-STANDARD §6).
 import { SUPPORTED_EXTENSIONS } from "./format";

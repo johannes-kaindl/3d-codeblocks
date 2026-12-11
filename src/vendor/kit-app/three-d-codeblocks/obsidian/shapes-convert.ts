@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/obsidian/shapes-convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/three-d-codeblocks/obsidian/shapes-convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Umwandeln ```shapes-Block <-> .shapes-Datei (Spec Modell per Prompt § 5.2). Beide Richtungen sind
 // ein UMZUG, keine Kopie: hinterher gibt es den Text genau einmal. Datenschutz geht vor Komfort:
 // jede Unsicherheit ist eine Ablehnung MIT Meldung, nie ein stilles Nichts und nie ein Schreibversuch.

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/texts-de.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/three-d-codeblocks/texts-de.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Deutsche Oberflächentexte (du-Form, „Übernehmen“ für Apply, Tresor für Vault wie die Obsidian-Oberfläche). Schlüssel und Platzhalter wie in `texts-en.ts`.
 export const DE: Record<string, string> = {
 
@@ -11,9 +11,6 @@ export const DE: Record<string, string> = {
   "panel.done": "Fertig — prüfe die Vorschau, dann übernimm oder ändere weiter.",
   "panel.doneCreate": "Fertig — prüfe die Vorschau, dann übernimm oder ändere weiter, oder starte mit Neu ein weiteres Modell.",
   "panel.unsupported": "{0} lässt sich nicht per Prompt ändern.",
-  "panel.emptyText": "Noch nichts erzeugt. Beschreibe ein Modell in Worten. Zum Beispiel:",
-  "panel.example1": "Ein Schneemann aus drei Kugeln mit Kegelnase.",
-  "panel.example2": "Ein Bücherregal mit drei Böden, 1,8 m hoch.",
   "panel.acceptBlock": "Als Block",
   "panel.acceptFile": "Als Datei",
   "panel.noNoteOpen": "Öffne eine Notiz, um einen Codeblock einzufügen.",

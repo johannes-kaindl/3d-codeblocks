@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/core/shapes/panel-state.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/three-d-codeblocks/core/shapes/panel-state.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Zustand des Prompt-Panels, pure (Spec § 6.3, § 4.1). Runden über das Kit-Rundenmodell
 // (code-kit `rounds`): Verfeinern baut auf der AKTIVEN Runde auf, Rückwahl verwirft nichts.
 // Übernehmen schreibt nie den gespeicherten Text, sondern wendet die Änderungskette der aktiven

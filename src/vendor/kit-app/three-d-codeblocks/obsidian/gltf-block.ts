@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/obsidian/gltf-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/three-d-codeblocks/obsidian/gltf-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der ` ```gltf `-Codeblock: glTF-JSON steht direkt im Block (kein Datei-Verweis).
 // Fuer kleine, handgeschriebene oder Skizzen-Modelle im Vault. GLB (binaer) passt
 // nicht in einen Text-Block — dafuer bleibt `file:`/Embed der Weg.

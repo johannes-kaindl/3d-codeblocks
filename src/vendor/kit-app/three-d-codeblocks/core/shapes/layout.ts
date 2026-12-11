@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/core/shapes/layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/three-d-codeblocks/core/shapes/layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Welche Pillen, was sichtbar? Pure — die View zeichnet nur, was hier entschieden wird.
 export type ShapesMode = "model" | "text" | "split";
 

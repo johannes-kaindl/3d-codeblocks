@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/core/shapes/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/three-d-codeblocks/core/shapes/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Gemeinsame Typen der shapes-DSL. Pure.
 import type { ViewRef } from "../view-spec";
 

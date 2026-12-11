@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/core/shapes/changes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/three-d-codeblocks/core/shapes/changes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Änderungsliste auf shapes-Text anwenden (Spec § 4.1). Pure.
 // - Nur Zeilen genannter Teile werden ersetzt/entfernt; alles andere bleibt BYTE-GLEICH
 //   (Zeilenenden je Zeile erhalten, auch gemischte; Schluss-Umbruch bleibt oder fehlt wie vorher).

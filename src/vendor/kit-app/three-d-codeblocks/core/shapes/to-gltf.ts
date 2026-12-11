@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/core/shapes/to-gltf.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/three-d-codeblocks/core/shapes/to-gltf.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Teile → glTF-2.0-Dokument mit eingebettetem Puffer (`data:`-URI). Pure, ohne Node-APIs.
 // Ein Knoten je Teil, Knotenname = Teilname — darüber greifen später Änderungsliste und
 // Anfasser zu (Spec § 4.1, § 6.5).

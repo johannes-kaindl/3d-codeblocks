@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/ui-texts.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/three-d-codeblocks/ui-texts.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // UI-Texte, die nicht an einer einzelnen Zeile hängen (UI-STANDARD §10), und die Brücke zu den Kit-Bausteinen, die ihre Texte als Bündel nehmen.
 // Die Wörterbücher stehen in `texts-en.ts`/`texts-de.ts`, die Engine in `t.ts`. `PANEL_TEXTS` liest die Sprache bei jedem Zugriff, `acceptStrings()` bei jedem Aufruf
 // (Getter): die Sprache wird erst im `onload` gesetzt, die Module sind da längst geladen.
@@ -28,9 +28,6 @@ export const PANEL_TEXTS = {
   get done() { return t("panel.done"); },
   get doneCreate() { return t("panel.doneCreate"); },
   unsupported: (label: string) => t("panel.unsupported", label),
-  get emptyText() { return t("panel.emptyText"); },
-  get example1() { return t("panel.example1"); },
-  get example2() { return t("panel.example2"); },
   get acceptBlock() { return t("panel.acceptBlock"); },
   get acceptFile() { return t("panel.acceptFile"); },
   get noNoteOpen() { return t("panel.noNoteOpen"); },

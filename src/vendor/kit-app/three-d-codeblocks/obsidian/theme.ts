@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/obsidian/theme.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/three-d-codeblocks/obsidian/theme.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Theme-Farben aus den Obsidian-CSS-Variablen lesen (UI-STANDARD §3: keine festen
 // Farben im Plugin). Die Rueckfallwerte greifen nur, wenn Obsidian gar keine Variable
 // liefert — ohne sie bekaeme three eine leere Farbe und der Hintergrund waere schwarz.

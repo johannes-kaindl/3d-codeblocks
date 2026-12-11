@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/core/block-config.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/three-d-codeblocks/core/block-config.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Codeblock-Quelltext → Konfiguration. Pure: kein obsidian-, kein three-Import.
 //
 // Zwei Zeilenformen:

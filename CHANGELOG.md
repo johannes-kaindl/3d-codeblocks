@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- The help row in the settings has a **Request a feature** button.
+
+### Changed
+
+- The prompt panel shows the measurement line only for measured models; the example box is gone (the example is in the input placeholder).
+
 ## [0.19.2] — 2026-12-11
 
 ### Fixed

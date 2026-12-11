@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/obsidian/file-source.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/three-d-codeblocks/obsidian/file-source.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Pfadaufloesung und Binaerlesen.
 //
 // Aufgeloest wird ueber `metadataCache.getFirstLinkpathDest` — also mit exakt der

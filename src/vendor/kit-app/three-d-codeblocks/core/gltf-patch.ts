@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/core/gltf-patch.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/three-d-codeblocks/core/gltf-patch.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // glTF byte-schonend analysieren und patchen — pure, ohne three.
 //
 // Der Editor exportiert NIE die Szene: gespeichert wird durch gezieltes Ersetzen

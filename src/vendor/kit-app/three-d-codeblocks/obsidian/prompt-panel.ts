@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/three-d-codeblocks/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/three-d-codeblocks/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Prompt-Panel (Spec Modell per Prompt § 6). Seit K9 Etappe 3 (Welle 36) eine dünne Ansicht über dem Kit-Rahmen `buildPromptPanel`:
 // der Rahmen zeichnet die acht Stationen (Ziel, Modellzeile, Auftrag, Lauf, Ergebnis, Runden, Übernehmen, Schließen), der Halter
 // (`createPromptPanelHost`, in `main.ts` gebaut) hält Lauf, Sitzung und Entwurf über das Schließen hinaus. Hier steht nur, was `shapes` ist:
@@ -132,14 +132,12 @@ export function createShapesRun(d: ShapesRunDeps): (call: HostRunCall<PanelState
 
 // ---- Texte, die fachlich uns gehören ---------------------------------------------------------
 
-/** Was das Plugin im Rahmen selbst sagt (Name des Ziels, Platzhalter, Beispiele); der Rest kommt aus dem Kit. */
+/** Was das Plugin im Rahmen selbst sagt (Name des Ziels, Platzhalter); der Rest kommt aus dem Kit. */
 export function promptPanelStrings(): Partial<PromptPanelStrings> {
   return {
     targetNew: PANEL_TEXTS.targetNew,
     placeholderCreate: PANEL_TEXTS.placeholderCreate,
     placeholderRefine: PANEL_TEXTS.placeholderRefine,
-    emptyText: PANEL_TEXTS.emptyText,
-    examples: [PANEL_TEXTS.example1, PANEL_TEXTS.example2],
     unsupported: (label) => PANEL_TEXTS.unsupported(label),
   };
 }
