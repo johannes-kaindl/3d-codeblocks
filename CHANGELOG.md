@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.19.2] — 2026-12-11
+
 ### Fixed
 
 - Disabling the plugin no longer removes `![[…]]` embed registrations that another plugin holds for the same file types.
