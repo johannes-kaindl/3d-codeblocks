@@ -4796,7 +4796,7 @@ const PP_CHUNK_DELAY_MS = 800;
 const PP_IDS = ["PP1", "PP2", "PP3", "PP4", "PP5", "PP6", "PP7", "PP8", "PP9", "PP10", "PP11", "PP12", "PP13", "PP14", "PP15", "PP16", "PP17", "PP18", "PP19", "PP20", "PP21", "PP22", "PP23", "PP24", "PP25", "PP26", "PP27", "PP28", "PP29", "PP30", "PP31", "PP32", "PP33", "PP34", "PP35", "PP36", "PP37", "PP38", "PP39", "PP40", "PP41"] as const;
 const PP_TITEL = {
   PP1: "Settings zeigen den LLM-Abschnitt (Endpunkt-Zeile und Anfrage)",
-  PP2: "Panel öffnet ohne Tab-Leiste, mit Messzeile und Beispiel-Platzhalter",
+  PP2: "Panel öffnet ohne Tab-Leiste und ohne Beispiel-Kasten, mit Beispiel-Platzhalter; die Messzeile steht nur bei einem gemessenen Modell",
   PP3: "Erzeugen streamt in Stücken und zeigt eine Vorschau",
   PP4: "Übernehmen als Codeblock schreibt einen shapes-Block in die Notiz",
   PP5: "Ändern über die Aktionsleiste: Ziel, Diff, nur die Platte-Zeile ändert sich",
@@ -5128,6 +5128,21 @@ let ppSettingsOpened = false;
 let leisteGemessen = false;
 
 const ppRead = (cdp: Cdp): Promise<PpState | null> => cdp.evaluate<PpState | null>(PP_READ);
+
+/** Die Messzeile unter der Modellzeile (PP2, CL4): im DOM, sichtbar (Höhe > 0) und ihr Text. */
+type PpQuality = { present: boolean; shown: boolean; text: string };
+const PP_QUALITY = `
+  const q = document.querySelector(".okit-prompt-panel-host .okit-prompt-panel-quality");
+  return { present: !!q, shown: !!q && q.getBoundingClientRect().height > 0, text: (q?.textContent ?? "").trim() };`;
+const ppReadQuality = (cdp: Cdp): Promise<PpQuality> => cdp.evaluate<PpQuality>(PP_QUALITY);
+/** Ein Modell aus der Messtabelle der App (`core/shapes/quality.ts`, create 9 von 10). */
+const PP_MEASURED_MODEL = "qwen/qwen3.8-27b";
+/** Das Modell der Ersatz-Zeile umstellen; der Aufrufer öffnet das Fenster danach neu. */
+const ppSetModel = (cdp: Cdp, model: string): Promise<unknown> => cdp.evaluate(`
+  const plugin = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+  plugin.settings.endpoints = plugin.settings.endpoints.map((e) => (e.id === ${JSON.stringify(PP_ENDPOINT_ID)} ? { ...e, model: ${JSON.stringify(model)} } : e));
+  plugin.llm.invalidate();
+  return true;`);
 const sleepMs = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Die Seitenleiste gleitet beim Einblenden herein (gemessen: ~1 s, x = Fensterbreite → Sollbreite); ein echter Klick
@@ -5637,32 +5652,45 @@ async function sectionPromptPanel(cdp: Cdp, _model: string): Promise<void> {
     }
 
     // --- PP2. Panel öffnet ----------------------------------------------------
+    // Vertrag seit Welle 46 (Kit `prompt-panel`): bei ungemessenem Modell steht keine Messzeile (verborgen, ohne Text), einen Beispiel-Kasten gibt es nicht
+    // mehr. Gegenprobe im selben Punkt: mit einem Modell aus der Messtabelle ist die Zeile sichtbar — sonst bestünde der Punkt auch ohne jede Zeile.
     const opened = await ppOpenFresh(cdp);
-    const two = await cdp.evaluate<{ tabs: string[]; quality: string; qualityWarning: boolean; placeholder: string; send: string; examples: string } | null>(`
+    const two = await cdp.evaluate<{ tabs: string[]; placeholder: string; send: string; exampleBoxes: number } | null>(`
       const root = document.querySelector(".okit-prompt-panel-host");
       if (!root) return null;
-      const q = root.querySelector(".okit-prompt-panel-quality");
       return {
         tabs: [...root.querySelectorAll(".okit-hub-tab-label")].map((t) => t.textContent ?? ""),  // seit K9 ohne Tab-Leiste: leer
-        quality: q?.textContent ?? "",
-        qualityWarning: !!q && q.classList.contains("is-warning"),
         placeholder: root.querySelector(".okit-prompt-panel-input")?.getAttribute("placeholder") ?? "",
         send: root.querySelector(".okit-prompt-panel-send")?.textContent ?? "",
-        examples: root.querySelector(".okit-prompt-panel-empty:not(.is-hidden)")?.textContent ?? "",
+        exampleBoxes: root.querySelectorAll(".okit-prompt-panel-empty, .okit-prompt-panel-example").length,
       };
     `);
     if (!opened || two === null) {
       ppRecord("PP2", T.PP2, false, "kein Panel nach dem Befehl open-prompt-panel");
     } else {
+      const unmeasured = await ppReadQuality(cdp);
+      await bildUndBreite(cdp, "pp2-panel.png", ".okit-prompt-panel-host");
+      let measured: PpQuality | null = null;
+      await ppSetModel(cdp, PP_MEASURED_MODEL);
+      try {
+        if (await ppOpenFresh(cdp)) {
+          measured = (await pollState<PpQuality>(cdp, PP_QUALITY, (q) => q.shown, 5_000, 250)).state;
+          await bildUndBreite(cdp, "pp2-panel-gemessen.png", ".okit-prompt-panel-host");
+        }
+      } finally {
+        await ppSetModel(cdp, PP_MODEL);
+      }
+      const hidden = unmeasured.present && !unmeasured.shown && unmeasured.text === "";
+      const shown = measured !== null && measured.shown && (smokeDe ? /9 von 10/ : /9 of 10/).test(measured.text);
       ppRecord(
         "PP2",
         T.PP2,
-        two.tabs.length === 0 && two.quality.startsWith(sprache("Not measured for this model", "Für dieses Modell nicht gemessen")) && (smokeDe ? /das kleine Modell \S+ schaffte \d+ von \d+/ : /the small model \S+ managed \d+ of \d+/).test(two.quality) && two.qualityWarning && (smokeDe ? /zum Beispiel/ : /e\.g\./).test(two.placeholder) && two.send === sprache("Create", "Erzeugen") && (smokeDe ? /Schneemann/ : /snowman/).test(two.examples),
-        `Tab-Leiste: ${two.tabs.length === 0 ? "keine (gewollt)" : two.tabs.join("/")} · Messzeile ${two.qualityWarning ? "is-warning" : "ohne is-warning"}: „${two.quality.slice(0, 60)}…“ · Platzhalter „${two.placeholder.slice(0, 50)}…“ · Knopf „${two.send}“ · Beispiel-Empty-State: ${two.examples ? `„${two.examples.slice(0, 40)}…“` : "nicht sichtbar"}`,
+        two.tabs.length === 0 && hidden && shown && two.exampleBoxes === 0 && (smokeDe ? /zum Beispiel/ : /e\.g\./).test(two.placeholder) && two.send === sprache("Create", "Erzeugen"),
+        `Tab-Leiste: ${two.tabs.length === 0 ? "keine (gewollt)" : two.tabs.join("/")} · ungemessen: Messzeile ${unmeasured.present ? (unmeasured.shown ? "SICHTBAR" : "verborgen") : "fehlt im DOM"}, Text „${unmeasured.text.slice(0, 60)}“ · gemessen (${PP_MEASURED_MODEL}): ${measured?.shown ? "sichtbar" : "NICHT sichtbar"} „${(measured?.text ?? "").slice(0, 60)}“ · Beispiel-Kasten: ${two.exampleBoxes} · Platzhalter „${two.placeholder.slice(0, 50)}…“ · Knopf „${two.send}“`,
       );
+      // PP3 rechnet mit einem frisch geöffneten Fenster auf dem Ersatz-Modell.
+      await ppOpenFresh(cdp);
     }
-
-    if (opened) await bildUndBreite(cdp, "pp2-panel.png", ".okit-prompt-panel-host");
 
     // --- PP3. Erzeugen --------------------------------------------------------
     if (!opened) {
@@ -6885,7 +6913,7 @@ const CL_TITEL = {
   CL1: "Fake-Manager mit Claude-Eintrag: der Eintrag kommt nur mit Opt-in, das Plugin wählt ihn (Backend anthropic, Familie claude)",
   CL2: "Lauf gegen den Claude-Stub bis zur Form: Messages-API mit Schlüssel, ohne temperature/top_p, Denken im Denkblock",
   CL3: "Fehler mitten im Strom: das Panel zeigt den Fehler der API, der Teiltext bleibt im Antwortbereich",
-  CL4: "Qualitätszeile bei Claude: nur „Not measured for this model.“ (is-warning), kein Verweis auf das kleine lokale Modell, sofort beim Öffnen und nach dem Beruhigen",
+  CL4: "Qualitätszeile bei Claude: keine (verborgen und ohne Text), sofort beim Öffnen und nach dem Beruhigen",
 } as const;
 const CL_MODELL = "claude-haiku-5-5";
 const CL_SCHLUESSEL = "sk-ant-smoke-3d-codeblocks";
@@ -6962,19 +6990,17 @@ async function sectionClaude(cdp: Cdp, _model: string): Promise<void> {
       `Kontrolle am Fake: list() ohne transports ${sicht.ohne}, mit ["http","anthropic"] ${sicht.mit} · Plugin nach resolve: Backend ${sicht.backend} (Quelle ${sicht.quelle}), Familie ${sicht.familie}, Modell ${sicht.modell}`);
 
     // --- CL4. Qualitätszeile ---------------------------------------------------------------------------------
-    // Das Panel frisch öffnen und die Zeile zweimal lesen: gleich nach dem Öffnen und nach 1,5 s. Zeigte sie zuerst den Text für lokale Modelle
-    // (die Familie ist beim ersten Zeichnen noch nicht aufgelöst), stünde hier der Satz mit dem kleinen Referenzmodell („the small model … managed“) und erst später der kurze Text.
+    // Das Panel frisch öffnen und die Zeile zweimal lesen: gleich nach dem Öffnen und nach 1,5 s. Claude ist nicht gemessen, seit Welle 46 steht dann gar keine
+    // Zeile. Dass die Zeile überhaupt erscheinen kann, belegt die Gegenprobe in PP2.
     if (!(await ppOpenFresh(cdp))) {
       nothing("CL4", "das Panel öffnete nicht");
     } else {
-      const liesZeile = (): Promise<{ text: string; warn: boolean }> => cdp.evaluate(`
-        const q = document.querySelector(".okit-prompt-panel-host .okit-prompt-panel-quality");
-        return { text: q?.textContent ?? "", warn: !!q && q.classList.contains("is-warning") };`);
-      const sofort = await liesZeile();
+      const sofort = await ppReadQuality(cdp);
       await new Promise((r) => setTimeout(r, 1500));
-      const spaeter = await liesZeile();
-      rec("CL4", sofort.text === "Not measured for this model." && sofort.warn && spaeter.text === sofort.text && spaeter.warn,
-        `sofort: „${sofort.text.slice(0, 90)}“ (${sofort.warn ? "is-warning" : "ohne is-warning"}) · nach 1,5 s: „${spaeter.text.slice(0, 90)}“ (${spaeter.warn ? "is-warning" : "ohne is-warning"})`);
+      const spaeter = await ppReadQuality(cdp);
+      const leer = (q: PpQuality): boolean => q.present && !q.shown && q.text === "";
+      const sag = (q: PpQuality): string => `${q.present ? (q.shown ? "sichtbar" : "verborgen") : "fehlt im DOM"} „${q.text.slice(0, 90)}“`;
+      rec("CL4", leer(sofort) && leer(spaeter), `sofort: ${sag(sofort)} · nach 1,5 s: ${sag(spaeter)}`);
     }
 
     // --- CL2. Lauf bis zur Form ----------------------------------------------------------------------------
