@@ -5263,7 +5263,32 @@ async function ppOpenFresh(cdp: Cdp): Promise<boolean> {
   await cdp.evaluate(`await app.commands.executeCommandById(${JSON.stringify(`${PLUGIN_ID}:open-prompt-panel`)}); return true;`);
   const up = await pollState<PpState>(cdp, PP_READ, (s) => s.send !== "", 10_000, 250);
   if (!up.reached) return false;
-  return ppWaitPanelInside(cdp);
+  return (await ppWaitPanelInside(cdp)) && (await ppWaitSettled(cdp));
+}
+
+/** Nach dem Öffnen löst das Fenster das Modell asynchron auf und zeichnet dann die Messzeile neu; dabei rutscht der Senden-Knopf. Nach einem
+ *  Modellwechsel (PP18, PP19) landete der echte Klick so neben dem Knopf: das Fenster blieb auf „idle“, im Gesamtlauf viermal von viermal rot
+ *  (gemessen 2026-12-11: Knopf beim Zielen bei y 441, nach dem Klick bei 424). Warten, bis Knopf und Messzeile 800 ms ruhen. */
+async function ppWaitSettled(cdp: Cdp): Promise<boolean> {
+  const r = await cdp.evaluate<{ ruhig: boolean; wechsel: string[] }>(`
+    const lies = () => {
+      const root = document.querySelector(".okit-prompt-panel-host");
+      const b = root?.querySelector(".okit-prompt-panel-send")?.getBoundingClientRect();
+      return b ? "y " + Math.round(b.y) + " „" + (root.querySelector(".okit-prompt-panel-quality")?.textContent ?? "").slice(0, 40) + "“" : "";
+    };
+    const start = performance.now();
+    let letzter = lies(), seit = start;
+    const wechsel = [];
+    while (performance.now() - start < 10000) {
+      await new Promise((r) => setTimeout(r, 50));
+      const jetzt = lies();
+      if (jetzt !== letzter) { wechsel.push(letzter + " → " + jetzt); letzter = jetzt; seit = performance.now(); }
+      else if (jetzt !== "" && performance.now() - seit >= 800) return { ruhig: true, wechsel };
+    }
+    return { ruhig: false, wechsel };
+  `);
+  for (const w of r.wechsel) console.log(`    (Panel rutschte nach dem Öffnen: ${w})`);
+  return r.ruhig;
 }
 
 /** Text ins Eingabefeld des Panels schreiben (das Panel liest `value` beim Senden). */
