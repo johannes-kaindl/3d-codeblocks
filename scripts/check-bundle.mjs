@@ -2,7 +2,9 @@
 // faengt versehentliche Zusatz-Deps ab, nicht three selbst.
 import { readFileSync, statSync } from "node:fs";
 
-const LIMIT_KB = 1200;
+// 2026-12-13 von 1200 auf 1300 angehoben (gewollt, Welle 47): 0.20.0 lag bei 1196 KB, gewachsen mit Kit 0.149.0 (Härtung von
+// svg-guard und safe-markdown) und der CLI-Anbindung, keine neue Dependency; der nächste Kit-Bump wäre sonst rot.
+const LIMIT_KB = 1300;
 const sizeKb = statSync("main.js").size / 1024;
 
 if (sizeKb > LIMIT_KB) {
