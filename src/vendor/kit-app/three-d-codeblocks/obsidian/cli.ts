@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/three-d-codeblocks/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.151.0, src/apps/three-d-codeblocks/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Befehle des Plugins am Obsidian-CLI (`three-d-codeblocks:<name>`) unter dem Vertrag des Kits (`cli-actions`). Jede Aktion uebersetzt
 // Parameter in den Aufruf, den auch die Oberflaeche macht, und das Ergebnis in eine Antwort; die Arbeit liegt in `shapes-export.ts`,
 // `shapes-convert.ts`, `core/block-edit.ts` und im Block-Schreiber des Kits. Die Antworten sind englisch.
@@ -14,7 +14,7 @@ import { findFenceAt, type Fence } from "../../../kit/fences";
 import { peekAttachmentPath } from "../../../kit-obsidian/attachment-path";
 import { cliTargetNote, type CliAction, type CliCall } from "../../../kit-obsidian/cli-actions";
 import { obsidianWritePorts } from "../../../kit-obsidian/write-ports";
-import { moveShapesFence, shapesFenceAtLine, shapesFileName } from "./shapes-convert";
+import { moveShapesFence, planFileToBlock, shapesFenceAtLine, shapesFileName, unpackShapesFile } from "./shapes-convert";
 import { createExportFile, exportFileName, locateExportTarget } from "./shapes-export";
 
 const ISSUE_LIMIT = 50;
@@ -226,6 +226,38 @@ async function doMove(call: CliCall): Promise<CliOutcome> {
   throw new CliActionError("failed", `${file.path} was not changed (${why}) and the new file ${result.path} could not be removed: ${result.removeError}`, "Delete that file by hand.", { effect: "created", paths: [result.path] });
 }
 
+function shapesFileTarget(call: CliCall): TFile {
+  const file = targetFile(call);
+  if (file.extension !== "shapes") throw new CliActionError("usage", `${file.path} is not a .shapes file`, "Give a .shapes file.");
+  return file;
+}
+
+const unpackRefused = (file: TFile, message: () => string): CliActionError => new CliActionError("refused", `${file.path}: ${inEnglish(message)}`);
+
+const unpackData = (file: TFile, note: string, line: number): Record<string, unknown> => ({ removed: file.path, note, line: line + 1 });
+
+async function previewUnpack(call: CliCall): Promise<CliOutcome> {
+  const file = shapesFileTarget(call);
+  const plan = await planFileToBlock(call.app, obsidianWritePorts(call.app), file);
+  if (!plan.ok) throw unpackRefused(file, plan.message);
+  const { notePath, from } = plan.ref;
+  return {
+    summary: `Would move ${file.path} into a shapes block at line ${from + 1} of ${notePath} and remove the file.`,
+    effect: "deleted",
+    paths: [file.path],
+    data: unpackData(file, notePath, from),
+  };
+}
+
+async function doUnpack(call: CliCall): Promise<CliOutcome> {
+  const file = shapesFileTarget(call);
+  const result = await unpackShapesFile(call.app, obsidianWritePorts(call.app), file);
+  if (!result.ok) throw unpackRefused(file, result.message);
+  const { notePath, from } = result.ref;
+  if (!result.trashed) throw new CliActionError("failed", inEnglish(result.message), "The note holds the block; remove the file by hand once the note is as you want it.", { effect: "changed", paths: [notePath] });
+  return { summary: inEnglish(result.message), effect: "deleted", paths: [file.path], data: unpackData(file, notePath, from) };
+}
+
 /** Opens a fence on its own line (not behind a list marker), which is what the block writer of the kit finds again. */
 const OWN_FENCE_LINE = /^\s*(`{3,}|~{3,})/;
 
@@ -303,6 +335,17 @@ export function shapesCliActions(): CliAction[] {
       params: [{ name: "line", value: "<number>", description: LINE_DESCRIPTION, required: true }],
       preview: previewMove,
       run: doMove,
+    },
+    {
+      name: "shapes-file-to-block",
+      description: "Move the model of a .shapes file back into a shapes block, in place of the one reference to the file, then remove the file as the Deleted files setting of Obsidian says. Refuses when the file is used in several places or mentioned elsewhere.",
+      writes: true,
+      dryRun: true,
+      confirm: "delete",
+      scope: ["path", "file"],
+      params: [],
+      preview: previewUnpack,
+      run: doUnpack,
     },
     {
       name: "clear-view",

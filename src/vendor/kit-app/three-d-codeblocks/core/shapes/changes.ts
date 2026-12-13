@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/three-d-codeblocks/core/shapes/changes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.151.0, src/apps/three-d-codeblocks/core/shapes/changes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Änderungsliste auf shapes-Text anwenden (Spec § 4.1). Pure.
 // - Nur Zeilen genannter Teile werden ersetzt/entfernt; alles andere bleibt BYTE-GLEICH
 //   (Zeilenenden je Zeile erhalten, auch gemischte; Schluss-Umbruch bleibt oder fehlt wie vorher).
@@ -14,6 +14,7 @@ import { isUnknownWordWarning, normalizeColor, normalizeSize, parseShapes } from
 import type { RawChange, readChangesAnswer } from "./protocol";
 import { SHAPE_KINDS, type ShapeDraft, type ShapeKind, type ShapePart, type Vec3 } from "./types";
 import { t } from "../../strings";
+import { detectEol } from "../../../../kit/text-window";
 
 export type ApplyResult =
   | { ok: true; text: string; before: ShapeDraft[]; after: ShapeDraft[] }
@@ -90,7 +91,7 @@ interface State {
 }
 
 export function applyChanges(text: string, changes: readonly RawChange[]): ApplyResult {
-  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const eol = detectEol(text);
   const pieces = text.split(/(\r\n|\n)/);
   const entries: Entry[] = [];
   for (let i = 0; i < pieces.length; i += 2) entries.push({ text: pieces[i]!, sep: pieces[i + 1] ?? "" });

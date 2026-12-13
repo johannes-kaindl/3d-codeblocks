@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- New CLI action `shapes-file-to-block` moves the model of a `.shapes` file back into its note and removes the file (`delete` switch, `dry-run`).
+
+### Fixed
+
+- Documents rewritten from a model answer keep their non-breaking hyphens and narrow no-break spaces instead of having them silently replaced.
+
 ## [0.20.0] — 2026-12-11
 
 ### Security

@@ -201,6 +201,7 @@ The plugin adds commands to Obsidian's command line interface (it has to be swit
 | `three-d-codeblocks:check-shapes` | `path=` or `file=`; `line=` for a note; `limit=` (default 50) | Reads: parts, errors and warnings of a shapes model, line by line |
 | `three-d-codeblocks:export-shapes-gltf` | `path=` or `file=`; `line=` for a note; `dry-run` | Writes a shapes model as `.gltf` into the attachment folder; never overwrites a file with other content |
 | `three-d-codeblocks:shapes-block-to-file` | `path=` or `file=`; `line=`; `dry-run` | Moves a `shapes` block into a new `.shapes` file and leaves a `3d` block that refers to it |
+| `three-d-codeblocks:shapes-file-to-block` | `path=` or `file=` of a `.shapes` file; `delete`; `dry-run` | Moves the model back into a `shapes` block, in place of the one reference to the file, and removes the file as the **Deleted files** setting of Obsidian says; refused when the file is used in several places or mentioned elsewhere |
 | `three-d-codeblocks:clear-view` | `path=` or `file=`; `line=`; `delete`; `dry-run` | Removes the saved `view:` from a `3d` block |
 
 `path=` is an exact path from the vault root, `file=` is resolved like a wikilink. A shapes model is either a `.shapes` file (no `line=`) or a `shapes` block of a note. `line=` is any line of the block, fences included, counted from 1; blocks inside a quote or callout are not reached. `dry-run` writes nothing and names the files the real call would write.
@@ -234,7 +235,7 @@ $ obsidian vault=<vault> three-d-codeblocks:export-shapes-gltf path=room/Room.md
 {"ok":true,"effect":"unchanged","paths":[],"needs_review":["files/Stool.gltf"], …}
 ```
 
-Removing a saved view needs the switch `delete`, in place of the question the app asks:
+Removing a saved view and `shapes-file-to-block` need the switch `delete`, in place of the question the app asks:
 
 ```text
 $ obsidian vault=<vault> three-d-codeblocks:clear-view path=room/Views.md line=1 format=json

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/three-d-codeblocks/obsidian/shapes-convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.151.0, src/apps/three-d-codeblocks/obsidian/shapes-convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Umwandeln ```shapes-Block <-> .shapes-Datei (Spec Modell per Prompt § 5.2). Beide Richtungen sind
 // ein UMZUG, keine Kopie: hinterher gibt es den Text genau einmal. Datenschutz geht vor Komfort:
 // jede Unsicherheit ist eine Ablehnung MIT Meldung, nie ein stilles Nichts und nie ein Schreibversuch.
@@ -327,7 +327,9 @@ export async function convertFileToBlock(env: ConvertEnv): Promise<boolean> {
     return false;
   }
   try {
-    return await run(app, ports, notice, file);
+    const result = await unpackShapesFile(app, ports, file, (notes) => notice(t("conv.checking", notes)));
+    notice(result.message());
+    return result.ok;
   } catch (error) {
     notice(t("conv.convertFailed", file.name, errorMessage(error)));
     return false;
@@ -354,11 +356,16 @@ function trashOutcome(app: App): string {
   return t("conv.trash.other");
 }
 
-async function run(app: App, ports: WritePorts, notice: (m: string) => void, file: TFile): Promise<boolean> {
+/** Was der Rueckweg Datei -> Block taete, ohne etwas zu schreiben: der eine Verweis, an dessen Stelle der Block tritt, oder
+ *  die Ablehnung. `message` baut den Text erst beim Aufruf, damit das CLI ihn englisch lesen kann. */
+export type UnpackPlan = { ok: true; ref: ModelReference } | { ok: false; message: () => string };
+
+/** `onScan` meldet einen grossen Vault (ueber 300 gelesene Notizen), bevor gelesen wird. */
+export async function planFileToBlock(app: App, ports: WritePorts, file: TFile, onScan?: (notes: number) => void): Promise<UnpackPlan> {
   // Markdown UND Canvas/Base: eine Canvas-Datei oder eine Base kann die Datei einbetten. Gelesen wird
   // von der Platte (read), nicht aus dem Cache: ein veralteter Cache liesse einen Verweis verschwinden.
   const scanned = app.vault.getFiles().filter((f) => SCANNED_EXTENSIONS.has(f.extension.toLowerCase()));
-  if (scanned.length > 300) notice(t("conv.checking", scanned.length));
+  if (scanned.length > 300) onScan?.(scanned.length);
   // Ungespeichertes Tippen in einer offenen Notiz steht nur im Editor-Puffer, nicht auf der Platte.
   const notes: NoteText[] = await Promise.all(
     scanned.map(async (f) => ({ path: f.path, text: ports.editorFor(f.path)?.getValue() ?? (await app.vault.read(f)) })),
@@ -368,20 +375,25 @@ async function run(app: App, ports: WritePorts, notice: (m: string) => void, fil
 
   const mentions = unaccountedMentions(notes, file.path, refs);
   // Ohne strukturierten Verweis, aber mit einer Erwaehnung (Canvas, Base, Text): "nicht verwendet" waere falsch.
-  const refused = refs.length === 0 && mentions.length > 0 ? mentionNotice(file, mentions) : refusal(file, refs);
-  if (refused) {
-    notice(refused);
-    return false;
-  }
-  const ref = refs[0];
+  const refused = (): string | null => (refs.length === 0 && mentions.length > 0 ? mentionNotice(file, mentions) : refusal(file, refs));
+  if (refused() !== null) return { ok: false, message: () => refused() ?? "" };
 
   // Sicherheitsnetz: jede Erwaehnung des Dateinamens, die kein gefundener Verweis ist (Text, gleichnamige
   // Datei woanders, Canvas, Base). Im Zweifel bleibt die Datei, wo sie ist.
-  if (mentions.length > 0) {
-    notice(mentionNotice(file, mentions));
-    return false;
-  }
+  if (mentions.length > 0) return { ok: false, message: () => mentionNotice(file, mentions) };
+  return { ok: true, ref: refs[0]! };
+}
 
+/** Ausgang des Rueckwegs. `ok`: die Notiz traegt den Block; `trashed` false, wenn die Datei trotzdem stehen blieb. */
+export type UnpackResult =
+  | { ok: false; message: () => string }
+  | { ok: true; trashed: boolean; ref: ModelReference; message: () => string };
+
+/** Der gemeinsame Rueckweg von Befehl und CLI: planen, den Verweis durch den Block ersetzen, dann die Datei in den Papierkorb. */
+export async function unpackShapesFile(app: App, ports: WritePorts, file: TFile, onScan?: (notes: number) => void): Promise<UnpackResult> {
+  const plan = await planFileToBlock(app, ports, file, onScan);
+  if (!plan.ok) return plan;
+  const { ref } = plan;
   // Offene Ansichten der Datei: ungespeicherte Eingaben zuerst auf die Platte (save), sonst zoege der
   // Umzug den veralteten Plattentext in die Notiz und die Eingaben gingen mit dem Papierkorb verloren.
   const leaves = app.workspace.getLeavesOfType(VIEW_TYPE_SHAPES).filter((l) => (l.view as unknown as OpenShapesView).file?.path === file.path);
@@ -390,27 +402,21 @@ async function run(app: App, ports: WritePorts, notice: (m: string) => void, fil
   const text = await app.vault.read(file);
   // Unmittelbar vor dem Schreiben: hat sich die Datei seit dem Lesen geaendert, wuerde der Umzug
   // fremde Aenderungen verlieren.
-  if ((await app.vault.read(file)) !== text) {
-    notice(t("conv.fileChanged", file.name));
-    return false;
-  }
+  if ((await app.vault.read(file)) !== text) return { ok: false, message: () => t("conv.fileChanged", file.name) };
   try {
-    await replaceLines(ports, ref!.notePath, ref!.from, ref!.to, ref!.text, shapesBlock(text));
+    await replaceLines(ports, ref.notePath, ref.from, ref.to, ref.text, shapesBlock(text));
   } catch (error) {
-    if (error instanceof BlockChangedError) {
-      notice(t("conv.noteChangedKept", ref!.notePath, file.name));
-      return false;
-    }
+    if (error instanceof BlockChangedError) return { ok: false, message: () => t("conv.noteChangedKept", ref.notePath, file.name) };
     throw error;
   }
 
+  const kept = (message: () => string): UnpackResult => ({ ok: true, trashed: false, ref, message });
   // Die Notiz traegt den Block. Aenderte sich die Datei seit dem Lesen, bleibt sie stehen (sonst gingen
   // die Aenderungen mit dem Papierkorb verloren).
   try {
     // Auch Tippen waehrend des Umzugs zaehlt: der Ansichtspuffer muss noch dem gelesenen Text entsprechen.
     if ((await app.vault.read(file)) !== text || views.some((v) => v.getViewData() !== text)) {
-      notice(t("conv.doneFileChanged", file.name, ref!.notePath, file.path));
-      return true;
+      return kept(() => t("conv.doneFileChanged", file.name, ref.notePath, file.path));
     }
     // Offene Ansicht schliessen, solange die Datei noch existiert: ihr Schlusssichern schreibt dann
     // denselben Text, und kein veralteter Puffer kann die Datei nach dem Papierkorb neu anlegen.
@@ -420,17 +426,14 @@ async function run(app: App, ports: WritePorts, notice: (m: string) => void, fil
     try {
       for (const leaf of app.workspace.getLeavesOfType("markdown")) {
         const view = leaf.view as unknown as { file?: TFile | null; save?: () => Promise<void> };
-        if (view.file?.path === ref!.notePath) await view.save?.();
+        if (view.file?.path === ref.notePath) await view.save?.();
       }
     } catch (error) {
-      notice(t("conv.doneNoteNotSaved", file.name, ref!.notePath, errorMessage(error), file.path));
-      return true;
+      return kept(() => t("conv.doneNoteNotSaved", file.name, ref.notePath, errorMessage(error), file.path));
     }
     await app.fileManager.trashFile(file);
   } catch (error) {
-    notice(t("conv.doneTrashFailed", file.name, ref!.notePath, errorMessage(error), file.path));
-    return true;
+    return kept(() => t("conv.doneTrashFailed", file.name, ref.notePath, errorMessage(error), file.path));
   }
-  notice(t("conv.done", file.name, ref!.notePath, trashOutcome(app)));
-  return true;
+  return { ok: true, trashed: true, ref, message: () => t("conv.done", file.name, ref.notePath, trashOutcome(app)) };
 }
