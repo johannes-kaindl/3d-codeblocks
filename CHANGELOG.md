@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.21.0] — 2026-12-13
+
 ### Added
 
 - New CLI action `shapes-file-to-block` moves the model of a `.shapes` file back into its note and removes the file (`delete` switch, `dry-run`).
