@@ -72,13 +72,13 @@ import {
   schliesseEinstellungen,
   setPluginSetting,
   vaultName,
-} from "../../tools/obsidian-cdp/cdp.js";
-import { type Bilanz, createBilanz, parseArgs, runDriver } from "../../tools/obsidian-cdp/bilanz.js";
-import { messeFolge, zeichneFolge } from "../../tools/obsidian-cdp/folge.js";
-import { gegenprobeErreichbarkeit, gegenprobeFokus, messeDenkblockKopierbar, messeErreichbarkeit, messeFokusErhalt, mitHoehe, zeichneDenkblock, zeichnePflicht, type PflichtTeilurteil } from "../../tools/obsidian-cdp/pflichtpunkte.js";
-import { buildVault, stagingVaultDir } from "../../tools/obsidian-cdp/vault.js";
-import { warteBisMitStand } from "../../tools/obsidian-cdp/warten.js";
-import { startLlmStub, type Antwort, type StubAnfrage } from "../../tools/obsidian-cdp/llm-stub.js";
+} from "../../../tools/obsidian-cdp/cdp.js";
+import { type Bilanz, createBilanz, parseArgs, runDriver } from "../../../tools/obsidian-cdp/bilanz.js";
+import { messeFolge, zeichneFolge } from "../../../tools/obsidian-cdp/folge.js";
+import { gegenprobeErreichbarkeit, gegenprobeFokus, messeDenkblockKopierbar, messeErreichbarkeit, messeFokusErhalt, mitHoehe, zeichneDenkblock, zeichnePflicht, type PflichtTeilurteil } from "../../../tools/obsidian-cdp/pflichtpunkte.js";
+import { buildVault, stagingVaultDir } from "../../../tools/obsidian-cdp/vault.js";
+import { warteBisMitStand } from "../../../tools/obsidian-cdp/warten.js";
+import { startLlmStub, type Antwort, type StubAnfrage } from "../../../tools/obsidian-cdp/llm-stub.js";
 
 
 const PLUGIN_ID = "three-d-codeblocks";
@@ -5167,7 +5167,7 @@ async function bildUndBreite(cdp: Cdp, name: string, selector?: string): Promise
   // `SMOKE_BREITE=1` misst ohne Bild (ein Lauf ohne Fokus-Lock: `Page.captureScreenshot` hängt bei verdecktem Fenster).
   if (!dir && process.env.SMOKE_BREITE !== "1") return;
   try {
-    const { boxOf, capture } = await import("../../tools/obsidian-cdp/shot.js");
+    const { boxOf, capture } = await import("../../../tools/obsidian-cdp/shot.js");
     const maß = await cdp.evaluate<{ lang: string; width: number; abgeschnitten: string[]; umgebrochen: string[]; ueberstand: string[]; geprueft: number } | null>(`
       const root = ${selector ? `document.querySelector(${JSON.stringify(selector)})` : "document.body"};
       if (!root) return null;
@@ -6083,7 +6083,7 @@ async function sectionPromptPanel(cdp: Cdp, _model: string): Promise<void> {
       // Sichtbare Folge (Regel 12): mit SMOKE_SHOT_DIR schreibt der Punkt die Endlage (Denkblock, lange Done-Zeile, Vorschau) als PNG.
       const shotDir11 = process.env.SMOKE_SHOT_DIR;
       if (shotDir11 && geo !== null) {
-        const { boxOf, capture } = await import("../../tools/obsidian-cdp/shot.js");
+        const { boxOf, capture } = await import("../../../tools/obsidian-cdp/shot.js");
         // Die Stelle zeigen, um die es geht: Statuszeile und Beschriftung in der Mitte des (scrollenden) Rumpfs.
         await cdp.evaluate(`document.querySelector(".okit-prompt-panel-host .okit-prompt-panel-status")?.scrollIntoView({ block: "center" }); await new Promise((r) => setTimeout(r, 400)); return true;`);
         const box = await boxOf(cdp, ".okit-prompt-panel-host", 4);
@@ -6181,7 +6181,7 @@ async function sectionPromptPanel(cdp: Cdp, _model: string): Promise<void> {
         // Sichtbare Folge (Regel 12): mit SMOKE_SHOT_DIR schreibt der Punkt den Antwortbereich mit dem Denkblock als PNG.
         const shotDir = process.env.SMOKE_SHOT_DIR;
         if (shotDir && typeof mid === "string") {
-          const { boxOf, capture } = await import("../../tools/obsidian-cdp/shot.js");
+          const { boxOf, capture } = await import("../../../tools/obsidian-cdp/shot.js");
           const box = await boxOf(cdp, ".okit-prompt-panel-host .okit-prompt-panel-stream", 12);
           if (box) { mkdirSync(shotDir, { recursive: true }); writeFileSync(join(shotDir, "pp18-gemma-denkblock.png"), await capture(cdp, box, 2)); }
         }
@@ -6227,7 +6227,7 @@ async function sectionPromptPanel(cdp: Cdp, _model: string): Promise<void> {
           return { over, scrollX: body ? body.scrollWidth - body.clientWidth : -1, worst };`, 20_000, 50);
         const shotDir19 = process.env.SMOKE_SHOT_DIR;
         if (shotDir19 && wide !== null) {
-          const { boxOf, capture } = await import("../../tools/obsidian-cdp/shot.js");
+          const { boxOf, capture } = await import("../../../tools/obsidian-cdp/shot.js");
           const box = await boxOf(cdp, ".okit-prompt-panel-host .okit-prompt-panel-stream", 12);
           if (box) { mkdirSync(shotDir19, { recursive: true }); writeFileSync(join(shotDir19, "pp19-lange-zeile.png"), await capture(cdp, box, 2)); }
         }
