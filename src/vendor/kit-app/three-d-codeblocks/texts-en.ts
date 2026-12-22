@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.151.0, src/apps/three-d-codeblocks/texts-en.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/texts-en.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Englische Oberflächentexte (kanonisch, universeller Fallback). Schlüssel `bereich.name`; `{0}`, `{1}` … sind Platzhalter der Engine (code-kit `i18n`).
 // Die deutsche Fassung steht in `texts-de.ts`; tests/i18n.test.ts verlangt dieselben Schlüssel und Platzhalter.
 export const EN: Record<string, string> = {
@@ -222,7 +222,7 @@ export const EN: Record<string, string> = {
   // ── Anzeige-Zustände und Hinweise des Kerns ──
   "core.vm.missing": "File not found: {0}",
   "core.vm.unsupported": "Unsupported format: {0} (supported: {1})",
-  "core.vm.draco": "Draco-compressed glTF is not supported: its decoder needs a web worker, which Obsidian's renderer does not allow. Export uncompressed, or with Meshopt compression — that one works. Required: {0}",
+  "core.vm.draco": "Draco-compressed glTF is not supported (the plugin ships no Draco decoder). Export uncompressed, or with Meshopt compression — that one works. Required: {0}",
   "core.vm.invalidFile": "The file is damaged or not a valid GLB.",
   "core.vm.invalidJson": "The glTF code is not valid JSON.",
   "core.vm.noValidPart": "The shapes code has no valid part.",

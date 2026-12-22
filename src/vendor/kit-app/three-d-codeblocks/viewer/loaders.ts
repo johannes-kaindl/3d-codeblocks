@@ -1,9 +1,11 @@
-// vendored from obsidian-kit@0.151.0, src/apps/three-d-codeblocks/viewer/loaders.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/viewer/loaders.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // ArrayBuffer → Object3D. Kennt Obsidian nicht.
 //
-// KEINE DRACOLoader-Registrierung: `DRACOLoader` konstruiert `new Worker(...)` fest
-// verdrahtet, und Obsidians Renderer verbietet Worker. Draco-Dateien werden vorher in
-// `block-child.ts` abgefangen (core/gltf-inspect), damit der Nutzer den Grund sieht.
+// KEINE DRACOLoader-Registrierung: `DRACOLoader` konstruiert `new Worker(...)` fest verdrahtet.
+// Ein Worker aus einer Blob-URL laeuft in Obsidian (gemessen an 1.15.1, Welle 48); der Decoder
+// fehlt also nicht wegen eines Renderer-Verbots, sondern weil er nicht gebaut und gemessen ist
+// (Task: DRACOLoader-Worker per Blob-URL). Draco-Dateien werden vorher in `block-child.ts`
+// abgefangen (core/gltf-inspect), damit der Nutzer den Grund sieht.
 //
 // MESHOPT dagegen geht: `decodeGltfBufferAsync` prueft `workers.length > 0` und faellt
 // sonst auf synchrones WASM im Main-Thread zurueck — `useWorkers()` ist reines Opt-in,
@@ -260,7 +262,7 @@ function vaultUrl(resolveUrl: (uri: string) => string, uri: string): string | nu
 }
 
 /** OBJ, mit seiner MTL, wenn sie neben der Datei liegt (`mtllib`). Ohne MTL (oder wenn sie fehlt) bekommt das Modell das Theme-Material wie STL.
- *  Texturnamen der MTL bleiben unaufgeloest roh stehen und laufen ueber `resolveUrl` (Sicherheitsurteil in `core/gltf-uri.ts`, dieselbe Regel wie
+ *  Texturnamen der MTL bleiben unaufgeloest roh stehen und laufen ueber `resolveUrl` (Sicherheitsurteil in code-kit `pure/uri-class`, dieselbe Regel wie
  *  bei glTF); darum `parse(text, "")` statt `load(url)`: `load` haengte die Basis-URL der MTL davor, und `classifyUri` sahe eine Fern-URL. */
 async function loadObj(buffer: ArrayBuffer, materialColor: string, resolveUrl?: (uri: string) => string): Promise<Object3D> {
   const text = decodeText(buffer);

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.151.0, src/apps/three-d-codeblocks/texts-de.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/texts-de.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Deutsche Oberflächentexte (du-Form, „Übernehmen“ für Apply, Tresor für Vault wie die Obsidian-Oberfläche). Schlüssel und Platzhalter wie in `texts-en.ts`.
 export const DE: Record<string, string> = {
 
@@ -221,7 +221,7 @@ export const DE: Record<string, string> = {
   // ── Anzeige-Zustände und Hinweise des Kerns ──
   "core.vm.missing": "Datei nicht gefunden: {0}",
   "core.vm.unsupported": "Nicht unterstütztes Format: {0} (unterstützt: {1})",
-  "core.vm.draco": "Draco-komprimiertes glTF wird nicht unterstützt: Sein Decoder braucht einen Web-Worker, den der Renderer von Obsidian nicht erlaubt. Exportiere unkomprimiert oder mit Meshopt-Kompression — die funktioniert. Verlangt: {0}",
+  "core.vm.draco": "Draco-komprimiertes glTF wird nicht unterstützt (das Plugin bringt keinen Draco-Decoder mit). Exportiere unkomprimiert oder mit Meshopt-Kompression — die funktioniert. Verlangt: {0}",
   "core.vm.invalidFile": "Die Datei ist beschädigt oder kein gültiges GLB.",
   "core.vm.invalidJson": "Der glTF-Code ist kein gültiges JSON.",
   "core.vm.noValidPart": "Der shapes-Code enthält kein gültiges Teil.",

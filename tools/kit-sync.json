@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.151.0"
+      "ref": "0.160.0"
     },
     "code-kit": {
-      "ref": "0.124.0"
+      "ref": "0.131.0"
     }
   },
   "targets": [
@@ -81,7 +81,16 @@
         "embed-prefix",
         "llm-answer",
         "decode-entities",
-        "iso-date"
+        "iso-date",
+        "context-budget",
+        "filename-template",
+        "frontmatter-field",
+        "loopback",
+        "race-abort",
+        "string-list",
+        "typed-emitter",
+        "uri-class",
+        "validate-input"
       ]
     },
     {
@@ -89,7 +98,8 @@
       "source": "code-kit",
       "from": "src/ts/web",
       "modules": [
-        "clipboard"
+        "clipboard",
+        "gpu-probe"
       ]
     },
     {
@@ -110,7 +120,10 @@
         "vault-write-guard",
         "link-retarget",
         "unknown-overrides",
-        "link-sources"
+        "link-sources",
+        "endpoint-origin",
+        "output-target",
+        "shared-settings"
       ],
       "rewrite": [
         [
@@ -199,7 +212,12 @@
         "write-ports",
         "insert-at-cursor",
         "settings-overview",
-        "file-embed"
+        "file-embed",
+        "activatable",
+        "cli-export",
+        "external-settings",
+        "replace-file-safely",
+        "shared-settings"
       ],
       "rewrite": [
         [
@@ -256,7 +274,6 @@
         "block-config",
         "block-edit",
         "camera-fit",
-        "context-budget",
         "edit-badge",
         "edit-session",
         "edit-target",
@@ -340,7 +357,6 @@
         "app",
         "block-child",
         "cli",
-        "context-manager",
         "control-panel",
         "edit-mode",
         "embed",
@@ -361,8 +377,7 @@
         "theme",
         "tracked-view",
         "viewer-host",
-        "viewport-toolbar",
-        "webgl"
+        "viewport-toolbar"
       ],
       "rewrite": [
         [

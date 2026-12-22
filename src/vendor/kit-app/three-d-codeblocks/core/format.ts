@@ -1,4 +1,5 @@
-// vendored from obsidian-kit@0.151.0, src/apps/three-d-codeblocks/core/format.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/core/format.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { splitFileName } from "../../../kit/rel-path";
 // Dateiendung → Format. Pure.
 
 export type ModelFormat = "gltf" | "stl" | "shapes" | "3mf" | "obj" | "ply" | "gcode" | "xyz" | "pcd";
@@ -23,9 +24,8 @@ const BY_EXTENSION: Record<string, ModelFormat> = {
 
 export function detectFormat(path: string): ModelFormat | null {
   // Erst den Dateinamen isolieren — sonst gilt der Punkt in `v1.0/model` als Endung.
-  const name = path.slice(path.lastIndexOf("/") + 1);
-  const dot = name.lastIndexOf(".");
-  if (dot <= 0) return null;
+  const { ext } = splitFileName(path);
+  if (ext === "") return null;
 
-  return BY_EXTENSION[name.slice(dot).toLowerCase()] ?? null;
+  return BY_EXTENSION[`.${ext}`] ?? null;
 }

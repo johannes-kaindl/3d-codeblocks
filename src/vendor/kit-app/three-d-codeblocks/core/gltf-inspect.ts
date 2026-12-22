@@ -1,9 +1,10 @@
-// vendored from obsidian-kit@0.151.0, src/apps/three-d-codeblocks/core/gltf-inspect.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/core/gltf-inspect.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // GLB-Container pruefen und `extensionsRequired` lesen — pure, ohne three.
 //
 // Zweck: VOR dem Loader-Aufruf erkennen, ob eine Datei Draco/Meshopt verlangt.
-// Deren Decoder laufen worker-basiert; Obsidians Renderer verbietet Worker. Ohne
-// diese Pruefung saehe der Nutzer einen generischen Parserfehler statt des Grundes.
+// Draco hat keinen eingebauten Decoder (sein Loader startet fest einen Worker; ein Blob-Worker
+// liefe in Obsidian, ist aber nicht gebaut). Ohne diese Pruefung saehe der Nutzer einen
+// generischen Parserfehler statt des Grundes.
 //
 // GLB v2: 12 Byte Header (magic "glTF", version, length), dann Chunks je 8 Byte
 // Header (chunkLength, chunkType); erster Chunk ist JSON. Alles little-endian.

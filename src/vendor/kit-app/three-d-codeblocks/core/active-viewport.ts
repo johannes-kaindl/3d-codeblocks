@@ -1,9 +1,10 @@
-// vendored from obsidian-kit@0.151.0, src/apps/three-d-codeblocks/core/active-viewport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/core/active-viewport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Welcher Viewport wird gerade bedient? Pure — kein obsidian, kein three.
 //
 // Eine Notiz kann mehrere Modelle zeigen (fuenf Etagen). Aktiv ist der zuletzt
 // benutzte; gespeist wird das aus `onInteract`, das schon heute jede echte
 // Nutzerinteraktion meldet (Autorotate zaehlt bewusst nicht).
+import { createSignal } from "../../../kit/typed-emitter";
 import type { EditUiModel } from "./edit-session";
 import type { PanelTarget } from "./shapes/panel-state";
 import type { ViewSpec } from "./view-spec";
@@ -35,7 +36,9 @@ type Listener = (controller: ViewportController | null) => void;
 
 export class ActiveViewport {
   private current: ViewportController | null = null;
-  private readonly listeners = new Set<Listener>();
+  private readonly changes = createSignal<ViewportController | null>({
+    onListenerError: (error) => { console.error("[three-d-codeblocks] active-viewport listener threw", error); },
+  });
 
   get(): ViewportController | null {
     return this.current;
@@ -60,13 +63,7 @@ export class ActiveViewport {
    *  nachfolgende Benachrichtigung in dieser Runde (z. B. bekaeme die Sidebar nie
    *  mit, dass ein Block aktiv wurde, nur weil ein anderer Listener vorher warf). */
   private emit(controller: ViewportController | null): void {
-    for (const listener of this.listeners) {
-      try {
-        listener(controller);
-      } catch (error) {
-        console.error("[three-d-codeblocks] active-viewport listener threw", error);
-      }
-    }
+    this.changes.emit(controller);
   }
 
   /** Beim Entladen eines Blocks — raeumt nur auf, wenn er auch der aktive war. */
@@ -75,7 +72,6 @@ export class ActiveViewport {
   }
 
   subscribe(listener: Listener): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return this.changes.on(listener);
   }
 }

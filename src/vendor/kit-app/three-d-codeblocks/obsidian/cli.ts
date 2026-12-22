@@ -1,29 +1,30 @@
-// vendored from obsidian-kit@0.151.0, src/apps/three-d-codeblocks/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Befehle des Plugins am Obsidian-CLI (`three-d-codeblocks:<name>`) unter dem Vertrag des Kits (`cli-actions`). Jede Aktion uebersetzt
 // Parameter in den Aufruf, den auch die Oberflaeche macht, und das Ergebnis in eine Antwort; die Arbeit liegt in `shapes-export.ts`,
 // `shapes-convert.ts`, `core/block-edit.ts` und im Block-Schreiber des Kits. Die Antworten sind englisch.
+import { cliAttachmentPathRefusal } from "../../../kit-obsidian/cli-export";
 import type { App, TFile } from "obsidian";
 import { applyViewKey } from "../core/block-edit";
 import type { PluginSettings } from "../core/settings-types";
 import { buildGltfExport } from "../core/shapes/export";
 import { parseShapes } from "../core/shapes/parse";
-import { getLang, setLang } from "../strings";
+import { withLang } from "../strings";
 import { BlockChangedError, writeBlockBody } from "../../../kit/block-writer";
-import { CliActionError, cliNumberParam, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
+import { CliActionError, cliCount, cliNumberParam, cliStateText, type CliOutcome, cliLimit, cliShown } from "../../../kit/cli-contract";
 import { findFenceAt, type Fence } from "../../../kit/fences";
-import { peekAttachmentPath } from "../../../kit-obsidian/attachment-path";
-import { cliTargetNote, type CliAction, type CliCall } from "../../../kit-obsidian/cli-actions";
+import { peekAttachmentPath, readAttachmentFolderSetting } from "../../../kit-obsidian/attachment-path";
+import { cliTargetNote, type CliAction, type CliCall, cliTargetFile } from "../../../kit-obsidian/cli-actions";
 import { obsidianWritePorts } from "../../../kit-obsidian/write-ports";
 import { moveShapesFence, planFileToBlock, shapesFenceAtLine, shapesFileName, unpackShapesFile } from "./shapes-convert";
 import { createExportFile, exportFileName, locateExportTarget } from "./shapes-export";
 
 const ISSUE_LIMIT = 50;
 const ISSUE_LIMIT_MAX = 500;
+const ISSUE_CAP = cliLimit("issues", { fallback: ISSUE_LIMIT, max: ISSUE_LIMIT_MAX });
 
 function attachmentFolderSetting(app: App): string {
-  const vault = app.vault as unknown as { getConfig?: (key: string) => unknown };
-  const value = typeof vault.getConfig === "function" ? vault.getConfig("attachmentFolderPath") : undefined;
-  if (typeof value !== "string") return "unknown";
+  const value = readAttachmentFolderSetting(app);
+  if (value === null) return "unknown";
   return value === "" ? "/" : cliStateText(value);
 }
 
@@ -45,22 +46,10 @@ export function cliState(app: App, s: PluginSettings): Record<string, unknown> {
   };
 }
 
-/** Meldungen aus dem Kern (Zeilenfehler, Ablehnungsgruende) auf Englisch lesen. Nur fuer synchrone Aufrufe: die Sprache gilt fuer das ganze Plugin. */
-function inEnglish<T>(read: () => T): T {
-  const before = getLang();
-  setLang("en");
-  try {
-    return read();
-  } finally {
-    setLang(before);
-  }
-}
-
-const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
+/** Meldungen aus dem Kern (Zeilenfehler, Ablehnungsgruende) werden auf Englisch gelesen (`withLang`, nur fuer synchrone Aufrufe). */
 
 function targetFile(call: CliCall): TFile {
-  if (call.target?.kind !== "file") throw new CliActionError("usage", "this action needs one file", "Give path= or file=.");
-  return call.target.file;
+  return cliTargetFile(call, { noun: "a file" });
 }
 
 /** `line=` zaehlt ab 1, wie der Editor; `null`, wenn nicht gegeben. */
@@ -110,24 +99,25 @@ async function shapesSource(call: CliCall): Promise<ShapesSource> {
 const blockLines = (block: Fence): Record<string, number> => ({ first_line: block.openLine + 1, last_line: block.closeLine + 1 });
 
 async function checkShapes(call: CliCall): Promise<CliOutcome> {
-  const limit = cliNumberParam(call.values, "limit", { fallback: ISSUE_LIMIT, min: 1, max: ISSUE_LIMIT_MAX, whole: true });
+  const limit = ISSUE_CAP.read(call.values);
   const source = await shapesSource(call);
-  const parsed = inEnglish(() => parseShapes(source.text));
+  const parsed = withLang("en", () => parseShapes(source.text));
   const all = [
     ...parsed.errors.map((i) => ({ ...i, severity: "error" })),
     ...parsed.warnings.map((i) => ({ ...i, severity: "warning" })),
   ].sort((a, b) => a.line - b.line);
-  const issues = all.slice(0, limit).map((i) => ({
+  const cut = cliShown(all, limit);
+  const issues = cut.shown.map((i) => ({
     line: i.line,
     ...(source.block === null ? {} : { note_line: source.block.openLine + 1 + i.line }),
     severity: i.severity,
     message: i.message,
   }));
   return {
-    summary: `Checked ${source.label}: ${plural(parsed.parts.length, "part")}, ${plural(parsed.errors.length, "error")}, ${plural(parsed.warnings.length, "warning")}.`,
+    summary: `Checked ${source.label}: ${cliCount(parsed.parts.length, "part")}, ${cliCount(parsed.errors.length, "error")}, ${cliCount(parsed.warnings.length, "warning")}.`,
     details: [
       ...issues.map((i) => `line ${i.line}${i.note_line === undefined ? "" : ` (note line ${i.note_line})`}, ${i.severity}: ${i.message}`),
-      ...(all.length > issues.length ? [`${all.length - issues.length} more not shown (limit=${limit})`] : []),
+      ...cut.more,
     ],
     effect: "none",
     data: {
@@ -150,7 +140,7 @@ async function exportGltf(call: CliCall, write: boolean): Promise<CliOutcome> {
   const { app } = call;
   const source = await shapesSource(call);
   const generatedFrom = source.block === null ? source.file.path : `${source.file.path} (shapes code block)`;
-  const built = inEnglish(() => buildGltfExport(source.text, generatedFrom));
+  const built = withLang("en", () => buildGltfExport(source.text, generatedFrom));
   if (!built.ok) {
     throw new CliActionError("refused", `${source.label} has nothing to export: ${built.messages.slice(0, 5).join(" ")}`, "three-d-codeblocks:check-shapes lists every line that is wrong.");
   }
@@ -159,7 +149,7 @@ async function exportGltf(call: CliCall, write: boolean): Promise<CliOutcome> {
     ? (name, from) => app.fileManager.getAvailablePathForAttachment(name, from)
     : (name, from) => peekAttachmentPath(app, name, from));
   if (target.kind === "unknown") {
-    throw new CliActionError("refused", "the path in the attachment folder cannot be told without Obsidian creating it: the attachment setting cannot be read, or the folder is missing and Obsidian would rewrite the file name", "Run without dry-run, or create the attachment folder first.");
+    throw cliAttachmentPathRefusal({ otherDestination: false });
   }
   if (target.kind === "folder") throw new CliActionError("refused", `a folder is in the way at ${target.path}`, "Rename the folder or change the title of the model.");
   if (target.kind === "taken") throw new CliActionError("refused", `the name ${target.path} is taken`, "Change the title of the model, or rename what is there.");
@@ -190,7 +180,7 @@ async function exportGltf(call: CliCall, write: boolean): Promise<CliOutcome> {
 async function plannedMove(call: CliCall): Promise<{ file: TFile; found: { fence: Fence; lines: string[] } }> {
   const { file, line } = noteWithLine(call);
   const text = await noteText(call.app, file);
-  const found = inEnglish(() => shapesFenceAtLine(text, line - 1));
+  const found = withLang("en", () => shapesFenceAtLine(text, line - 1));
   if (found === null) throw noBlock("shapes", file.path, line);
   if ("problem" in found) throw new CliActionError("refused", `${file.path}, line ${line}: ${found.problem}`, "Nothing was written.");
   return { file, found };
@@ -209,7 +199,7 @@ async function previewMove(call: CliCall): Promise<CliOutcome> {
   const { file, found } = await plannedMove(call);
   const path = await peekAttachmentPath(call.app, shapesFileName(found.fence, file.basename), file.path);
   if (path === null) {
-    throw new CliActionError("refused", "the path in the attachment folder cannot be told without Obsidian creating it: the attachment setting cannot be read, or the folder is missing and Obsidian would rewrite the file name", "Run without dry-run, or create the attachment folder first.");
+    throw cliAttachmentPathRefusal({ otherDestination: false });
   }
   if (await call.app.vault.adapter.exists(path)) throw new CliActionError("refused", `${path} already exists`, "Change the title of the model, or rename what is there.");
   return moveOutcome(file, found.fence, path, false);
@@ -232,7 +222,7 @@ function shapesFileTarget(call: CliCall): TFile {
   return file;
 }
 
-const unpackRefused = (file: TFile, message: () => string): CliActionError => new CliActionError("refused", `${file.path}: ${inEnglish(message)}`);
+const unpackRefused = (file: TFile, message: () => string): CliActionError => new CliActionError("refused", `${file.path}: ${withLang("en", message)}`);
 
 const unpackData = (file: TFile, note: string, line: number): Record<string, unknown> => ({ removed: file.path, note, line: line + 1 });
 
@@ -254,8 +244,8 @@ async function doUnpack(call: CliCall): Promise<CliOutcome> {
   const result = await unpackShapesFile(call.app, obsidianWritePorts(call.app), file);
   if (!result.ok) throw unpackRefused(file, result.message);
   const { notePath, from } = result.ref;
-  if (!result.trashed) throw new CliActionError("failed", inEnglish(result.message), "The note holds the block; remove the file by hand once the note is as you want it.", { effect: "changed", paths: [notePath] });
-  return { summary: inEnglish(result.message), effect: "deleted", paths: [file.path], data: unpackData(file, notePath, from) };
+  if (!result.trashed) throw new CliActionError("failed", withLang("en", result.message), "The note holds the block; remove the file by hand once the note is as you want it.", { effect: "changed", paths: [notePath] });
+  return { summary: withLang("en", result.message), effect: "deleted", paths: [file.path], data: unpackData(file, notePath, from) };
 }
 
 /** Opens a fence on its own line (not behind a list marker), which is what the block writer of the kit finds again. */
@@ -310,7 +300,7 @@ export function shapesCliActions(): CliAction[] {
       scope: ["path", "file"],
       params: [
         { name: "line", value: "<number>", description: `${LINE_DESCRIPTION}; needed for a note` },
-        { name: "limit", value: "<number>", description: `Most issues listed (default ${ISSUE_LIMIT}, at most ${ISSUE_LIMIT_MAX})` },
+        ISSUE_CAP.param,
       ],
       run: checkShapes,
     },

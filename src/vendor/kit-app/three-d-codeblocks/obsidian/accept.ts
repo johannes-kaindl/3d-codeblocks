@@ -1,10 +1,10 @@
-// vendored from obsidian-kit@0.151.0, src/apps/three-d-codeblocks/obsidian/accept.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/accept.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Uebernehmen im Prompt-Panel (Spec Modell per Prompt § 6.3/§ 5). Seit K9 Etappe 3 schreibt der Kit-Rahmen (`buildPromptPanel`, Station 7) ueber `acceptPanel`
 // des Kits und setzt den Schnappschuss vor jedem Ueberschreiben selbst; hier steht nur die Beschreibung (`acceptSpecFor`): Zaun-Sprache, die Kette aus den
 // Runden (`acceptText`), Dateiname und Verweis einer neuen .shapes-Datei, Beschriftung eines neu eingefuegten Blocks, und die offene ShapesFileView,
 // deren ungespeicherter Puffer vor dem Schreiben auf die Platte muss (`prepare`; das Kit kennt keine Plugin-Ansichten).
 // Lesemodus: `readingMode: "refuse"` (der Block geht nur in den Quellmodus); `acceptPanel` wirft nie.
-import { TFile, type App, type MarkdownView } from "obsidian";
+import { type App, type MarkdownView } from "obsidian";
 import { exportBaseName } from "../core/shapes/export";
 import { acceptText, chainOf, type PanelState, type PanelTarget } from "../core/shapes/panel-state";
 import { parseShapes } from "../core/shapes/parse";
@@ -12,8 +12,8 @@ import { referenceBlock, shapesBlock } from "../core/shapes/references";
 import { acceptStrings } from "../ui-texts";
 import { t } from "../strings";
 import type { WritePorts } from "../../../kit/block-writer";
-import { readBlockText, type AcceptEnv, type AcceptOutcome, type AcceptSpec } from "../../../kit-obsidian/panel-accept";
-import { VIEW_TYPE_SHAPES } from "./shapes-file-view";
+import { readTargetText, type AcceptEnv, type AcceptOutcome, type AcceptSpec } from "../../../kit-obsidian/panel-accept";
+import { ShapesFileView, VIEW_TYPE_SHAPES } from "./shapes-file-view";
 import { errorMessage } from "../../../kit/error-message";
 
 export type { AcceptEnv, AcceptOutcome };
@@ -27,30 +27,17 @@ export function buildAcceptEnv(d: { app: App; ports: WritePorts; lastEditor: () 
   return { app: d.app, ports: d.ports, lastEditor: d.lastEditor, strings: acceptStrings(), readingMode: "refuse" };
 }
 
-/** Offene Ansichten einer .shapes-Datei (wie `convertFileToBlock`): ihr Puffer kann neuer sein als die Platte. */
-interface OpenShapesView {
-  file: TFile | null;
-  save(): Promise<void>;
-  getViewData(): string;
-}
-
-function openShapesViews(app: App, path: string): OpenShapesView[] {
+/** Offene Ansichten einer .shapes-Datei (wie `convertFileToBlock`): ihr Puffer kann neuer sein als die Platte. Ein noch nicht geladenes Blatt (Deferred View) hat keinen Puffer. */
+function openShapesViews(app: App, path: string): ShapesFileView[] {
   return app.workspace
     .getLeavesOfType(VIEW_TYPE_SHAPES)
-    .map((l) => l.view as unknown as OpenShapesView)
-    .filter((v) => v.file?.path === path);
+    .map((l) => l.view)
+    .filter((v): v is ShapesFileView => v instanceof ShapesFileView && v.file?.path === path);
 }
 
-/** Aktueller Text des Ziels fuers Panel; `null` = Datei/Block nicht (mehr) auffindbar oder veraendert. Ein Block wird ueber das Kit
- *  (`readBlockText`, Fingerabdruck samt Wiederfinden) gelesen; eine Datei aus dem Puffer der offenen Ansicht, sonst von der Platte. */
-export async function readTargetText(env: Pick<AcceptEnv, "app" | "ports">, target: PanelTarget): Promise<string | null> {
-  if (target.kind === "block") return readBlockText(env.ports, target, SHAPES_LANG);
-  if (target.kind !== "file") return null;
-  const file = env.app.vault.getFileByPath(target.path);
-  if (file === null) return null;
-  // Ungespeichertes Tippen in einer offenen Ansicht steht nur im Puffer: der ist der aktuelle Text.
-  const view = openShapesViews(env.app, target.path)[0];
-  return view ? view.getViewData() : await env.app.vault.read(file);
+/** Aktueller Text des Ziels fuers Panel (Kit `readTargetText`): eine Datei aus dem Puffer der offenen Ansicht, sonst von der Platte (Ungespeichertes Tippen steht nur im Puffer). */
+export function readShapesTarget(env: Pick<AcceptEnv, "app" | "ports">, target: PanelTarget): Promise<string | null> {
+  return readTargetText(env.app, target, SHAPES_LANG, { ports: env.ports, buffer: (path) => openShapesViews(env.app, path)[0]?.getViewData() });
 }
 
 /** Was das Panel schreibt, als Beschreibung fuer den Kit-Rahmen (ohne `beforeWrite`: den Schnappschuss setzt der Rahmen). */

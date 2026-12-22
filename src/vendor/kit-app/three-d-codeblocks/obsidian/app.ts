@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.151.0, src/apps/three-d-codeblocks/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import {
   MarkdownView,
   Notice,
@@ -21,7 +21,8 @@ import { onEndpointManagerChanged } from "../../../kit-obsidian/endpoint-source"
 import { onLevelFor, thinkingFor, withThinkingLevel, type ThinkingLevel } from "../../../kit/sampling-profiles";
 import { createLlmConnection, type LlmConnection } from "../../../kit-obsidian/llm-connection";
 import { ControlPanelView, VIEW_TYPE_3D_CONTROLS } from "./control-panel";
-import { ContextManager } from "./context-manager";
+import { createContextBudget } from "../../../kit/context-budget";
+import { isWebGlAvailable } from "../../../kit/gpu-probe";
 import { vaultEditIo } from "./edit-mode";
 import { registerModelEmbeds } from "./embed";
 import type { TrackedView } from "./tracked-view";
@@ -36,7 +37,7 @@ import {
   convertFileToBlock,
 } from "./shapes-convert";
 import { createShapesRun, promptPanelStrings, PromptPanelView, VIEW_TYPE_PROMPT, type ShapesPanelHost } from "./prompt-panel";
-import { buildAcceptEnv, readTargetText } from "./accept";
+import { buildAcceptEnv, readShapesTarget } from "./accept";
 import { createPromptPanelHost } from "../../../kit-obsidian/prompt-panel-host";
 import { clearRounds } from "../../../kit/rounds";
 import { exportShapesAsGltf } from "./shapes-export";
@@ -44,7 +45,6 @@ import { saveViewAsImage } from "./save-image";
 import { ShapesFileView, VIEW_TYPE_SHAPES } from "./shapes-file-view";
 import { SourceEditor } from "./source-editor";
 import { readSceneColors } from "./theme";
-import { isWebGLAvailable } from "./webgl";
 import { obsidianWritePorts } from "../../../kit-obsidian/write-ports";
 import { openPluginSettings } from "../../../kit-obsidian/plugin-settings";
 import { openSidebarView } from "../../../kit-obsidian/sidebar-view";
@@ -73,10 +73,11 @@ export class ThreeDCodeblocksApp {
 
   // Alle Views (Block, gltf-Block, Embed, FileView) — bekommen `modify` und Theme-Wechsel.
   private readonly views = new Set<TrackedView>();
-  private readonly contexts = new ContextManager(
-    () => this.settings.maxContexts,
-    () => Date.now(),
-  );
+  private readonly contexts = createContextBudget({
+    limit: () => this.settings.maxContexts,
+    now: () => Date.now(),
+    onReleaseError: (e) => console.error("3d-codeblocks: releasing a viewport failed", e),
+  });
   // Welcher Viewport zuletzt vom Nutzer bedient wurde — Sidebar/Toolbar (Task 10/11)
   // lesen und schreiben darueber, ohne den Block selbst zu kennen.
   readonly active = new ActiveViewport();
@@ -85,10 +86,22 @@ export class ThreeDCodeblocksApp {
   /** Der Halter des Prompt-Panels: Lauf, Sitzung und Entwurf, die das Schließen der Ansicht überstehen (K9). Entsteht in `onload`, endet in `onunload`. */
   promptHost!: ShapesPanelHost;
 
+  private settingTab: SettingsTab | null = null;
+
   constructor(readonly plugin: Plugin) {}
 
   private get app(): App {
     return this.plugin.app;
+  }
+
+  /** data.json kam von außen (Sync): derselbe Prüfweg wie beim Start; abhängige Zustände und der Einstellungs-Tab ziehen nach. */
+  reloadSettings(data: Record<string, unknown>): void {
+    const loaded = loadSettings(data);
+    if (loaded.dropped.length > 0) console.warn("[three-d-codeblocks] unreadable settings ignored:", loaded.dropped);
+    Object.assign(this.settings, loaded.settings);
+    this.llm.invalidate();
+    this.refreshPromptPanels();
+    this.settingTab?.update();
   }
 
   async load(): Promise<void> {
@@ -141,14 +154,15 @@ export class ThreeDCodeblocksApp {
       statusBar: () => this.settings.showStatusBar,
       lang: getLang(),
       fresh: (target) => ({ target, rounds: clearRounds() }),
-      run: createShapesRun({ llm: this.llm, readTargetText: (target) => readTargetText(this.acceptEnv(), target) }),
+      run: createShapesRun({ llm: this.llm, readTargetText: (target) => readShapesTarget(this.acceptEnv(), target) }),
       model: () => {
         const source = this.llm.source();
         return source.sentModel || source.model;
       },
       strings: promptPanelStrings(),
     }, INITIAL_PANEL);
-    this.plugin.addSettingTab(new SettingsTab(this.app, this.plugin as ThreeDCodeblocksPlugin));
+    this.settingTab = new SettingsTab(this.app, this.plugin as ThreeDCodeblocksPlugin);
+    this.plugin.addSettingTab(this.settingTab);
     // Der Manager kommt, geht oder wechselt den Endpunkt: frisch aufloesen, die Modellzeile eines offenen Panels laedt ihre Liste neu.
     this.plugin.register(onEndpointManagerChanged(this.app, () => {
       this.llm.invalidate();
@@ -183,7 +197,7 @@ export class ThreeDCodeblocksApp {
       settings: () => this.settings,
       factory: {
         create: (options) => new Viewport(options),
-        isWebGLAvailable,
+        isWebGLAvailable: () => isWebGlAvailable(() => createEl("canvas")),
       },
       budget: this.contexts,
       loadModel,
@@ -336,7 +350,7 @@ export class ThreeDCodeblocksApp {
               this.refreshPromptPanels();
             },
           },
-          readTargetText: (target) => readTargetText(this.acceptEnv(), target),
+          readTargetText: (target) => readShapesTarget(this.acceptEnv(), target),
           // Kit `openPluginSettings` (interne API, Formprüfung, wirft nie); klappt es nicht, sagt eine Notice, wo die Einstellungen stehen.
           openSettings: () => {
             if (!openPluginSettings(this.app, this.plugin.manifest.id)) new Notice(PANEL_TEXTS.settingsFallback);

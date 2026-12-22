@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.151.0, src/apps/three-d-codeblocks/obsidian/viewer-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/viewer-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Gemeinsamer Render-Kern aller vier Wege (Codeblock, gltf-Block, Embed, FileView).
 //
 // Aus einer Byte-Quelle + Format wird in `stage` ein Viewport — mit Fehlerbehandlung,
@@ -27,6 +27,7 @@ import type { ResourceResolver } from "./gltf-resources";
 import type { LightingMode, ModelLightsMode } from "../core/lighting";
 import { t } from "../strings";
 import { errorMessage } from "../../../kit/error-message";
+import { makeActivatable } from "../../../kit-obsidian/activatable";
 
 export interface ViewportLike {
   setModel(object: unknown): void;
@@ -347,7 +348,7 @@ export class ViewerHost {
 
     const overlay = this.stage.createDiv({ cls: "tdcb-play" });
     overlay.createSpan({ text: t("box.activate") });
-    overlay.addEventListener("click", () => void this.reactivate());
+    makeActivatable(overlay, () => void this.reactivate());
   }
 
   private async reactivate(): Promise<void> {

@@ -1,7 +1,7 @@
-// vendored from obsidian-kit@0.151.0, src/apps/three-d-codeblocks/obsidian/gltf-resources.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/gltf-resources.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Nebendateien einer glTF-Datei (`.bin`, Texturen) aus dem Vault aufloesen.
 //
-// Das Urteil ueber eine URI faellt `core/gltf-uri.ts` — hier wird es nur ausgefuehrt und
+// Das Urteil ueber eine URI faellt code-kit `pure/uri-class` — hier wird es nur ausgefuehrt und
 // protokolliert. Bewusst KEIN eigener Ablehnungsgrund in dieser Datei: sonst stuende die
 // Sicherheitsregel an zwei Orten und koennte auseinanderlaufen.
 //
@@ -9,8 +9,10 @@
 // Original-URI zurueck: three haette sie sonst geladen, und eine externe URL waere trotz „Allow external resources: aus“ ins Netz gegangen
 // (und `//host/x` oder `ht<TAB>tps://…`, die ein Muster als relativ liest). `problems` nennt dem Nutzer, was fehlt; das Modell sieht ohne die
 // Textur falsch aus, aber nie still: die Hinweiszeile unter dem Viewport steht je Datei.
+import { vaultDirname } from "../../../kit/vault-path";
 import type { App } from "obsidian";
-import { type ResourceProblem, classifyUri } from "../core/gltf-uri";
+import { classifyUri } from "../../../kit/uri-class";
+import type { ResourceProblem } from "../core/gltf-uri";
 
 export type { ResourceProblem };
 
@@ -38,8 +40,7 @@ export function createResourceResolver(
   modelPath: string,
   allowExternal: boolean | (() => boolean),
 ): ResourceResolver {
-  const slash = modelPath.lastIndexOf("/");
-  const baseDir = slash < 0 ? "" : modelPath.slice(0, slash);
+  const baseDir = vaultDirname(modelPath);
   const problems: ResourceProblem[] = [];
   const seen = new Set<string>();
 

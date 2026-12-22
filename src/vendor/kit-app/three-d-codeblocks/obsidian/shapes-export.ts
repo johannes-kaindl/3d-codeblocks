@@ -1,14 +1,15 @@
-// vendored from obsidian-kit@0.151.0, src/apps/three-d-codeblocks/obsidian/shapes-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/shapes-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Befehl "Export shapes model as glTF": Quelle ist der ```shapes-Block unter dem Cursor
 // oder die aktive .shapes-Datei. Ziel ist der Attachment-Ordner; eine vorhandene Datei
 // wird nur nach Rückfrage überschrieben — nie still, und nie als "Tisch 1.gltf"-Kette.
+import { joinVaultPath, vaultDirname } from "../../../kit/vault-path";
 import { MarkdownView, Notice, TFile, type App } from "obsidian";
 import { buildGltfExport, exportBaseName } from "../core/shapes/export";
 import { capList } from "../core/shapes/convert";
 import { findFenceAt } from "../../../kit/fences";
 import { t } from "../strings";
 import { errorMessage } from "../../../kit/error-message";
-import { reservePath } from "../../../kit-obsidian/path-reservation";
+import { createExclusive } from "../../../kit-obsidian/path-reservation";
 
 interface Source {
   text: string;
@@ -72,8 +73,7 @@ export async function locateExportTarget(
 ): Promise<ExportTarget> {
   const freePath = await pathFor(fileName, sourcePath);
   if (freePath === null) return { kind: "unknown" };
-  const slash = freePath.lastIndexOf("/");
-  const wanted = slash >= 0 ? `${freePath.slice(0, slash)}/${fileName}` : fileName;
+  const wanted = joinVaultPath(vaultDirname(freePath), fileName);
   let target = app.vault.getAbstractFileByPath(wanted);
 
   if (target && !(target instanceof TFile)) return { kind: "folder", path: wanted };
@@ -89,19 +89,8 @@ export async function locateExportTarget(
 
 /** Legt die Exportdatei an und überschreibt nie; `false`: der Pfad gilt inzwischen als belegt, nichts geschrieben. */
 export async function createExportFile(app: App, path: string, json: string): Promise<boolean> {
-  // Reservieren (Kit `path-reservation`, obsidian-kit 0.114.0): ein gleichzeitiges `create` auf denselben Pfad überschriebe still. Ist der Pfad
-  // reserviert oder inzwischen angelegt, gilt er als belegt (der Nutzer entscheidet beim nächsten Export über das Überschreiben).
-  const release = reservePath(app, path);
-  if (release === null || app.vault.getAbstractFileByPath(path) !== null) {
-    release?.();
-    return false;
-  }
-  try {
-    await app.vault.create(path, json);
-  } finally {
-    release();
-  }
-  return true;
+  // Belegt (auch reserviert): der Nutzer entscheidet beim nächsten Export über das Überschreiben.
+  return (await createExclusive(app, path, json)) !== null;
 }
 
 export function exportFileName(title: string | undefined, fallbackName: string): string {

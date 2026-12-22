@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.151.0, src/apps/three-d-codeblocks/obsidian/shapes-convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/shapes-convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Umwandeln ```shapes-Block <-> .shapes-Datei (Spec Modell per Prompt § 5.2). Beide Richtungen sind
 // ein UMZUG, keine Kopie: hinterher gibt es den Text genau einmal. Datenschutz geht vor Komfort:
 // jede Unsicherheit ist eine Ablehnung MIT Meldung, nie ein stilles Nichts und nie ein Schreibversuch.
@@ -23,8 +23,9 @@ import {
   type NoteText,
 } from "../core/shapes/references";
 import { BlockChangedError, replaceLines, type WritePorts } from "../../../kit/block-writer";
+import { readNoteText } from "../../../kit/note-edit";
 import { resolveModelPath } from "./file-source";
-import { VIEW_TYPE_SHAPES } from "./shapes-file-view";
+import { ShapesFileView, VIEW_TYPE_SHAPES } from "./shapes-file-view";
 import { t } from "../strings";
 import { errorMessage } from "../../../kit/error-message";
 import { createAttachmentFile } from "../../../kit-obsidian/panel-accept";
@@ -177,7 +178,7 @@ export async function convertBlockAt(env: ConvertEnv, path: string, lineStart: n
   const file = app.vault.getFileByPath(path);
   let text: string;
   try {
-    text = ports.editorFor(path)?.getValue() ?? (await ports.vault.read(path));
+    text = await readNoteText(ports, path);
   } catch (error) {
     notice(t("conv.readFailed", path, errorMessage(error)));
     return false;
@@ -240,12 +241,6 @@ function targetFile(app: App): TFile | null {
 
 export function canConvertFileToBlock(app: App): boolean {
   return targetFile(app) !== null;
-}
-
-interface OpenShapesView {
-  file: TFile | null;
-  save(): Promise<void>;
-  getViewData(): string;
 }
 
 const SCANNED_EXTENSIONS = new Set(["md", "canvas", "base"]);
@@ -368,7 +363,7 @@ export async function planFileToBlock(app: App, ports: WritePorts, file: TFile, 
   if (scanned.length > 300) onScan?.(scanned.length);
   // Ungespeichertes Tippen in einer offenen Notiz steht nur im Editor-Puffer, nicht auf der Platte.
   const notes: NoteText[] = await Promise.all(
-    scanned.map(async (f) => ({ path: f.path, text: ports.editorFor(f.path)?.getValue() ?? (await app.vault.read(f)) })),
+    scanned.map(async (f) => ({ path: f.path, text: await readNoteText(ports, f.path) })),
   );
   const markdown = notes.filter((n) => /\.md$/i.test(n.path));
   const refs = findModelReferences(markdown, file.path, (link, sourcePath) => resolveModelPath(app, link, sourcePath)?.path ?? null);
@@ -396,8 +391,8 @@ export async function unpackShapesFile(app: App, ports: WritePorts, file: TFile,
   const { ref } = plan;
   // Offene Ansichten der Datei: ungespeicherte Eingaben zuerst auf die Platte (save), sonst zoege der
   // Umzug den veralteten Plattentext in die Notiz und die Eingaben gingen mit dem Papierkorb verloren.
-  const leaves = app.workspace.getLeavesOfType(VIEW_TYPE_SHAPES).filter((l) => (l.view as unknown as OpenShapesView).file?.path === file.path);
-  const views = leaves.map((l) => l.view as unknown as OpenShapesView);
+  const leaves = app.workspace.getLeavesOfType(VIEW_TYPE_SHAPES).filter((l) => l.view instanceof ShapesFileView && l.view.file?.path === file.path);
+  const views = leaves.map((l) => l.view as ShapesFileView);
   for (const view of views) await view.save();
   const text = await app.vault.read(file);
   // Unmittelbar vor dem Schreiben: hat sich die Datei seit dem Lesen geaendert, wuerde der Umzug
@@ -425,8 +420,7 @@ export async function unpackShapesFile(app: App, ports: WritePorts, file: TFile,
     // sichert verzoegert). Scheitert das Sichern, bleibt die Datei.
     try {
       for (const leaf of app.workspace.getLeavesOfType("markdown")) {
-        const view = leaf.view as unknown as { file?: TFile | null; save?: () => Promise<void> };
-        if (view.file?.path === ref.notePath) await view.save?.();
+        if (leaf.view instanceof MarkdownView && leaf.view.file?.path === ref.notePath) await leaf.view.save();
       }
     } catch (error) {
       return kept(() => t("conv.doneNoteNotSaved", file.name, ref.notePath, errorMessage(error), file.path));

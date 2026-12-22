@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.151.0, src/apps/three-d-codeblocks/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Deklarative Einstellungen: der Host fragt `getSettingDefinitions()` ab (Floor 1.15.1) und ruft
 // `display()` bei nichtleerer Liste nie. Nur so erscheinen die Zeilen in der Settings-Suche.
 // Fast alle Zeilen sind reine Controls; die Hilfe-Zeile, die Statusleisten-Zeile und der
@@ -102,7 +102,7 @@ export class SettingsTab extends PluginSettingTab {
               },
             },
           },
-        ],
+        ] satisfies SettingDefinitionItem<keyof PluginSettings>[],
       },
       {
         kind: "storage",
@@ -116,7 +116,7 @@ export class SettingsTab extends PluginSettingTab {
               options: { block: t("settings.acceptAs.block"), file: t("settings.acceptAs.file") },
             },
           },
-        ],
+        ] satisfies SettingDefinitionItem<keyof PluginSettings>[],
       },
       {
         kind: "appearance",
@@ -131,12 +131,12 @@ export class SettingsTab extends PluginSettingTab {
               await this.plugin.saveSettings();
             },
           }),
-        ],
+        ] satisfies SettingDefinitionItem<keyof PluginSettings>[],
       },
       {
         kind: "connection",
         // Texte kommen aus dem Kit (englische Default-Texte) — kein eigenes Buendel.
-        items: [{ name: t("settings.llm"), desc: "", render: (setting: Setting) => this.plugin.llm.renderSettings(settingBodyHost(setting), { lang: getLang() }) }],
+        items: [{ name: t("settings.llm"), desc: "", render: (setting: Setting) => this.plugin.llm.renderSettings(settingBodyHost(setting), { lang: getLang() }) }] satisfies SettingDefinitionItem<keyof PluginSettings>[],
       },
       {
         kind: "advanced",
@@ -157,7 +157,7 @@ export class SettingsTab extends PluginSettingTab {
             desc: t("settings.locked.desc"),
             control: { type: "text", key: "lockedNodePrefixes" },
           },
-        ],
+        ] satisfies SettingDefinitionItem<keyof PluginSettings>[],
       },
     ];
   }

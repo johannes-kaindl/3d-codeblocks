@@ -1,10 +1,11 @@
-// vendored from obsidian-kit@0.151.0, src/apps/three-d-codeblocks/core/shapes/references.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/core/shapes/references.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Wer verwendet eine Modell-Datei? Pure. Gebraucht vor dem Umwandeln Datei → Block: nur
 // bei genau EINEM Verweis ist es ein Umzug; bei mehr entstünde eine zweite Wahrheit oder
 // ein toter Verweis (Spec § 5.2). Obsidian indiziert Codeblock-Inhalte nicht als Links —
 // deshalb ein eigener Textlauf über ```3d-Blöcke UND Embeds, mit EINER Auflösungsfunktion
 // von außen, damit beide Wege dieselbe Wikilink-Semantik haben.
 // Ein übersehener Verweis lässt Datei → Block eine noch benutzte Datei löschen: im Zweifel zählen.
+import { baseName } from "../../../../kit/rel-path";
 import { parseBlockConfig } from "../block-config";
 import { listAllFences, wrapInFence } from "../../../../kit/fences";
 
@@ -207,7 +208,7 @@ export function unaccountedMentions(
   refs: readonly ModelReference[],
 ): { notePath: string; line: number; text: string }[] {
   const fold = (t: string) => t.normalize("NFC").toLowerCase();
-  const base = fold(targetPath.slice(targetPath.lastIndexOf("/") + 1));
+  const base = fold(baseName(targetPath));
   if (base === "") return [];
   const needleSet = new Set<string>();
   const addEncoded = (name: string) => {
@@ -223,7 +224,7 @@ export function unaccountedMentions(
     needleSet.add(name.replace(/ /g, "%20"));
   };
   addEncoded(base);
-  addEncoded(fold(targetPath.slice(targetPath.lastIndexOf("/") + 1).normalize("NFD")));
+  addEncoded(fold(baseName(targetPath).normalize("NFD")));
   const needles = [...needleSet].filter((n) => n !== "");
   /** Anzahl der Erwähnungen: Treffer aller Varianten, überlappende Treffer (z. B. zwei Schreibweisen
    *  derselben Erwähnung) werden zu einem Intervall verschmolzen und nur einmal gezählt. Die Indizes
