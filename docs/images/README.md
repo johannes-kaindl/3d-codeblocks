@@ -95,24 +95,27 @@ Der Vault entsteht unter `$STAGING_VAULTS_DIR/3d-codeblocks` (die Variable ist P
 
 ## Store listing
 
-Die Store-Bilder und der README-Clip entstehen in clipwerk aus Aufnahmen dieses Repos, die `scripts/listing.ts` macht (`npm run listing`). Die Bilder oben fasst er nicht an. Die Ausgabe (`out/listing/`) ist nicht getrackt; neben jedem Bild liegt eine JSON mit Maßen, Schriftgröße der Hauptstelle, Commit, Versionen und Datum, dazu `stellen.json` mit den Rechtecken für die Ausschnitte.
+Die Store-Bilder und der README-Clip entstehen in clipwerk aus Aufnahmen dieses Repos, die `scripts/listing.ts` macht (`npm run listing`). Die Bilder oben fasst er nicht an. Die Ausgabe (`out/listing/`) ist nicht getrackt; neben jedem Bild liegt eine JSON mit Maßen, Schriftgröße der Hauptstelle, Commit, Versionen und Datum, dazu `stellen.json` mit den Rechtecken für die Ausschnitte und `modell.json` mit Wunsch, Wartezeit und Antwort des Sprachmodells.
 
-Zustand: Standard-Theme **dunkel**, englische Oberfläche, keine Seitenleisten, kein Ribbon, keine Statusleiste, keine Hinweise, Notizschrift 20 px (bei den Quelltext-Motiven 23 px, damit die Codezeile 20 px erreicht), Zoom 1. Modelle nur selbst erzeugt (`fixture/make-models.mjs`; `house.gltf` ist `listingHouseGltf()`, ein farbiges Puppenhaus in mittleren Tönen, weil helle Flächen zu Weiß ausbrennen), Notizen aus `fixture/listing/`, Blöcke ohne `title:`. Die Werkzeugleiste erscheint beim Überfahren; greift das in der Zweitinstanz nicht, setzt der Treiber sie auf `opacity: 1` (derselbe Zustand, vermerkt als `leiste_per_opacity`). Gedreht, gezoomt und gespeichert wird mit echten Maus-Ereignissen. Für `drehen-speichern/`, `ergebnis` und `bedienung` stellt der Treiber vorher wie von Hand den Blick ein (kurz nach unten ziehen, mit dem Mausrad heran, bis das Haus die Fläche füllt); in der Notiz steht dabei keine `view:`-Zeile. Der Treiber stellt Einstellungen, `data.json` und den Vault am Ende wieder her. Ein Motiv, dessen Prüfung rot ist, schreibt kein Bild.
+Zustand: Standard-Theme **dunkel**, englische Oberfläche, kein Ribbon, keine Statusleiste, keine Hinweise, Notizschrift 20 px (bei den Quelltext-Motiven 23 px, damit die Codezeile 20 px erreicht), Zoom 1. Seitenleisten sind zu, außer beim Prompt-Panel. Modelle der Standbilder nur selbst erzeugt (`fixture/make-models.mjs`; `house.gltf` ist `listingHouseGltf()`, ein farbiges Puppenhaus in mittleren Tönen, weil helle Flächen zu Weiß ausbrennen), Notizen aus `fixture/listing/`, Blöcke ohne `title:`. Für `ergebnis` stellt der Treiber vorher wie von Hand den Blick ein (kurz nach unten ziehen, mit dem Mausrad heran). Der Treiber stellt Einstellungen, `data.json` und den Vault am Ende wieder her. Ein Motiv, dessen Prüfung rot ist, schreibt kein Bild.
+
+**Model by prompt ist echt.** `beschreiben/`, `prompt` und `prompt-mobil` rechnen auf einem Modell in LM Studio (`LISTING_MODELL`, Vorgabe `qwen/qwen4-35b-a3b`); es muss geladen sein, der Treiber lädt keines. Zwischen Plugin und LM Studio steht ein Durchreicher auf 127.0.0.1, der nur die CORS-Kopfzeilen ergänzt. Keine Antwort wird vorgegeben oder nachbearbeitet. Geprüft wird: mindestens drei Teile, keines unter dem Boden, Vorschau nicht leer und unverdeckt; nach der Änderung ist das oberste Teil rot. Die Qualitätszeile unter der Modellauswahl zeigt nur, was das Plugin selbst zeigt.
 
 | Aufnahme | Muss zeigen (geprüft) |
 |---|---|
-| `drehen-speichern/` | Sequenz, geteilt (800 × 316): links Quelltext, rechts Modell. Ziehen dreht, Mausrad zoomt, Klick auf den Pin, danach steht die `view:`-Zeile links. `clip.json` daneben trägt `marken`, `zeiger`, `klicks`, `tasten`, `schritte`. |
+| `beschreiben/` | Sequenz (790 × 314): Notiz links, Panel rechts. `A small round table` wird getippt, *Create*, Vorschau, *Insert code block*, der Block steht gerendert in der Notiz, Ziehen dreht. Einstellung *Default height* 200. Liegt die Schreibmarke nach dem Einfügen im Block (Live Preview zeigt dann Quelltext), setzt der Treiber sie ans Ende und vermerkt `cursor_versetzt`. `clip.json` daneben trägt `marken`, `zeiger`, `klicks`, `tasten`, `schritte`, `wartezeit_ms`. |
 | `ergebnis` | Leseansicht: Überschrift „Ground floor“ und das Haus, beide ganz. |
 | `vorher`, `nachher` | Dieselbe Notiz im Quelltext (Block mit `file: house.gltf`) und gerendert. |
-| `bedienung` | Gedrehtes Modell mit Werkzeugleiste, **Save view** bedienbar. |
-| `bedienung-zeile` | Quelltext mit der `view:`-Zeile, die der Klick auf den Pin geschrieben hat. |
+| `prompt` | Nur das Panel nach zwei Runden (`A small round table`, `Make the top red`): Vorschau, „Changes in this round“, Runden, *Insert code block*. |
 | `stl`, `punkte`, `gcode`, `shapes` | Je Überschrift und Modell: farbiges STL, Punktwolke, G-Code, `shapes`-Block (Tisch). |
-| `ergebnis-mobil`, `vorher-mobil`, `nachher-mobil`, `bedienung-mobil`, `stl-mobil`, `punkte-mobil`, `gcode-mobil` | Dieselben Zustände in der Mobil-Emulation (440 × 956). |
+| `ergebnis-mobil`, `vorher-mobil`, `nachher-mobil`, `prompt-mobil`, `stl-mobil`, `punkte-mobil`, `gcode-mobil` | Dieselben Zustände in der Mobil-Emulation (440 × 956). |
+
+Unterschrift des Clips in den READMEs (Wert aus `beschreiben/sequenz.json`, `herkunft.wartezeit_ms`, und die Obsidian-Version aus derselben Datei): „Assembled from single screenshots of Obsidian <Version>. The model is `qwen/qwen4-35b-a3b` running in LM Studio; the wait for its answer (<Wert> s) is cut short, and the pointer is drawn in.“
 
 ```bash
 npm run build && npm run shots -- --setup
-npm run listing -- --port <port>                          # alles
-npm run listing -- --port <port> --only drehen-speichern  # nur die Clip-Sequenz
+npm run listing -- --port <port>                      # alles
+npm run listing -- --port <port> --only beschreiben   # nur die Clip-Sequenz
 ```
 
 ## UI-Strings (verbatim aus `src/`)
