@@ -3709,6 +3709,8 @@ const SMOKE_NOTE_KEYS = "_tdcb-gui-smoke-keys.md";
 const SMOKE_LINES_5 = "_tdcb-smoke-lines5.shapes";
 const SMOKE_LINES_200 = "_tdcb-smoke-lines200.shapes";
 const SMOKE_LINES_0 = "_tdcb-smoke-lines0.shapes";
+const SMOKE_LOSS_A = "_tdcb-smoke-loss-a.shapes";
+const SMOKE_LOSS_B = "_tdcb-smoke-loss-b.shapes";
 /** `title:` bestimmt den Dateinamen beim Umzug Block -> Datei (exportBaseName). */
 const MOVED_TITLE = "_tdcb-smoke-moved";
 const CMD_BLOCK_TO_FILE = `${PLUGIN_ID}:convert-shapes-block-to-file`;
@@ -3728,6 +3730,8 @@ const SHAPES_WHITELIST = `
     SMOKE_LINES_5,
     SMOKE_LINES_200,
     SMOKE_LINES_0,
+    SMOKE_LOSS_A,
+    SMOKE_LOSS_B,
   ])};
   const movedRe = new RegExp(${JSON.stringify(`^${MOVED_TITLE}( \\d+)?\\.shapes$`)});
   const mine = (f) => !!f && (exactNames.includes(f.name) || movedRe.test(f.name));
@@ -3836,7 +3840,7 @@ async function sectionShapesFile(cdp: Cdp): Promise<void> {
   for (const path of reset.wiped) console.log(`  Aufgeräumt (Rest eines früheren Laufs): ${path}`);
   const remaining = reset.remaining;
   if (remaining.length > 0) {
-    skipIds(["SH6", "SH6b", "SH7", "SH8", "SH13", "SH14", "SH14b", "SH15", "SH15b", "SH16", "SH16b", "SH17", "SH9", "SH10", "SH11", "SH12", "SH12b"],
+    skipIds(["SH6", "SH6b", "SH7", "SH8", "SH13", "SH14", "SH14b", "SH15", "SH15b", "SH16", "SH16b", "SH17", "SH18", "SH19", "SH20", "SH9", "SH10", "SH11", "SH12", "SH12b"],
       `${remaining.join(", ")} liegt nach dem Zurücksetzen noch im Vault — Besitz nicht bewiesen, nichts gemessen`,
     );
     return;
@@ -3872,10 +3876,10 @@ async function sectionShapesFile(cdp: Cdp): Promise<void> {
       const canvas = root.querySelector(".tdcb-shapes-model canvas");
       return {
         width: Math.round(root.getBoundingClientRect().width),
-        pills: [...root.querySelectorAll(".tdcb-shapes-pill")].map((p) => ({
+        pills: [...root.querySelectorAll('.okit-sp-switch [role="radio"]')].map((p) => ({
           label: p.textContent.trim(),
           visible: p.getClientRects().length > 0,
-          pressed: p.getAttribute("aria-pressed"),
+          pressed: p.getAttribute("aria-checked"),
         })),
         colors: canvas ? (sample(canvas)?.colors ?? 0) : 0,
         editors: root.querySelectorAll(".tdcb-shapes-text .cm-content").length,
@@ -3907,7 +3911,7 @@ async function sectionShapesFile(cdp: Cdp): Promise<void> {
       record(
         "SH6. Die .shapes-Datei öffnet in der eigenen Ansicht mit Pillen",
         sixOk,
-        `Breite ${s.width} px · sichtbar: ${visibleLabels.join("/")} (erwartet ${expectedLabels.join("/")}) · aria-pressed=true: ${pressed.map((p) => p.label).join("/") || "keine"} (erwartet genau ${expectedPressed}) · ${s.colors} Farbtöne · ${s.editors} Texteditor`,
+        `Breite ${s.width} px · sichtbar: ${visibleLabels.join("/")} (erwartet ${expectedLabels.join("/")}) · aria-checked=true: ${pressed.map((p) => p.label).join("/") || "keine"} (erwartet genau ${expectedPressed}) · ${s.colors} Farbtöne · ${s.editors} Texteditor`,
       );
       if (!wide) skipped("SH6b. Drei Pillen und Start in Split ab 700 px", `Ansichtsbreite nur ${s.width} px — der breite Fall wurde nicht gemessen`);
       else record("SH6b. Drei Pillen und Start in Split ab 700 px", sixOk, `Breite ${s.width} px: drei Pillen, Split gedrückt (zusammen mit SH6 gemessen)`);
@@ -3950,7 +3954,7 @@ async function sectionShapesFile(cdp: Cdp): Promise<void> {
       const root = leaf.view.containerEl;
       // Im schmalen Fall ist der Text nur ueber die Pille sichtbar.
       if (root.querySelector(".tdcb-shapes-text")?.classList.contains("is-hidden")) {
-        root.querySelector('.tdcb-shapes-pill[data-mode="text"]')?.click();
+        root.querySelector('[role="radio"][data-value="source"]')?.click();
       }
       typeAtEnd(leaf, "\\nbox Kaputt size 1 2");
       return true;
@@ -4007,7 +4011,7 @@ async function sectionShapesFile(cdp: Cdp): Promise<void> {
       const s = sample(canvas);
       const c = canvas.getBoundingClientRect();
       const m = model.getBoundingClientRect();
-      const b = root.querySelector(".tdcb-shapes-body").getBoundingClientRect();
+      const b = root.querySelector(".okit-sp-body").getBoundingClientRect();
       return {
         box: s?.box ?? null,
         canvas: [Math.round(c.width), Math.round(c.height)],
@@ -4033,7 +4037,7 @@ async function sectionShapesFile(cdp: Cdp): Promise<void> {
         : `Hüllbox-Mitte ${s.box ? `${(s.box.cx * 100).toFixed(0)} %/${(s.box.cy * 100).toFixed(0)} %` : "keine Pixel"} (erwartet 50 % ± 10) · Ausdehnung ${s.box ? `${(s.box.w * 100).toFixed(0)} %×${(s.box.h * 100).toFixed(0)} %` : "-"} · Randabstand l/o/r/u ${s.box ? [s.box.l, s.box.t, s.box.r, s.box.b].map((v) => (v * 100).toFixed(0) + " %").join("/") : "-"} (erwartet je > 0) · Canvas ${s.canvas.join("×")} · Modell-Spalte ${s.pane.join("×")} · Fläche ${s.body.join("×")} px`;
     await cdp.evaluate(`
       ${SHAPES_LEAF}
-      leafFor(${JSON.stringify(SMOKE_VIEW_SHAPES)})?.view.containerEl.querySelector('.tdcb-shapes-pill[data-mode="model"]')?.click();
+      leafFor(${JSON.stringify(SMOKE_VIEW_SHAPES)})?.view.containerEl.querySelector('[role="radio"][data-value="preview"]')?.click();
       await new Promise((r) => setTimeout(r, 600));
       return true;
     `);
@@ -4094,7 +4098,7 @@ async function sectionShapesFile(cdp: Cdp): Promise<void> {
       const editor = root?.querySelector(".tdcb-shapes-text .cm-editor");
       const text = root?.querySelector(".tdcb-shapes-text");
       const model = root?.querySelector(".tdcb-shapes-model");
-      const body = root?.querySelector(".tdcb-shapes-body");
+      const body = root?.querySelector(".okit-sp-body");
       if (!editor || !text || !body || text.classList.contains("is-hidden")) return null;
       const px = (v) => parseFloat(v) || 0;
       const e = getComputedStyle(editor);
@@ -4111,7 +4115,7 @@ async function sectionShapesFile(cdp: Cdp): Promise<void> {
         editorH: Math.round(editor.getBoundingClientRect().height),
         modelH: modelShown ? Math.round(model.getBoundingClientRect().height) : null,
         bodyH: Math.round(body.getBoundingClientRect().height),
-        split: body.classList.contains("is-split"),
+        split: body.dataset.mode === "split",
       };
     `;
     interface EndsState {
@@ -4129,7 +4133,7 @@ async function sectionShapesFile(cdp: Cdp): Promise<void> {
     const clickPill = async (mode: string): Promise<void> => {
       await cdp.evaluate(`
         ${SHAPES_LEAF}
-        leafFor(${JSON.stringify(SMOKE_VIEW_SHAPES)})?.view.containerEl.querySelector('.tdcb-shapes-pill[data-mode="${mode}"]')?.click();
+        leafFor(${JSON.stringify(SMOKE_VIEW_SHAPES)})?.view.containerEl.querySelector('[role="radio"][data-value="${{ model: "preview", text: "source", split: "split" }[mode]}"]')?.click();
         await new Promise((r) => setTimeout(r, 500));
         return true;
       `);
@@ -4140,7 +4144,7 @@ async function sectionShapesFile(cdp: Cdp): Promise<void> {
     const textEnds = await pollState<EndsState>(cdp, endsExpr, hasEnd, 8_000);
     const wideNow = await cdp.evaluate<boolean>(`
       ${SHAPES_LEAF}
-      return !!leafFor(${JSON.stringify(SMOKE_VIEW_SHAPES)})?.view.containerEl.querySelector('.tdcb-shapes-pill[data-mode="split"]:not([hidden])');
+      return !!leafFor(${JSON.stringify(SMOKE_VIEW_SHAPES)})?.view.containerEl.querySelector('[role="radio"][data-value="split"]:not([hidden])');
     `);
     let splitEnds: { state: EndsState | null; reached: boolean } | null = null;
     if (wideNow) {
@@ -4280,10 +4284,10 @@ async function sectionShapesFile(cdp: Cdp): Promise<void> {
         editorH: editor.getBoundingClientRect().height,
         extras: px(e.borderTopWidth) + px(e.borderBottomWidth) + px(c.paddingTop) + px(c.paddingBottom),
         paneInner: text.getBoundingClientRect().height - px(t.paddingTop) - px(t.paddingBottom),
-        bodyH: root.querySelector(".tdcb-shapes-body").getBoundingClientRect().height,
+        bodyH: root.querySelector(".okit-sp-body").getBoundingClientRect().height,
         scrolls: scroller.scrollHeight > scroller.clientHeight + 1,
         modelH: modelShown ? model.getBoundingClientRect().height : null,
-        split: root.querySelector(".tdcb-shapes-body").classList.contains("is-split"),
+        split: root.querySelector(".okit-sp-body").dataset.mode === "split",
       };
     `;
     interface HeightState {
@@ -4314,7 +4318,7 @@ async function sectionShapesFile(cdp: Cdp): Promise<void> {
       await cdp.evaluate(`
         ${SHAPES_LEAF}
         await new Promise((r) => setTimeout(r, 500));
-        leafFor(${JSON.stringify(path)})?.view.containerEl.querySelector('.tdcb-shapes-pill[data-mode="${mode}"]')?.click();
+        leafFor(${JSON.stringify(path)})?.view.containerEl.querySelector('[role="radio"][data-value="${{ model: "preview", text: "source", split: "split" }[mode]}"]')?.click();
         await new Promise((r) => setTimeout(r, 700));
         return true;
       `);
@@ -4338,14 +4342,14 @@ async function sectionShapesFile(cdp: Cdp): Promise<void> {
     await openFileInLeaf(cdp, SMOKE_LINES_5);
     const wide16 = await cdp.evaluate<boolean>(`
       ${SHAPES_LEAF}
-      return !!leafFor(${JSON.stringify(SMOKE_LINES_5)})?.view.containerEl.querySelector('.tdcb-shapes-pill[data-mode="split"]:not([hidden])');
+      return !!leafFor(${JSON.stringify(SMOKE_LINES_5)})?.view.containerEl.querySelector('[role="radio"][data-value="split"]:not([hidden])');
     `);
     let f4: HeightState | null = null;
     let split_ok = true;
     if (wide16) {
       await cdp.evaluate(`
         ${SHAPES_LEAF}
-        leafFor(${JSON.stringify(SMOKE_LINES_5)})?.view.containerEl.querySelector('.tdcb-shapes-pill[data-mode="split"]')?.click();
+        leafFor(${JSON.stringify(SMOKE_LINES_5)})?.view.containerEl.querySelector('[role="radio"][data-value="split"]')?.click();
         await new Promise((r) => setTimeout(r, 800));
         return true;
       `);
@@ -4390,7 +4394,7 @@ async function sectionShapesFile(cdp: Cdp): Promise<void> {
     await openFileInLeaf(cdp, SMOKE_LINES_5);
     await cdp.evaluate(`
       ${SHAPES_LEAF}
-      leafFor(${JSON.stringify(SMOKE_LINES_5)})?.view.containerEl.querySelector('.tdcb-shapes-pill[data-mode="text"]')?.click();
+      leafFor(${JSON.stringify(SMOKE_LINES_5)})?.view.containerEl.querySelector('[role="radio"][data-value="source"]')?.click();
       await new Promise((r) => setTimeout(r, 600));
       document.activeElement?.blur?.();
       await new Promise((r) => setTimeout(r, 300));
@@ -4418,6 +4422,72 @@ async function sectionShapesFile(cdp: Cdp): Promise<void> {
         (f17.outlineStyle === "none" || f17.outlineWidth === 0) &&
         f17.borderColor !== i17.borderColor,
       `ohne Fokus: Rand ${i17?.borderStyle ?? "?"} ${i17?.borderWidth ?? "?"} px ${i17?.borderColor ?? "?"}, Outline ${i17?.outlineStyle ?? "?"} ${i17?.outlineWidth ?? "?"} px (cm-focused: ${i17?.focused ?? "?"}) | Klick angekommen: ${clicked17} | im Fokus: Rand ${f17?.borderStyle ?? "?"} ${f17?.borderWidth ?? "?"} px ${f17?.borderColor ?? "?"}, Outline ${f17?.outlineStyle ?? "?"} ${f17?.outlineWidth ?? "?"} px (cm-focused: ${f17?.focused ?? "?"}) · Randfarbe wechselt: ${!!i17 && !!f17 && i17.borderColor !== f17.borderColor}`,
+    );
+
+    // --- SH18–SH20. Kein Text geht verloren -----------------------------------
+    // Tippen und im selben Zug schliessen (SH18) bzw. die naechste Datei oeffnen (SH19): kein Warten dazwischen, sonst
+    // speichert Obsidians verzoegertes Sichern und der Fall wird nicht gemessen. SH20: BOM und CRLF bleiben.
+    const loss = await cdp.evaluate<{ closed: string; typed18: string; next: string; a19: string; typed19: string; raw: string; typed20: string }>(`
+      ${SHAPES_LEAF}
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const make = async (path, text) => {
+        const old = app.vault.getAbstractFileByPath(path);
+        if (old) await app.vault.delete(old);
+        return app.vault.create(path, text);
+      };
+      const A = ${JSON.stringify(SMOKE_LOSS_A)}, B = ${JSON.stringify(SMOKE_LOSS_B)};
+      const open = async (file) => {
+        const leaf = app.workspace.getLeaf("tab");
+        await leaf.openFile(file, { active: true });
+        await wait(600);
+        return leaf;
+      };
+
+      let a = await make(A, "box A size 1");
+      let leaf = await open(a);
+      const typed18 = typeAtEnd(leaf, "\\nbox Zu size 1");
+      leaf.detach();
+      await wait(800);
+      const closed = await app.vault.adapter.read(A);
+
+      a = await make(A, "box A size 1");
+      const b = await make(B, "box B size 1");
+      leaf = await open(a);
+      const switching = leaf.openFile(b, { active: true });
+      const typed19 = typeAtEnd(leaf, "\\nbox Wechsel size 1");
+      await switching;
+      await wait(2800);
+      leaf.detach();
+      await wait(800);
+      const next = await app.vault.adapter.read(B);
+      const a19 = await app.vault.adapter.read(A);
+
+      a = await make(A, "box A size 1");
+      await app.vault.adapter.write(A, "\\uFEFFbox A size 1\\r\\nbox C size 1\\r\\n");
+      await wait(800);
+      leaf = await open(a);
+      const typed20 = typeAtEnd(leaf, "box Bom size 1");
+      leaf.detach();
+      await wait(800);
+      const raw = await app.vault.adapter.read(A);
+      return { closed, typed18, next, a19, typed19, raw, typed20 };
+    `);
+    createdNotes.add(SMOKE_LOSS_A);
+    createdNotes.add(SMOKE_LOSS_B);
+    record(
+      "SH18. Schließen direkt nach dem Tippen speichert die Eingabe",
+      loss?.closed === "box A size 1\nbox Zu size 1",
+      `Eingabe per ${loss?.typed18} · Datei: ${JSON.stringify(loss?.closed)}`,
+    );
+    record(
+      "SH19. Tippen während des Dateiwechsels überschreibt die nächste Datei nicht",
+      loss?.next === "box B size 1" && loss.a19.startsWith("box A size 1"),
+      `Eingabe per ${loss?.typed19} · nächste Datei: ${JSON.stringify(loss?.next)} · vorige: ${JSON.stringify(loss?.a19)}`,
+    );
+    record(
+      "SH20. BOM und CRLF bleiben beim Speichern erhalten",
+      loss?.raw === "\uFEFFbox A size 1\r\nbox C size 1\r\nbox Bom size 1",
+      `Eingabe per ${loss?.typed20} · Datei: ${JSON.stringify(loss?.raw)}`,
     );
 
     // --- SH9. Block -> Datei -------------------------------------------------
