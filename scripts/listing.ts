@@ -605,6 +605,8 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
     await panelOeffnen(cdp);
     await cdp.evaluate(`const rs = app.workspace.rightSplit; for (let i = 0; i < 3; i++) { rs.setSize(${SEQUENZ.leiste}); await new Promise((r) => setTimeout(r, 300)); } document.activeElement?.blur(); return true;`);
     const box = await bereichSetzen(cdp, SEQUENZ.breite, SEQUENZ.hoehe, { umfang: "mit-leiste" });
+    // Mit Qualitätszeile ist der Kopf des Panels höher; dann rollt der Treiber, bis *Create* ganz im Ausschnitt steht.
+    await cdp.evaluate(`(${SENDEN})?.scrollIntoView({ block: "nearest" }); return true;`);
     await sleep(600);
 
     const anteil = (p: Punkt): Punkt => ({ x: Number(((p.x - box.x) / box.width).toFixed(4)), y: Number(((p.y - box.y) / box.height).toFixed(4)) });
@@ -673,13 +675,15 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
     });
     bild(126, async () => undefined);
     const weg = 15;
+    let vorZiehen = "";
     for (let i = 0; i <= weg; i++) {
       bild(127 + i, async () => {
         const c = notizFeld;
-        const p = { x: c.x + c.width * 0.62 - (c.height * 0.3 * i) / weg, y: c.y + c.height * 0.55 };
-        if (i === 0) { await zeige(cdp, p); await druecke(cdp, p); } else await ziehe(cdp, p);
-        await canvasRuhig_(cdp, NOTIZ_CANVAS, `Ziehen ${i}`);
-        if (i === weg) await loslassen(cdp, p);
+        // Schräg nach unten: ein rundes Modell sieht beim waagrechten Drehen unverändert aus, das Kippen sieht man immer.
+        const p = { x: c.x + c.width * 0.62 - (c.height * 0.2 * i) / weg, y: c.y + c.height * 0.45 + (c.height * 0.11 * i) / weg };
+        if (i === 0) { vorZiehen = await canvasRuhig_(cdp, NOTIZ_CANVAS, "vor dem Ziehen"); await zeige(cdp, p); await druecke(cdp, p); } else await ziehe(cdp, p);
+        const stand = await canvasRuhig_(cdp, NOTIZ_CANVAS, `Ziehen ${i}`);
+        if (i === weg) { erwarte(stand !== vorZiehen, "Ziehen ändert das Bild nicht"); await loslassen(cdp, p); }
         return p;
       });
     }
