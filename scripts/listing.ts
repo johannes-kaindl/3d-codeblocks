@@ -353,6 +353,23 @@ function merkeStellen(name: string, werte: Record<string, unknown>): void {
 
 const inPixeln = (r: Rect, box: Rect, dichte: number): number[] => [r.x - box.x, r.y - box.y, r.width, r.height].map((n) => Math.round(n * dichte));
 
+/**
+ * Die Grundschrift noch einmal setzen, wenn die Notiz offen ist, und warten, bis sie an der gemessenen Stelle ankommt. Vor dem Öffnen
+ * gesetzt, kann sie verloren gehen: gemessen im ersten Motiv eines Laufs (16 px statt 23, Codezeile 14 px), ein späteres Motiv
+ * derselben Instanz hatte sie.
+ */
+async function schriftDa(cdp: Cdp, name: string, px: number, messen: () => Promise<number>): Promise<void> {
+  let stand = 0;
+  for (let i = 0; i < 10; i++) {
+    stand = await messen();
+    if (stand >= SCHRIFT) return;
+    await cdp.evaluate(`app.vault.setConfig("baseFontSize", ${px}); app.updateFontSize?.(); document.body.style.setProperty("--font-text-size", "${px}px"); return true;`);
+    await sleep(500);
+  }
+  const lage = await cdp.evaluate<string>(`return JSON.stringify({ baseFontSize: app.vault.getConfig("baseFontSize"), variable: getComputedStyle(document.body).getPropertyValue("--font-text-size") });`);
+  throw new Error(`${name}: Notizschrift ${stand} px statt mindestens ${SCHRIFT} (${lage})`);
+}
+
 function motiv(v: Vorlage): Motiv<Cdp> {
   return {
     name: v.name, mobil: v.mobil, hauptstelle: v.hauptstelle, ...(v.hauptstelle === ".cm-line" ? { schrift: quellSchrift } : {}),
@@ -364,13 +381,13 @@ function motiv(v: Vorlage): Motiv<Cdp> {
       // Erst das Maß, dann der Zustand: das Modell passt sich sonst nach dem Ziehen nicht mehr neu ein.
       const box = v.mobil ? TELEFON : await bereichSetzen(cdp, ...v.blatt);
       await v.stelle(cdp);
+      const messen = (): Promise<number> => (v.hauptstelle === ".cm-line" ? quellSchrift(cdp) : schriftAn(cdp, v.hauptstelle));
+      await schriftDa(cdp, v.name, v.hauptstelle === ".cm-line" ? SCHRIFT_QUELLE : SCHRIFT, messen);
       // Auf dem Desktop erscheint die Leiste nur unter dem Zeiger; er bleibt dort stehen, wo sie im Bild ist.
       if (!("leiste" in v.zeigt)) await zeigerWeg(cdp);
       await sleep(400);
       const stellen: Record<string, number[]> = {};
       for (const [was, ausdruck] of Object.entries(v.zeigt)) stellen[was] = inPixeln(await ganzIn(cdp, ausdruck, box, `${v.name}: ${was}`), box, DICHTE);
-      const schrift = v.hauptstelle === ".cm-line" ? await quellSchrift(cdp) : await schriftAn(cdp, v.hauptstelle);
-      erwarte(schrift >= SCHRIFT, `${v.name}: Notizschrift ${schrift} px statt mindestens ${SCHRIFT}`);
       merkeStellen(v.name, { ...stellen, leiste_per_opacity: leisteGesetzt });
       // Dasselbe Maß noch einmal: erst jetzt hat das Blatt die Ansicht, die aufgenommen wird.
       return v.mobil ? box : bereichSetzen(cdp, ...v.blatt);
