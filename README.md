@@ -11,7 +11,7 @@ View 3D artifacts (GLB, glTF, STL) inside Obsidian — orbit, zoom and pan witho
 ## Features
 
 - Open `.glb`, `.gltf`, `.stl`, `.3mf`, `.obj`, `.ply`, `.gcode`, `.xyz` and `.pcd` files in their own pane, or embed them with `![[…]]` the way you would embed a PDF.
-- Two code blocks: `3d` for a file reference with an optional title and height, `gltf` for glTF JSON written straight into the note.
+- Three code blocks: `3d` for a file reference with an optional title and height, `gltf` for glTF JSON written straight into the note, `shapes` for a model described one part per line.
 - Orbit, zoom and pan; **save a camera angle into the block**, so the view travels with the note and shows up in git diffs — or start from a camera the model file carries itself.
 - **Edit mode:** move and scale the top-level nodes of a glTF/GLB model. Edits go to a separate `.edit.gltf` file — the original is never modified.
 - **Model by prompt:** describe a model in words, or ask for a change to an existing shapes model, in a side panel; check the preview and apply it as a code block or a file. [How it works](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/docs/guide/modelling-with-shapes.md#modelling-with-a-prompt).

@@ -11,7 +11,7 @@
 ## Features
 
 - `.glb`-, `.gltf`-, `.stl`-, `.3mf`-, `.obj`-, `.ply`-, `.gcode`-, `.xyz`- und `.pcd`-Dateien in einem eigenen Tab öffnen oder mit `![[…]]` einbetten, so wie man ein PDF einbettet.
-- Zwei Codeblöcke: `3d` für einen Dateiverweis mit optionalem Titel und optionaler Höhe, `gltf` für glTF-JSON direkt in der Notiz.
+- Drei Codeblöcke: `3d` für einen Dateiverweis mit optionalem Titel und optionaler Höhe, `gltf` für glTF-JSON direkt in der Notiz, `shapes` für ein Modell mit einem Teil je Zeile.
 - Drehen, zoomen, schieben; **einen Kamerawinkel im Block speichern**, sodass die Ansicht mit der Notiz reist und im Git-Diff auftaucht — oder mit einer Kamera starten, die die Modelldatei selbst mitbringt.
 - **Bearbeitungsmodus:** die obersten Knoten eines glTF-/GLB-Modells verschieben und skalieren. Änderungen landen in einer eigenen `.edit.gltf` — das Original wird nie verändert.
 - **Modell per Prompt:** ein Modell in Worten beschreiben oder eine Änderung an einem vorhandenen shapes-Modell wünschen, in einem Seitenpanel; Vorschau prüfen und als Codeblock oder Datei übernehmen. [So funktioniert es](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/docs/guide/modelling-with-shapes.md#modelling-with-a-prompt) *(englisch)*.
