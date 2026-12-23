@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- Requires Obsidian 1.16.2 or later.
+- Internal: updated the vendored obsidian-kit and code-kit modules.
+
+### Fixed
+
+- Docs: the real reason Draco-compressed files are not supported, the view limit setting named, and the package description no longer says "no cloud".
+
 ## [0.21.0] — 2026-12-13
 
 ### Added
