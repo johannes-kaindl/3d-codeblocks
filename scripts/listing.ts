@@ -32,6 +32,8 @@ const LISTING = "docs/images/fixture/listing";
 const MODELL = "house.gltf";
 /** Notizschrift in CSS-Pixeln (normale Obsidian-Einstellung); die Ausschnitte in clipwerk sind darauf gerechnet. */
 const SCHRIFT = 20;
+/** Obsidian setzt Code kleiner als Fließtext (mit 20 px Grundschrift 17,5 px); mit dieser Grundschrift erreicht die Codezeile 20 px. */
+const SCHRIFT_QUELLE = 23;
 /** Bildpunkte je CSS-Pixel der Standbilder. */
 const DICHTE = 4;
 const TELEFON: Rect = { x: 0, y: 0, width: 440, height: 956 };
@@ -298,13 +300,18 @@ async function quelle(cdp: Cdp): Promise<void> {
   erwarte(text.includes("```3d") && text.includes(`file: ${MODELL}`), `Quelltext zeigt den Block nicht: ${text}`);
 }
 
+const BLATT_ZEILE = [458, 340] as const;
+
 async function gespeicherteZeile(cdp: Cdp): Promise<void> {
+  // Gedreht und gespeichert wird in einem hohen Blatt: im niedrigen Blatt des Bildes liegt die Ziehstelle unter dem Fensterrand.
+  await bereichSetzen(cdp, BLATT_ZEILE[0], 600);
   await gerendert(cdp, "House.md");
   await drehe(cdp);
   await speichere(cdp, "House.md");
   await zeigerWeg(cdp);
   await zeige_(cdp, "House.md", "quelle");
   erwarte((await zeilenText(cdp)).includes("view:"), "die view:-Zeile steht nicht im Quelltext");
+  await bereichSetzen(cdp, ...BLATT_ZEILE);
 }
 
 const haus = { titel: TITEL, modell: CANVAS };
@@ -323,7 +330,7 @@ const VORLAGEN: Vorlage[] = [
   d("vorher", [390, 540], ".cm-line", VORHER, quelle),
   d("nachher", [390, 540], H, haus, modell("House.md")),
   d("bedienung", [420, 580], H, { ...haus, leiste: sichtbar(".tdcb-toolbar") }, mitLeiste),
-  d("bedienung-zeile", [458, 300], ".cm-line", { dateizeile: zeile("file:"), viewzeile: zeile("view:") }, gespeicherteZeile),
+  d("bedienung-zeile", BLATT_ZEILE, ".cm-line", { dateizeile: zeile("file:"), viewzeile: zeile("view:") }, gespeicherteZeile),
   d("stl", [282, 320], H2, haus, modell("STL.md")),
   d("punkte", [282, 320], H2, haus, modell("Point clouds.md")),
   d("gcode", [282, 320], H2, haus, modell("G-code paths.md")),
@@ -353,6 +360,7 @@ function motiv(v: Vorlage): Motiv<Cdp> {
       leisteGesetzt = false;
       await zeigerWeg(cdp);
       await einBlatt(cdp);
+      await dunkelBereit(cdp, { zoom: 1, schriftPx: v.hauptstelle === ".cm-line" ? SCHRIFT_QUELLE : SCHRIFT });
       // Erst das Maß, dann der Zustand: das Modell passt sich sonst nach dem Ziehen nicht mehr neu ein.
       const box = v.mobil ? TELEFON : await bereichSetzen(cdp, ...v.blatt);
       await v.stelle(cdp);
@@ -412,6 +420,7 @@ const takt = (n: number): number => Math.floor((n * 1000) / 15) / 1000;
 async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
   leisteGesetzt = false;
   await zeigerWeg(cdp);
+  await dunkelBereit(cdp, { zoom: 1, schriftPx: SCHRIFT });
   const box = await geteilt(cdp);
   // Bild 0 zeigt das Haus schon groß: rund zwei Drittel der Höhe, Luft bleibt für den Zoom im Clip.
   await heran(cdp, 0.68);
@@ -435,10 +444,10 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
   const griff = { x: c.x + c.width * 0.66, y: c.y + c.height * 0.62 };
   const weg = c.height * 0.28; // Drehung um rund 100 Grad (OrbitControls: volle Höhe = 360 Grad)
   let vorDrehen = "";
-  bild(33, async () => { await zeige(cdp, griff); await leisteSichtbar(cdp); vorDrehen = await canvasRuhig(cdp, "vor dem Ziehen"); return griff; });
+  bild(29, async () => { await zeige(cdp, griff); await leisteSichtbar(cdp); vorDrehen = await canvasRuhig(cdp, "vor dem Ziehen"); return griff; });
   for (let i = 0; i <= 30; i++) {
     const p = { x: griff.x - (weg * i) / 30, y: griff.y };
-    bild(36 + i, async () => {
+    bild(30 + i, async () => {
       if (i === 0) await druecke(cdp, p);
       else await ziehe(cdp, p);
       const stand = await canvasRuhig(cdp, `Ziehen ${i}`);
@@ -454,7 +463,7 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
   const rad = { x: griff.x - weg, y: griff.y };
   let vorZoom = "";
   for (let i = 0; i <= 10; i++) {
-    bild(74 + i, async () => {
+    bild(66 + i, async () => {
       if (i === 0) { await zeige(cdp, rad); vorZoom = await canvasRuhig(cdp, "vor dem Zoom"); }
       await maus(cdp, "mouseWheel", rad, { deltaX: 0, deltaY: -24 });
       const stand = await canvasRuhig(cdp, `Zoom ${i}`);
@@ -468,7 +477,7 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
   }
   let pin: Rect = { x: 0, y: 0, width: 0, height: 0 };
   for (let i = 1; i <= 9; i++) {
-    bild(95 + i, async () => {
+    bild(92 + i, async () => {
       if (i === 1) pin = await ganzIn(cdp, sichtbar(PIN), box, "Pin-Knopf");
       const z = mitte(pin);
       const p = { x: rad.x + ((z.x - rad.x) * i) / 9, y: rad.y + ((z.y - rad.y) * i) / 9 };
@@ -477,9 +486,10 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
       return p;
     });
   }
-  bild(114, async () => { erwarte(!(await zeilenText(cdp)).includes("view:"), "view:-Zeile steht schon vor dem Klick"); return mitte(pin); });
-  let viewZeile: Rect = { x: 0, y: 0, width: 0, height: 0 };
-  bild(125, async () => {
+  bild(105, async () => { erwarte(!(await zeilenText(cdp)).includes("view:"), "view:-Zeile steht schon vor dem Klick"); return mitte(pin); });
+  /** Rechteck des Texts der `view:`-Zeile (die Zeile selbst reicht über das ganze Blatt). */
+  let viewText: Rect = { x: 0, y: 0, width: 0, height: 0 };
+  bild(114, async () => {
     await speichere(cdp, SEQUENZ.notiz);
     erwarte(await pollUntil<boolean>(cdp, `return Boolean(${zeile("view:")});`, 10_000, 200), "die view:-Zeile erscheint links nicht");
     // Der Block wird nach dem Speichern neu gerendert.
@@ -487,7 +497,8 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
     await canvasRuhig(cdp, "nach dem Speichern");
     await zeige(cdp, mitte(pin));
     await leisteSichtbar(cdp);
-    viewZeile = await ganzIn(cdp, zeile("view:"), box, "view:-Zeile");
+    await ganzIn(cdp, zeile("view:"), box, "view:-Zeile");
+    viewText = await cdp.evaluate<Rect>(`const bereich = document.createRange(); bereich.selectNodeContents(${zeile("view:")}); const r = bereich.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height };`);
     await ganzIn(cdp, CANVAS, box, "Modell nach dem Speichern");
     return mitte(pin);
   });
@@ -500,19 +511,30 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
   const meldung = ergebnisSchreiben(join(OUT_DIR, SEQUENZ.name), { ...ergebnis, ...schrift });
 
   const dichte = SEQUENZ.dichte;
-  const rechts: Rect = { x: c.x, y: box.y, width: box.x + box.width - c.x, height: box.height };
-  const band: Rect = { x: viewZeile.x, y: box.y, width: pin.x + pin.width - viewZeile.x, height: viewZeile.y + viewZeile.height + 8 - box.y };
+  // Maße des Bildes selbst: die Aufnahme rundet den Ausschnitt auf ganze Fensterpixel (945 statt 316 × 3 = 948 Zeilen).
+  const [breite, hoehe] = [(ergebnis.daten[0] as Buffer).readUInt32BE(16), (ergebnis.daten[0] as Buffer).readUInt32BE(20)];
+  const stelle = (r: Rect): number[] => {
+    const [x = 0, y = 0, b = 0, h = 0] = inPixeln(r, box, dichte);
+    return [x, y, Math.min(b, breite - x), Math.min(h, hoehe - y)];
+  };
+  const rechts = await cdp.evaluate<Rect>(`const r = window.tdcbListing.rechts.view.contentEl.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height };`);
+  // Die Ansage braucht Platz über der Stelle, deshalb beginnt das Licht unter dem oberen Rand des Modellfelds.
+  const haus: Rect = { x: rechts.x, y: c.y + c.height * 0.22, width: rechts.width, height: box.y + box.height - (c.y + c.height * 0.22) - 5 };
+  const leiste: Rect = { x: rechts.x, y: pin.y - 15, width: rechts.width, height: box.y + box.height - (pin.y - 15) - 5 };
+  const zeileView: Rect = { x: viewText.x - 8, y: viewText.y - 4, width: viewText.width + 16, height: viewText.height + 8 };
   const start = zeiger[0] as { x: number; y: number };
   const ende = zeiger[zeiger.length - 1] as { x: number; y: number };
   const clip = {
     marken,
-    // Der letzte Eintrag hält den Punkt bis zum Ende der zweiten Ansage.
+    // Der letzte Eintrag hält den Punkt bis zum Ende der letzten Ansage.
     zeiger: [...zeiger, { t: 9.4, x: ende.x, y: ende.y }],
-    klicks: [{ x: start.x, y: start.y, t: takt(33) }, { x: ende.x, y: ende.y, t: takt(114) }],
-    tasten: [{ name: "Drag", t: takt(33), bis: 4.4 }, { name: "Scroll", t: 4.8, bis: 5.7 }],
+    klicks: [{ x: start.x, y: start.y, t: takt(29) }, { x: ende.x, y: ende.y, t: takt(105) }],
+    tasten: [{ name: "Drag", t: takt(30), bis: 4.0 }, { name: "Scroll", t: takt(65), bis: 5.15 }],
+    // Jede Handlung beginnt frühestens 1 s nach ihrer Ansage. Erst liegt das Licht auf der Ursache (Pin), dann auf der Wirkung (Zeile).
     schritte: [
-      { text: "Drag to turn, *scroll to zoom*", stelle: inPixeln(rechts, box, dichte), seite: "unten", ab: 1.2, bis: 6.2 },
-      { text: "Save the angle *to your note*", stelle: inPixeln(band, box, dichte), seite: "unten", ab: 6.4, bis: 9.5 },
+      { text: "Drag to turn, *scroll to zoom*", stelle: stelle(haus), seite: "oben", ab: 0.9, bis: 5.2 },
+      { text: "Save the angle *to your note*", stelle: stelle(leiste), seite: "oben", ab: 5.2, bis: 7.6 },
+      { text: "Now it's *in your note*", stelle: stelle(zeileView), seite: "rechts", ab: 7.6, bis: 9.5 },
     ],
     leiste_per_opacity: leisteGesetzt,
   };
