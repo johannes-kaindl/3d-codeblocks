@@ -6,7 +6,7 @@
  * Die Modelle sind selbst erzeugt (`fixture/make-models.mjs`), die Notizen liegen in `fixture/listing/`. Gedreht, getippt und
  * geklickt wird mit echten Ereignissen, nicht über die Schnittstelle des Plugins.
  *
- * Model by prompt rechnet auf einem echten Modell in LM Studio: `LISTING_MODELL` (Vorgabe `qwen/qwen4-35b-a3b`) muss geladen
+ * Model by prompt rechnet auf einem echten Modell in LM Studio: `LISTING_MODELL` (Vorgabe `qwen/qwen3.8-27b`) muss geladen
  * sein, der Treiber lädt und entlädt nichts. Dazwischen steht nur ein Durchreicher auf 127.0.0.1, der die CORS-Kopfzeilen ergänzt.
  *
  * ```bash
@@ -48,7 +48,7 @@ const SEQUENZ = { name: "beschreiben", breite: 790, hoehe: 314, leiste: 330, dic
 const PANEL_BILD = { gesamt: 760, leiste: 450, hoehe: 530 };
 const WUNSCH = "A small round table";
 const AENDERUNG = "Make the top red";
-const SPRACHMODELL = env.LISTING_MODELL ?? "qwen/qwen4-35b-a3b";
+const SPRACHMODELL = env.LISTING_MODELL ?? "qwen/qwen3.8-27b";
 const FRIST_ANTWORT_MS = 420_000;
 const KONFIG = ["theme", "cssTheme", "showRibbon", "readableLineLength", "showInlineTitle", "baseFontSize", "livePreview"];
 const PANEL_TYP = "tdcb-prompt-panel";
@@ -598,7 +598,8 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
       const blatt = ${BLATT};
       await blatt.openFile(app.vault.getAbstractFileByPath(${JSON.stringify(SEQUENZ.notiz)}), { state: { mode: "source", source: false } });
       app.workspace.setActiveLeaf(blatt, { focus: true });
-      blatt.view.editor.setCursor({ line: 2, ch: 0 });
+      // Ohne Überschrift und eine Leerzeile tief: Der Block steht dann ganz im 314 px hohen Fenster, mit Luft darüber und darunter.
+      blatt.view.editor.setCursor({ line: 1, ch: 0 });
       await new Promise((r) => setTimeout(r, 600));
       return true;
     `);
@@ -680,7 +681,7 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
       bild(127 + i, async () => {
         const c = notizFeld;
         // Schräg nach unten: ein rundes Modell sieht beim waagrechten Drehen unverändert aus, das Kippen sieht man immer.
-        const p = { x: c.x + c.width * 0.62 - (c.height * 0.2 * i) / weg, y: c.y + c.height * 0.45 + (c.height * 0.11 * i) / weg };
+        const p = { x: c.x + c.width * 0.62 - (c.height * 0.2 * i) / weg, y: c.y + c.height * 0.45 + (c.height * 0.07 * i) / weg };
         if (i === 0) { vorZiehen = await canvasRuhig_(cdp, NOTIZ_CANVAS, "vor dem Ziehen"); await zeige(cdp, p); await druecke(cdp, p); } else await ziehe(cdp, p);
         const stand = await canvasRuhig_(cdp, NOTIZ_CANVAS, `Ziehen ${i}`);
         if (i === weg) { erwarte(stand !== vorZiehen, "Ziehen ändert das Bild nicht"); await loslassen(cdp, p); }
