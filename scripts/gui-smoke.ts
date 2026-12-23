@@ -5388,8 +5388,25 @@ async function ppType(cdp: Cdp, text: string): Promise<boolean> {
 }
 
 /** Echter Mausklick auf einen Knopf des Panels. */
-const ppClick = (cdp: Cdp, selector: string): Promise<boolean> =>
-  clickReal(cdp, `document.querySelector(${JSON.stringify(`.okit-prompt-panel-host ${selector}`)})`);
+const ppClick = async (cdp: Cdp, selector: string): Promise<boolean> => {
+  const clicked = await clickReal(cdp, `document.querySelector(${JSON.stringify(`.okit-prompt-panel-host ${selector}`)})`);
+  if (clicked && selector === ".okit-prompt-panel-accept") await ppConfirmReview(cdp);
+  return clicked;
+};
+
+/** Wer etwas überschreibt, prüft vorher (`change-review`): den Dialog mit „alles übernehmen“ bestätigen. Einfügen und neue Datei öffnen keinen. */
+async function ppConfirmReview(cdp: Cdp): Promise<boolean> {
+  const button = `document.querySelector(".okit-change-review-modal .modal-button-container button.mod-cta")`;
+  for (let i = 0; i < 10; i++) {
+    await sleepMs(150);
+    if (await cdp.evaluate<boolean>(`return !!${button};`)) {
+      const ok = await clickReal(cdp, button);
+      await sleepMs(300);
+      return ok;
+    }
+  }
+  return false;
+}
 
 /** Den Knopf mit dieser Beschriftung in der Aktionsleiste des ersten Blocks im Lesemodus klicken. */
 const ppClickActionButton = (cdp: Cdp, label: string): Promise<boolean> =>
