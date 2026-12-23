@@ -3897,7 +3897,7 @@ async function sectionShapesFile(cdp: Cdp): Promise<void> {
     } else {
       const s = six.state;
       const wide = s.width >= 700;
-      const expectedLabels = wide ? ["Model", "Text", "Split"] : ["Model", "Text"];
+      const expectedLabels = wide ? ["Text", "Model", "Split"] : ["Text", "Model"];
       const visibleLabels = s.pills.filter((p) => p.visible).map((p) => p.label);
       const pressed = s.pills.filter((p) => p.pressed === "true");
       const expectedPressed = wide ? "Split" : "Model";
@@ -7215,6 +7215,9 @@ const PUNKTE_JE_SECTION: Record<string, readonly string[]> = {
     "SH16. Die Höhe des Editors folgt dem Text: 5 Zeilen ≈ 5 Zeilenhöhen, 200 Zeilen = Textspalte und scrollen innen, leere Datei ≥ 3 Zeilenhöhen, Split dieselbe Regel",
     "SH16b. Split-Teil der Editor-Höhe",
     "SH17. Der Editor-Rahmen bleibt durchgezogen 1 px, im Fokus ohne gepunkteten Outline und mit anderer Randfarbe",
+    "SH18. Schließen direkt nach dem Tippen speichert die Eingabe",
+    "SH19. Tippen während des Dateiwechsels überschreibt die nächste Datei nicht",
+    "SH20. BOM und CRLF bleiben beim Speichern erhalten",
     "SH9. Block → Datei: neue .shapes-Datei mit dem Blocktext, die Notiz verweist darauf",
     "SH10. Datei → Block: abgelehnt bei zwei Verweisen, durchgeführt bei einem",
     "SH11. Datei → Block bei offener Ansicht mit ungespeichertem Tippen verliert nichts",
