@@ -301,12 +301,13 @@ async function quelle(cdp: Cdp): Promise<void> {
 }
 
 const BLATT_ZEILE = [458, 340] as const;
+const BLATT_BEDIENUNG = [420, 580] as const;
 
 async function gespeicherteZeile(cdp: Cdp): Promise<void> {
-  // Gedreht und gespeichert wird in einem hohen Blatt: im niedrigen Blatt des Bildes liegt die Ziehstelle unter dem Fensterrand.
-  await bereichSetzen(cdp, BLATT_ZEILE[0], 600);
-  await gerendert(cdp, "House.md");
-  await drehe(cdp);
+  // Derselbe Blick im selben Maß wie im Motiv `bedienung`, damit die vergrößerte Zeile zum Modell dahinter passt. Gedreht wird
+  // ohnehin in einem hohen Blatt: im niedrigen Blatt des Bildes liegt die Ziehstelle unter dem Fensterrand.
+  await bereichSetzen(cdp, ...BLATT_BEDIENUNG);
+  await mitLeiste(cdp);
   await speichere(cdp, "House.md");
   await zeigerWeg(cdp);
   await zeige_(cdp, "House.md", "quelle");
@@ -329,7 +330,7 @@ const VORLAGEN: Vorlage[] = [
   d("ergebnis", [480, 540], H, haus, nah),
   d("vorher", [390, 540], ".cm-line", VORHER, quelle),
   d("nachher", [390, 540], H, haus, modell("House.md")),
-  d("bedienung", [420, 580], H, { ...haus, leiste: sichtbar(".tdcb-toolbar") }, mitLeiste),
+  d("bedienung", BLATT_BEDIENUNG, H, { ...haus, leiste: sichtbar(".tdcb-toolbar") }, mitLeiste),
   d("bedienung-zeile", BLATT_ZEILE, ".cm-line", { dateizeile: zeile("file:"), viewzeile: zeile("view:") }, gespeicherteZeile),
   d("stl", [282, 320], H2, haus, modell("STL.md")),
   d("punkte", [282, 320], H2, haus, modell("Point clouds.md")),
