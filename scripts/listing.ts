@@ -533,8 +533,8 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
     // Jede Handlung beginnt frühestens 1 s nach ihrer Ansage. Erst liegt das Licht auf der Ursache (Pin), dann auf der Wirkung (Zeile).
     schritte: [
       { text: "Drag to turn, *scroll to zoom*", stelle: stelle(haus), seite: "oben", ab: 0.9, bis: 5.2 },
-      { text: "Save the angle *to your note*", stelle: stelle(leiste), seite: "oben", ab: 5.2, bis: 7.6 },
-      { text: "Now it's *in your note*", stelle: stelle(zeileView), seite: "rechts", ab: 7.6, bis: 9.5 },
+      { text: "Save the angle *to your note*", stelle: stelle(leiste), seite: "oben", ab: 5.2, bis: 7.5 },
+      { text: "Now it's *in your note*", stelle: stelle(zeileView), seite: "rechts", ab: 7.5, bis: 9.5 },
     ],
     leiste_per_opacity: leisteGesetzt,
   };
