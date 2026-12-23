@@ -5,3 +5,5 @@ main.js.map
 # Gebuendelter GUI-Smoke-Treiber (npm run smoke:gui) — Quelle ist scripts/gui-smoke.ts
 .gui-smoke.mjs
 .shots.mjs
+out/
+.listing.mjs

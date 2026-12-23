@@ -93,6 +93,28 @@ npm run shots:check
 
 Der Vault entsteht unter `$STAGING_VAULTS_DIR/3d-codeblocks` (die Variable ist Pflicht — ein absoluter Pfad darf nicht im Repo stehen, `scripts/check-no-abs-paths.mjs` erzwingt das). Er ist jederzeit wegwerfbar: sein Inhalt kommt vollständig aus `fixture/`.
 
+## Store listing
+
+Die Store-Bilder und der README-Clip entstehen in clipwerk aus Aufnahmen dieses Repos, die `scripts/listing.ts` macht (`npm run listing`). Die Bilder oben fasst er nicht an. Die Ausgabe (`out/listing/`) ist nicht getrackt; neben jedem Bild liegt eine JSON mit Maßen, Schriftgröße der Hauptstelle, Commit, Versionen und Datum, dazu `stellen.json` mit den Rechtecken für die Ausschnitte.
+
+Zustand: Standard-Theme **dunkel**, englische Oberfläche, keine Seitenleisten, kein Ribbon, keine Statusleiste, keine Hinweise, Notizschrift 20 px, Zoom 1. Modelle nur selbst erzeugt (`fixture/make-models.mjs`), Notizen aus `fixture/listing/`, Blöcke ohne `title:`. Die Werkzeugleiste erscheint beim Überfahren; greift das in der Zweitinstanz nicht, setzt der Treiber sie auf `opacity: 1` (derselbe Zustand, vermerkt als `leiste_per_opacity`). Gedreht, gezoomt und gespeichert wird mit echten Maus-Ereignissen. Der Treiber stellt Einstellungen, `data.json` und den Vault am Ende wieder her. Ein Motiv, dessen Prüfung rot ist, schreibt kein Bild.
+
+| Aufnahme | Muss zeigen (geprüft) |
+|---|---|
+| `drehen-speichern/` | Sequenz, geteilt (800 × 316): links Quelltext, rechts Modell. Ziehen dreht, Mausrad zoomt, Klick auf den Pin, danach steht die `view:`-Zeile links. `clip.json` daneben trägt `marken`, `zeiger`, `klicks`, `tasten`, `schritte`. |
+| `ergebnis` | Leseansicht: Überschrift „Ground floor“ und das Haus, beide ganz. |
+| `vorher`, `nachher` | Dieselbe Notiz im Quelltext (Block mit `file: house.gltf`) und gerendert. |
+| `bedienung` | Gedrehtes Modell mit Werkzeugleiste, **Save view** bedienbar. |
+| `bedienung-zeile` | Quelltext mit der `view:`-Zeile, die der Klick auf den Pin geschrieben hat. |
+| `stl`, `punkte`, `gcode`, `shapes` | Je Überschrift und Modell: farbiges STL, Punktwolke, G-Code, `shapes`-Block (Tisch). |
+| `ergebnis-mobil`, `vorher-mobil`, `nachher-mobil`, `bedienung-mobil`, `stl-mobil`, `punkte-mobil`, `gcode-mobil` | Dieselben Zustände in der Mobil-Emulation (440 × 956). |
+
+```bash
+npm run build && npm run shots -- --setup
+npm run listing -- --port <port>                          # alles
+npm run listing -- --port <port> --only drehen-speichern  # nur die Clip-Sequenz
+```
+
 ## UI-Strings (verbatim aus `src/`)
 
 Nicht raten — diese Zeichenketten stehen so im Code und müssen im Bild so lesbar sein:
