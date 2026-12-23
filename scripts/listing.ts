@@ -23,7 +23,7 @@ import type { Schritt } from "../../../tools/obsidian-cdp/sequenz.js";
 import { aufnehmen, ergebnisSchreiben } from "../../../tools/obsidian-cdp/sequenz-aufnahme.js";
 import type { Rect } from "../../../tools/obsidian-cdp/shot.js";
 import { buildHerkunft, stagingVaultDir } from "../../../tools/obsidian-cdp/vault.js";
-import { groundFloorGltf } from "../docs/images/fixture/make-models.mjs";
+import { listingHouseGltf } from "../docs/images/fixture/make-models.mjs";
 
 const PLUGIN_ID = "three-d-codeblocks";
 const REPO_NAME = "3d-codeblocks";
@@ -130,6 +130,50 @@ async function leisteSichtbar(cdp: Cdp): Promise<void> {
   if (stand === "gesetzt") await sleep(250);
 }
 
+/** Anteil von Breite und Höhe, den das Modell im Canvas einnimmt (alles, was nicht die Farbe der Ecke hat). */
+async function fuelle(cdp: Cdp): Promise<{ breite: number; hoehe: number; amRand: boolean }> {
+  return cdp.evaluate(`
+    const c = ${CANVAS};
+    const k = document.createElement("canvas"); k.width = c.width; k.height = c.height;
+    const g = k.getContext("2d"); g.drawImage(c, 0, 0);
+    const d = g.getImageData(0, 0, k.width, k.height).data;
+    let l = k.width, r = -1, o = k.height, u = -1;
+    for (let i = 0; i < d.length; i += 4) {
+      if (Math.abs(d[i] - d[0]) + Math.abs(d[i + 1] - d[1]) + Math.abs(d[i + 2] - d[2]) <= 6) continue;
+      const x = (i / 4) % k.width, y = Math.floor(i / 4 / k.width);
+      if (x < l) l = x; if (x > r) r = x; if (y < o) o = y; if (y > u) u = y;
+    }
+    return { breite: Math.max(0, r - l + 1) / k.width, hoehe: Math.max(0, u - o + 1) / k.height, amRand: l <= 1 || o <= 1 || r >= k.width - 2 || u >= k.height - 2 };
+  `);
+}
+
+async function nichtAngeschnitten(cdp: Cdp, was: string): Promise<void> {
+  erwarte(!(await fuelle(cdp)).amRand, `${was}: das Modell stößt an den Rand des Canvas`);
+}
+
+/**
+ * Anfangsblick wie von Hand eingestellt: ein kurzer Zug nach unten hebt den Blick um rund 10 Grad, dann holt das Mausrad das
+ * Modell heran, bis es `anteil` der Höhe oder Breite füllt. Beides echte Maus-Ereignisse; in der Notiz steht danach nichts.
+ */
+async function heran(cdp: Cdp, anteil: number): Promise<void> {
+  const c = await rect(cdp, CANVAS);
+  if (!c) throw new Error("Canvas fehlt");
+  await canvasRuhig(cdp, "Anfangsblick");
+  const start = { x: c.x + c.width * 0.6, y: c.y + c.height * 0.5 };
+  await zeige(cdp, start);
+  await druecke(cdp, start);
+  for (let i = 1; i <= 4; i++) await ziehe(cdp, { x: start.x, y: start.y + (c.height * 10 * i) / 360 / 4 });
+  await loslassen(cdp, { x: start.x, y: start.y + (c.height * 10) / 360 });
+  let stand = { breite: 0, hoehe: 0, amRand: false };
+  for (let i = 0; i < 40; i++) {
+    await canvasRuhig(cdp, "Anfangsblick");
+    stand = await fuelle(cdp);
+    if (Math.max(stand.breite, stand.hoehe) >= anteil) break;
+    await maus(cdp, "mouseWheel", start, { deltaX: 0, deltaY: -50 });
+  }
+  erwarte(Math.max(stand.breite, stand.hoehe) >= anteil && !stand.amRand, `Anfangsblick: Modell füllt ${stand.breite.toFixed(2)} × ${stand.hoehe.toFixed(2)}${stand.amRand ? " und stößt an den Rand" : ""}`);
+}
+
 // --- Zustände ----------------------------------------------------------------
 
 const notizText = (name: string): string => readFileSync(join(cwd(), LISTING, name), "utf-8");
@@ -234,9 +278,15 @@ async function gerendert(cdp: Cdp, notiz: string): Promise<void> {
 
 const modell = (notiz: string) => async (cdp: Cdp): Promise<void> => { await gerendert(cdp, notiz); };
 
-async function mitLeiste(cdp: Cdp): Promise<void> {
+async function nah(cdp: Cdp): Promise<void> {
   await gerendert(cdp, "House.md");
+  await heran(cdp, 0.8);
+}
+
+async function mitLeiste(cdp: Cdp): Promise<void> {
+  await nah(cdp);
   await drehe(cdp);
+  await nichtAngeschnitten(cdp, "bedienung");
   await zeige(cdp, mitte((await rect(cdp, CANVAS)) as Rect));
   await leisteSichtbar(cdp);
   erwarte(await cdp.evaluate<boolean>(`const b = ${sichtbar(PIN)}; return Boolean(b) && !b.disabled && !b.classList.contains("is-disabled");`), "Pin-Knopf ist nicht bedienbar");
@@ -269,7 +319,7 @@ const H2 = ".markdown-preview-view h2";
 const VORHER = { dateizeile: zeile("file:"), zaun: zeile("```3d") };
 
 const VORLAGEN: Vorlage[] = [
-  d("ergebnis", [480, 540], H, haus, modell("House.md")),
+  d("ergebnis", [480, 540], H, haus, nah),
   d("vorher", [390, 540], ".cm-line", VORHER, quelle),
   d("nachher", [390, 540], H, haus, modell("House.md")),
   d("bedienung", [420, 580], H, { ...haus, leiste: sichtbar(".tdcb-toolbar") }, mitLeiste),
@@ -278,7 +328,7 @@ const VORLAGEN: Vorlage[] = [
   d("punkte", [282, 320], H2, haus, modell("Point clouds.md")),
   d("gcode", [282, 320], H2, haus, modell("G-code paths.md")),
   d("shapes", [282, 320], H2, haus, modell("Text shapes.md")),
-  m("ergebnis", H, haus, modell("House.md")),
+  m("ergebnis", H, haus, nah),
   m("vorher", ".cm-line", VORHER, quelle),
   m("nachher", H, haus, modell("House.md")),
   m("bedienung", H, { ...haus, leiste: sichtbar(".tdcb-toolbar") }, mitLeiste),
@@ -330,17 +380,16 @@ async function geteilt(cdp: Cdp): Promise<Rect> {
     const links = ${BLATT};
     const rechts = app.workspace.createLeafBySplit(links, "vertical");
     await rechts.openFile(f, { state: { mode: "preview" } });
+    window.tdcbListing = { links, rechts };
     app.workspace.setActiveLeaf(links, { focus: true });
     document.activeElement?.blur();
     await new Promise((r) => setTimeout(r, 900));
     return true;
   `);
   const messen = (): Promise<Rect & { links: number; geordnet: boolean }> => cdp.evaluate(`
-    const blaetter = [];
-    app.workspace.iterateRootLeaves((l) => blaetter.push(l));
-    const q = blaetter.find((l) => l.view.getState().mode === "source").view.contentEl.getBoundingClientRect();
-    const v = blaetter.find((l) => l.view.getState().mode === "preview").view.contentEl.getBoundingClientRect();
-    return { x: q.x, y: q.y, width: v.right - q.x, height: q.height, links: q.width, geordnet: blaetter.length === 2 && q.right <= v.x + 2 };
+    const q = window.tdcbListing.links.view.contentEl.getBoundingClientRect();
+    const v = window.tdcbListing.rechts.view.contentEl.getBoundingClientRect();
+    return { x: q.x, y: q.y, width: v.right - q.x, height: q.height, links: q.width, geordnet: q.width > 1 && v.width > 1 && q.right <= v.x + 2 };
   `);
   for (let i = 0; i < 6; i++) {
     const u = await messen();
@@ -364,6 +413,9 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
   leisteGesetzt = false;
   await zeigerWeg(cdp);
   const box = await geteilt(cdp);
+  // Bild 0 zeigt das Haus schon groß: rund zwei Drittel der Höhe, Luft bleibt für den Zoom im Clip.
+  await heran(cdp, 0.68);
+  await zeigerWeg(cdp);
   await canvasRuhig(cdp, "Sequenz");
   const c = await ganzIn(cdp, CANVAS, box, "Modell");
   await ganzIn(cdp, zeile("file:"), box, "Dateizeile");
@@ -392,6 +444,7 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
       const stand = await canvasRuhig(cdp, `Ziehen ${i}`);
       if (i === 30) {
         erwarte(stand !== vorDrehen, "Ziehen ändert das Bild nicht");
+        await nichtAngeschnitten(cdp, "nach dem Ziehen");
         await loslassen(cdp, p);
       }
       await leisteSichtbar(cdp);
@@ -403,9 +456,12 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
   for (let i = 0; i <= 10; i++) {
     bild(74 + i, async () => {
       if (i === 0) { await zeige(cdp, rad); vorZoom = await canvasRuhig(cdp, "vor dem Zoom"); }
-      await maus(cdp, "mouseWheel", rad, { deltaX: 0, deltaY: -50 });
+      await maus(cdp, "mouseWheel", rad, { deltaX: 0, deltaY: -24 });
       const stand = await canvasRuhig(cdp, `Zoom ${i}`);
-      if (i === 10) erwarte(stand !== vorZoom, "das Mausrad ändert das Bild nicht");
+      if (i === 10) {
+        erwarte(stand !== vorZoom, "das Mausrad ändert das Bild nicht");
+        await nichtAngeschnitten(cdp, "nach dem Zoom");
+      }
       await leisteSichtbar(cdp);
       return rad;
     });
@@ -529,7 +585,7 @@ async function main(): Promise<void> {
     const daten = existsSync(pluginDatei("data.json")) ? readFileSync(pluginDatei("data.json")) : null;
     const konfig = await cdp.evaluate<unknown[]>(`return ${JSON.stringify(KONFIG)}.map((k) => app.vault.getConfig(k) ?? null);`);
     try {
-      await lege(cdp, MODELL, JSON.stringify(groundFloorGltf()));
+      await lege(cdp, MODELL, JSON.stringify(listingHouseGltf()));
       await bereit(cdp);
       for (const name of dran) {
         const v = VORLAGEN.find((x) => x.name === name);

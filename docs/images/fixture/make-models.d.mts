@@ -4,6 +4,9 @@
 /** glTF-2.0-Dokument des Demo-Erdgeschosses, mit eingebettetem Puffer (data-URI). */
 export declare function groundFloorGltf(): Record<string, unknown>;
 
+/** Farbiges Puppenhaus aus Quadern — das Modell der Store-Bilder und des Clips. */
+export declare function listingHouseGltf(): Record<string, unknown>;
+
 /** ASCII-STL eines Oktaeders — das Format kennt keine Materialien. */
 export declare function octahedronStl(): string;
 

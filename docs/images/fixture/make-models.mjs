@@ -76,6 +76,11 @@ const NODES = [
 ];
 
 export function groundFloorGltf() {
+  return boxSceneGltf(MATERIALS, NODES);
+}
+
+/** Quader-Szene aus Materialliste und benannten Knoten `[name, material, position, masse]`. */
+function boxSceneGltf(materials, boxes) {
   const floats = [...P.flat(), ...N.flat()];
   const bytes = Buffer.concat([
     Buffer.from(new Float32Array(floats).buffer),
@@ -93,18 +98,18 @@ export function groundFloorGltf() {
       },
     },
     scene: 0,
-    scenes: [{ name: "Ground_floor", nodes: NODES.map((_n, i) => i) }],
-    nodes: NODES.map(([name, mat, t, s]) => ({
+    scenes: [{ name: "Ground_floor", nodes: boxes.map((_n, i) => i) }],
+    nodes: boxes.map(([name, mat, t, s]) => ({
       name,
       mesh: mat,
       translation: t,
       scale: s,
     })),
-    meshes: MATERIALS.map((m, i) => ({
+    meshes: materials.map((m, i) => ({
       name: m.name,
       primitives: [{ attributes: { POSITION: 0, NORMAL: 1 }, indices: 2, material: i }],
     })),
-    materials: MATERIALS.map((m) => ({
+    materials: materials.map((m) => ({
       name: m.name,
       pbrMetallicRoughness: {
         baseColorFactor: m.color,
@@ -128,6 +133,46 @@ export function groundFloorGltf() {
       uri: "data:application/octet-stream;base64," + bytes.toString("base64"),
     }],
   };
+}
+
+// --- Haus fuer die Store-Bilder ----------------------------------------------
+
+/** `#rrggbb` (wie es am Bildschirm aussehen soll) nach linear — `baseColorFactor` ist in glTF linear. */
+const linear = (hex) => [1, 3, 5].map((i) => {
+  const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+  return Number((c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4).toFixed(4));
+}).concat(1);
+
+/** Kraeftige mittlere Toene: helle Flaechen brennen unter Umgebungs- und Fuelllicht zu Weiss aus. */
+const HAUS_MATERIALIEN = [
+  ["Floor", "#76553a"], ["Wall", "#2f6f7e"], ["Partition", "#9c4a34"], ["Wood", "#8a5a24"],
+  ["Blue", "#31559c"], ["Red", "#a3323f"], ["Green", "#3f7d3c"], ["Yellow", "#b08417"], ["Slate", "#4a4f5c"],
+].map(([name, hex]) => ({ name, color: linear(hex) }));
+
+/** Ein kleines Haus als Puppenhaus: niedrige Waende, damit der Raum von jeder Seite offen bleibt, wenn man das Haus dreht. */
+const HAUS_KNOTEN = [
+  ["Floor", 0, [0, -0.15, 0], [6, 0.3, 5]],
+  ["Wall_north", 1, [0, 0.65, -2.4], [6, 1.3, 0.2]],
+  ["Wall_west", 1, [-2.9, 0.65, 0.1], [0.2, 1.3, 4.8]],
+  ["Wall_south", 1, [0, 0.25, 2.4], [5.6, 0.5, 0.2]],
+  ["Wall_east", 1, [2.9, 0.25, 0.1], [0.2, 0.5, 4.8]],
+  ["Partition", 2, [0.2, 0.55, -1.15], [0.18, 1.1, 2.3]],
+  ["Chimney", 8, [-2.35, 1.2, -1.85], [0.7, 2.4, 0.7]],
+  ["Bed", 4, [1.7, 0.3, -1.3], [1.5, 0.6, 1.9]],
+  ["Pillow", 7, [1.7, 0.7, -1.95], [1.1, 0.2, 0.45]],
+  ["Sofa_seat", 5, [-2.25, 0.3, 0.75], [0.9, 0.6, 2.0]],
+  ["Sofa_back", 5, [-2.62, 0.75, 0.75], [0.25, 0.9, 2.0]],
+  ["Rug", 7, [-0.85, 0.02, 0.8], [1.6, 0.04, 2.0]],
+  ["Table_top", 3, [1.35, 0.8, 0.95], [1.5, 0.12, 1.1]],
+  ["Table_foot", 3, [1.35, 0.37, 0.95], [0.3, 0.74, 0.3]],
+  ["Shelf", 3, [-0.8, 0.75, -2.05], [1.4, 1.5, 0.45]],
+  ["Plant_pot", 2, [2.4, 0.25, 1.9], [0.45, 0.5, 0.45]],
+  ["Plant", 6, [2.4, 0.85, 1.9], [0.65, 0.75, 0.65]],
+];
+
+/** Das Haus der Store-Bilder und des Clips (`docs/images/fixture/listing/`). */
+export function listingHouseGltf() {
+  return boxSceneGltf(HAUS_MATERIALIEN, HAUS_KNOTEN);
 }
 
 // Oktaeder-Geometrie, geteilt zwischen dem einfarbigen (ASCII) und dem farbigen

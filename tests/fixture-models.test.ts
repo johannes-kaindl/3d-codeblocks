@@ -12,6 +12,7 @@ import {
   colouredOctahedronStl,
   dracoDeclaredGlb,
   groundFloorGltf,
+  listingHouseGltf,
   metallicOrbGltf,
   octahedronStl,
   splitGroundFloor,
@@ -34,6 +35,11 @@ async function load(text: string, kind: "gltf" | "stl"): Promise<Object3D> {
 }
 
 describe("Fixture-Modelle fuer die README-Aufnahmen", () => {
+  it("das Haus der Store-Bilder laedt durch den Plugin-Loader", async () => {
+    const scene = await load(JSON.stringify(listingHouseGltf()), "gltf");
+    expect(scene.getObjectByName("Chimney")).toBeDefined();
+  });
+
   it("ground-floor.gltf laedt durch den Plugin-Loader", async () => {
     const scene = await load(JSON.stringify(groundFloorGltf()), "gltf");
     expect(scene).toBeTruthy();
