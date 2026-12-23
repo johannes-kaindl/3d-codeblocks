@@ -1,3 +1,9 @@
+---
+plugin: three-d-codeblocks
+bereich: how-to
+summary: "Each entry starts with the message you see, as the plugin words it."
+---
+
 # Troubleshooting
 
 Each entry starts with the message you see, as the plugin words it.

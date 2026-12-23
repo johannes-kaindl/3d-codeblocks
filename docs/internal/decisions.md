@@ -1,3 +1,9 @@
+---
+plugin: three-d-codeblocks
+bereich: internal
+summary: "Das Warum hinter Bauentscheidungen, die man dem Code nicht ansieht."
+---
+
 # Entscheidungen
 
 Das Warum hinter Bauentscheidungen, die man dem Code nicht ansieht. Eine Entscheidung steht hier mit Anlass, Unterschied und Grund; sie ist ein Anlass nachzusehen, kein Grund (AGENTS.md des Dachs).

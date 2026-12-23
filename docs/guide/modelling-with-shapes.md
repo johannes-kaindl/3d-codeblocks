@@ -1,3 +1,9 @@
+---
+plugin: three-d-codeblocks
+bereich: tutorial
+summary: "Write a model as plain text, one part per line, and see it in the note."
+---
+
 # Modelling with shapes
 
 Write a model as plain text, one part per line, and see it in the note. No Blender, no JSON, no model file to export first: boxes, cylinders, spheres and cones are enough for a table, a shelf, a floor plan or a sketch of an idea.

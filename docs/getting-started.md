@@ -1,3 +1,9 @@
+---
+plugin: three-d-codeblocks
+bereich: tutorial
+summary: "From the install to a model you can orbit inside a note, with a camera angle saved into the block."
+---
+
 # Getting started
 
 From the install to a model you can orbit inside a note, with a camera angle saved into the block.

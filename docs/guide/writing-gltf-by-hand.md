@@ -1,3 +1,9 @@
+---
+plugin: three-d-codeblocks
+bereich: tutorial
+summary: "Write a 3D model as glTF text by hand, paste it into a note and understand what it says."
+---
+
 # Writing a 3D model by hand
 
 Most 3D files are exported, never read. This guide takes the other route: you will write a model as text, paste it into a note, and watch it appear. By the end you will be able to open any `.gltf` file and understand what it says.

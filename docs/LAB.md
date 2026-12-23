@@ -1,3 +1,9 @@
+---
+plugin: three-d-codeblocks
+bereich: internal
+summary: "This lab measures how well a model builds and refines 3D models with the shapes DSL, through the same production path as the panel: prompt, read the answer, convert, load, check."
+---
+
 # Lab: measuring shapes quality against a real model
 
 This lab measures how well a model builds and refines 3D models with the shapes DSL, through the same production path as the panel: prompt, read the answer, convert, load, check.

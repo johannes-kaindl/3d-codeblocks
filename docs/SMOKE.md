@@ -1,3 +1,9 @@
+---
+plugin: three-d-codeblocks
+bereich: internal
+summary: "Manuelle Prüfung in einem echten Vault."
+---
+
 # GUI-Smoke — 3d-codeblocks
 
 Manuelle Prüfung in einem echten Vault. Unit-Tests decken die Rechenlogik und den Lebenszyklus ab, aber nicht WebGL, nicht Obsidians Live-Preview-Verhalten und nicht das Theme — das hier ist das Gate dafür (vault-crews-Lesson: Live-Smoke ist Pflicht).
