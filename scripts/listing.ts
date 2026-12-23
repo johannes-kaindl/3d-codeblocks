@@ -702,7 +702,9 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
     const [breite, hoehe] = [(ergebnis.daten[0] as Buffer).readUInt32BE(16), (ergebnis.daten[0] as Buffer).readUInt32BE(20)];
     const stelle = (r: Rect): number[] => {
       const [x = 0, y = 0, b = 0, h = 0] = inPixeln(r, box, SEQUENZ.dichte);
-      return [x, y, Math.min(b, breite - x), Math.min(h, hoehe - y)];
+      // Ein gerolltes Feld kann über den Ausschnitt hinausragen (gemessen: y -96); das Licht liegt nur auf dem sichtbaren Teil.
+      const links = Math.max(x, 0), oben = Math.max(y, 0);
+      return [links, oben, Math.min(x + b, breite) - links, Math.min(y + h, hoehe) - oben];
     };
     const fahrt = takt(127);
     const clip = {
@@ -712,8 +714,8 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
       tasten: [{ name: "Drag", t: fahrt, bis: takt(127 + weg) }],
       schritte: [
         { text: "Describe *a model*", stelle: stelle(auftrag), seite: "links", ab: 0.3, bis: 4.6 },
-        { text: "Check it, *then apply*", stelle: stelle(ergebnisFeld), seite: "links", ab: 4.6, bis: 7.4 },
-        { text: "Drag *to turn it*", stelle: stelle(notizFeld), seite: "rechts", ab: 7.4, bis: 9.5 },
+        { text: "Check it, *then apply*", stelle: stelle(ergebnisFeld), seite: "links", ab: 4.6, bis: 6.6 },
+        { text: "Drag *to turn it*", stelle: stelle(notizFeld), seite: "rechts", ab: 6.6, bis: 9.5 },
       ],
       wartezeit_ms: fertig - gestartet,
     };
