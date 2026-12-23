@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- Docs: name all three code blocks.
+
 ## [0.21.1] — 2026-12-23
 
 ### Changed
