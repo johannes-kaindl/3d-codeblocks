@@ -16,7 +16,7 @@ Each entry starts with the message you see, as the plugin words it.
 
 ## Draco-compressed glTF is not supported …
 
-**Cause:** The file uses `KHR_draco_mesh_compression`. Draco's decoder needs a web worker, which Obsidian's renderer does not allow.
+**Cause:** The file uses `KHR_draco_mesh_compression`. Draco's decoder runs in a web worker, and the plugin does not include it.
 
 **Fix:** Export the model uncompressed, or with Meshopt compression, which does work (`gltfpack -cc` produces such files).
 

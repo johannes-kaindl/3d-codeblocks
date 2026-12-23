@@ -1,7 +1,7 @@
 {
   "name": "three-d-codeblocks",
   "version": "0.21.0",
-  "description": "Render 3D artifacts (GLB, glTF, STL) inline in your notes from a code block — orbit, zoom, pan. Local-first, no cloud.",
+  "description": "Render 3D artifacts (GLB, glTF, STL) inline in your notes from a code block — orbit, zoom, pan.",
   "type": "module",
   "scripts": {
     "dev": "node esbuild.config.mjs",

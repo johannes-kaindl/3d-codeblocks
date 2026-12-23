@@ -88,7 +88,7 @@ Nur `file:` ist Pflicht; ein Block, der nichts als einen Pfad enthält, geht auc
 
 Eine `.gltf` steht selten allein: die Geometrie liegt in einer `.bin` daneben, Texturen in einem Ordner dabei. Diese Dateien werden aus dem Vault geladen, aufgelöst **relativ zur Modelldatei** — ein Blender-Export funktioniert also, wenn der ganze Ordner im Vault liegt. Was die Datei anfordert und im Vault nicht existiert, wird übersprungen und unter dem Viewport benannt, statt einfach zu fehlen. Adressen im Netz werden nur geladen, wenn **Externe Ressourcen erlauben** eingeschaltet ist.
 
-**Meshopt-Kompression funktioniert, Draco nicht.** Der Meshopt-Decoder kann im Haupt-Thread laufen, `EXT_meshopt_compression`-Dateien laden also wie jede andere — was sich lohnt, weil Meshopt ein Modell oft auf einen Bruchteil schrumpft. Dracos Decoder ist fest an einen Web-Worker gebunden, den Obsidians Renderer verbietet; solche Dateien werden erkannt und in Klartext gemeldet, statt mit einem Parser-Fehler abzubrechen. `gltfpack -cc` erzeugt Meshopt-Dateien.
+**Meshopt-Kompression funktioniert, Draco nicht.** Der Meshopt-Decoder kann im Haupt-Thread laufen, `EXT_meshopt_compression`-Dateien laden also wie jede andere — was sich lohnt, weil Meshopt ein Modell oft auf einen Bruchteil schrumpft. Dracos Decoder läuft in einem Web-Worker und ist nicht in das Plugin eingebaut; solche Dateien werden erkannt und in Klartext gemeldet, statt mit einem Parser-Fehler abzubrechen. `gltfpack -cc` erzeugt Meshopt-Dateien.
 
 ### Beleuchtung
 
@@ -207,7 +207,7 @@ Das Plugin ergänzt die Kommandozeile von Obsidian (sie muss in den allgemeinen 
 | Gesperrte Knoten-Präfixe | `env__` | Kommagetrennte Namenspräfixe, die vor Bearbeitung geschützt sind |
 | Externe Ressourcen erlauben | aus | Ein Modell darf Dateien von http(s)-Adressen laden, nicht nur aus dem Vault |
 
-Die letzte Einstellung gibt es, weil Browser die Zahl gleichzeitiger WebGL-Kontexte begrenzen (etwa 8–16) und die ältesten stillschweigend abräumen. Statt das dem Zufall zu überlassen, entscheidet das Plugin, welches eingebettete Ansichtsfenster zum Standbild wird. Geöffnete Dateien (Weg 1) sind immer voll bedienbar und zählen nie gegen diese Grenze.
+Die Einstellung **Maximale Zahl aktiver 3D-Ansichten** gibt es, weil Browser die Zahl gleichzeitiger WebGL-Kontexte begrenzen (etwa 8–16) und die ältesten stillschweigend abräumen. Statt das dem Zufall zu überlassen, entscheidet das Plugin, welches eingebettete Ansichtsfenster zum Standbild wird. Geöffnete Dateien (Weg 1) sind immer voll bedienbar und zählen nie gegen diese Grenze.
 
 ## Funktionsweise
 

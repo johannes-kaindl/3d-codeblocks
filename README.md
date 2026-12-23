@@ -100,7 +100,7 @@ box Leg-1 size 0.05 0.7 0.05 at -0.55 0.35 -0.3
 
 A `.gltf` often does not stand alone: the geometry lives in a `.bin` next to it, textures in a folder beside them. Those files are loaded from your vault, resolved relative to the model — so a Blender export works when you drop the whole folder in. Anything the file asks for that is *not* in your vault is skipped and named below the viewport, rather than silently missing. Addresses on the web are only fetched if you turn on **Allow external resources**.
 
-**Meshopt compression works; Draco does not.** The Meshopt decoder can run in the main thread, so `EXT_meshopt_compression` files load like any other — useful, because meshopt often cuts a model to a fraction of its size. Draco's decoder is hard-wired to a web worker, which Obsidian's renderer forbids; those files are detected and reported in plain language instead of failing with a parser error. `gltfpack -cc` produces meshopt files.
+**Meshopt compression works; Draco does not.** The Meshopt decoder can run in the main thread, so `EXT_meshopt_compression` files load like any other — useful, because meshopt often cuts a model to a fraction of its size. Draco's decoder runs in a web worker and is not built into the plugin; those files are detected and reported in plain language instead of failing with a parser error. `gltfpack -cc` produces meshopt files.
 
 ### Lighting
 
@@ -260,7 +260,7 @@ Besides the files in `paths`, a real export or move creates the attachment folde
 | Locked node prefixes | `env__` | Comma-separated name prefixes protected from editing |
 | Allow external resources | off | Let a model load files from http(s) addresses, not just from your vault |
 
-The last setting exists because browsers cap simultaneous WebGL contexts (around 8–16) and silently kill the oldest ones. Rather than let that happen at random, the plugin decides which inline viewport turns into a still image. Opened files (way 1) are always fully interactive and never counted against this limit.
+**Maximum live 3D views** exists because browsers cap simultaneous WebGL contexts (around 8–16) and silently kill the oldest ones. Rather than let that happen at random, the plugin decides which inline viewport turns into a still image. Opened files (way 1) are always fully interactive and never counted against this limit.
 
 ## How it works
 
