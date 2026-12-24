@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.22.0] — 2026-12-24
+
 ### Added
 
 - Play the animations of glTF/GLB models with a button; nothing plays by itself.
