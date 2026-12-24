@@ -5182,7 +5182,7 @@ const PP_READ = `
     target: root.querySelector(".okit-prompt-panel-target")?.textContent ?? "",
     send: root.querySelector(".okit-prompt-panel-send")?.textContent ?? "",
     rounds: app.workspace.getLeavesOfType("tdcb-prompt-panel")[0]?.view?.state?.()?.rounds?.rounds?.length ?? 0,
-    diff: [...root.querySelectorAll(".tdcb-prompt-diff li")].map((l) => l.textContent ?? ""),
+    diff: [...root.querySelectorAll(".tdcb-prompt-diff-heading ~ .okit-review .okit-review-card")].map((l) => l.textContent ?? ""),
     previewVisible: !!wrap && !wrap.classList.contains("is-hidden"),
     colors: canvas ? (sample(canvas)?.colors ?? 0) : 0,
     stopVisible: !!root.querySelector(".okit-prompt-panel-stop:not(.is-hidden)"),
@@ -5396,15 +5396,19 @@ const ppClick = async (cdp: Cdp, selector: string): Promise<boolean> => {
 
 /** Wer etwas überschreibt, prüft vorher (`change-review`): den Dialog mit „alles übernehmen“ bestätigen. Einfügen und neue Datei öffnen keinen. */
 async function ppConfirmReview(cdp: Cdp): Promise<boolean> {
-  const button = `document.querySelector(".okit-change-review-modal .modal-button-container button.mod-cta")`;
+  // Der Dialog öffnet im aktiven Fenster (`activeDocument`), das nach den Einstellungen ein anderes sein kann als `document`.
+  const button = `(activeDocument.querySelector(".okit-change-review-modal .modal-button-container button.mod-cta") ?? document.querySelector(".okit-change-review-modal .modal-button-container button.mod-cta"))`;
   for (let i = 0; i < 10; i++) {
     await sleepMs(150);
     if (await cdp.evaluate<boolean>(`return !!${button};`)) {
-      const ok = await clickReal(cdp, button);
+      const elsewhere = await cdp.evaluate<boolean>(`return ${button}.ownerDocument !== document;`);
+      // Echte Mausklicks erreichen nur dieses Fenster; im anderen Fenster klickt das Element selbst.
+      const ok = elsewhere ? await cdp.evaluate<boolean>(`${button}.click(); return true;`) : await clickReal(cdp, button);
       await sleepMs(300);
       return ok;
     }
   }
+  console.log("[pp] Prüfdialog nicht gefunden: " + (await cdp.evaluate<string>(`return JSON.stringify({ aktiv: activeDocument === document, modals: [...activeDocument.querySelectorAll(".modal")].map((m) => m.className), hier: [...document.querySelectorAll(".modal")].map((m) => m.className) });`)));
   return false;
 }
 
@@ -5918,7 +5922,7 @@ async function sectionPromptPanel(cdp: Cdp, _model: string): Promise<void> {
     } else {
       const s = edit.round;
       const targetOk = (smokeDe ? /^Ändern: Tisch/ : /^Edit: Tisch/).test(s.target);
-      const diffOk = s.diff.some((l) => /^Platte: at/.test(l));
+      const diffOk = s.diff.some((l) => /Platte: at/.test(l));
       let applied = false;
       let detail = "";
       let snapReplace: { before: number; after: number; content: string | null } | null = null;
@@ -6734,8 +6738,8 @@ async function sectionPromptPanel(cdp: Cdp, _model: string): Promise<void> {
         ppRecord(
           "PP36",
           T.PP36,
-          locks && unchanged && finished.reached && after !== null && after["tail"] === "" && after["input"] === "" && aborted !== null && aborted["input"] === "Remove the legs." && extraRequests === 2,
-          `im Lauf: Senden/Neu/Übernehmen gesperrt ${locks} · nach Strg+Enter, Klick auf Runde 1 und Neu: Runden ${duringAfter?.["rounds"] ?? "?"}, aktiv ${duringAfter?.["active"] ?? "?"} (erwartet 2 Runden, aktiv 1 = die zweite, Zählung ab 0) · Anfragen an den Ersatz: ${extraRequests} (erwartet 2: dritte Runde und der Abbruch-Lauf) · nach Erfolg: Rohantwort „${String(after?.["tail"] ?? "?").slice(0, 20)}“ (erwartet leer), Feld „${String(after?.["input"] ?? "?")}“ (erwartet leer) · nach Abbruch: Feld „${String(aborted?.["input"] ?? "?")}“ (erwartet der Text)`,
+          locks && unchanged && finished.reached && after !== null && after["tail"] === "" && after["input"] === "Make the legs 5 cm thicker." && aborted !== null && aborted["input"] === "Remove the legs." && extraRequests === 2,
+          `im Lauf: Senden/Neu/Übernehmen gesperrt ${locks} · nach Strg+Enter, Klick auf Runde 1 und Neu: Runden ${duringAfter?.["rounds"] ?? "?"}, aktiv ${duringAfter?.["active"] ?? "?"} (erwartet 2 Runden, aktiv 1 = die zweite, Zählung ab 0) · Anfragen an den Ersatz: ${extraRequests} (erwartet 2: dritte Runde und der Abbruch-Lauf) · nach Erfolg: Rohantwort „${String(after?.["tail"] ?? "?").slice(0, 20)}“ (erwartet leer), Feld „${String(after?.["input"] ?? "?")}“ (erwartet: der gesendete Text bleibt, markiert) · nach Abbruch: Feld „${String(aborted?.["input"] ?? "?")}“ (erwartet der Text)`,
         );
 
         // PP38: ein Lauf ohne Fenster. Frisches Fenster (Runden verwerfen über den Halter), Lauf starten, Fenster schließen.
@@ -6920,7 +6924,7 @@ async function sectionPromptPanel(cdp: Cdp, _model: string): Promise<void> {
         const erwartet = [...zeilen(shapesBody).map((l) => (l.startsWith("box Platte ") ? l.replace(" 0.725 ", " 0.925 ") : l)), typedLine];
         const platteOk = zeilen(nach.disk).join("\n") === erwartet.join("\n");
         const ansichtOk = nach.view === nach.disk && nach.editor === nach.disk;
-        const snapOk = snap.count === snapVorher + 1 && (snap.newest ?? "").includes(typedLine) && /box Platte [^\n]* 0\.725 /.test(snap.newest ?? "");
+        const snapOk = snap.count === snapVorher + 2 && (snap.newest ?? "").includes(typedLine) && /box Platte [^\n]* 0\.725 /.test(snap.newest ?? "");
         // Strg+Z (Cmd+Z) im Editor der Ansicht: die Übernahme kommt als externe Änderung ohne Historie an, das Rückgängig trifft das Getippte; die Änderung der Platte bleibt
         // (der Rückweg für die Übernahme ist der Schnappschuss), und Ansicht und Platte bleiben gleich.
         await cdp.evaluate(`${SHAPES_LEAF} cmOf(leafFor(${JSON.stringify(SMOKE_PP_SHAPES)}))?.focus(); return true;`);
@@ -6930,7 +6934,7 @@ async function sectionPromptPanel(cdp: Cdp, _model: string): Promise<void> {
         await sleepMs(3000);
         const rueck = await cdp.evaluate<{ disk: string; view: string | null; editor: string | null }>(lesen);
         const rueckOk = rueck.editor !== null && !rueck.editor.includes(typedLine) && /box Platte [^\n]* 0\.925 /.test(rueck.editor) && rueck.disk === rueck.editor;
-        const detail = `Tippen per ${getippt.how}, Getipptes beim Klick auf der Platte: ${getippt.disk.includes(typedLine)} (erwartet false) · Platte nach dem Übernehmen ${geschrieben.reached ? "geändert" : "NICHT geändert"}, Zeilen wie erwartet (Getipptes + Platte 0,925): ${platteOk} · Ansicht/Editor gleich der Platte: ${ansichtOk} · Schnappschuss ${snapVorher} → ${snap.count} (erwartet +1), enthält das Getippte: ${(snap.newest ?? "").includes(typedLine)} · nach Strg+Z: Getipptes ${rueck.editor?.includes(typedLine) ? "noch da" : "weg"}, Platte 0,925 ${/box Platte [^\n]* 0\.925 /.test(rueck.editor ?? "")}, Platte = Editor ${rueck.disk === rueck.editor}`;
+        const detail = `Tippen per ${getippt.how}, Getipptes beim Klick auf der Platte: ${getippt.disk.includes(typedLine)} (erwartet false) · Platte nach dem Übernehmen ${geschrieben.reached ? "geändert" : "NICHT geändert"}, Zeilen wie erwartet (Getipptes + Platte 0,925): ${platteOk} · Ansicht/Editor gleich der Platte: ${ansichtOk} · Schnappschuss ${snapVorher} → ${snap.count} (erwartet +2: vor dem Tippen und vor dem Überschreiben), enthält das Getippte: ${(snap.newest ?? "").includes(typedLine)} · nach Strg+Z: Getipptes ${rueck.editor?.includes(typedLine) ? "noch da" : "weg"}, Platte 0,925 ${/box Platte [^\n]* 0\.925 /.test(rueck.editor ?? "")}, Platte = Editor ${rueck.disk === rueck.editor}`;
         if (!gueltig) ppNothing("PP35", T.PP35, `Messung ungültig: ${detail}`);
         else ppRecord("PP35", T.PP35, geschrieben.reached && platteOk && ansichtOk && snapOk && rueckOk, detail);
         if (!platteOk || !rueckOk) console.log(`  PP35 Rohwerte: nach=${JSON.stringify(nach)} · rück=${JSON.stringify(rueck)}`);
