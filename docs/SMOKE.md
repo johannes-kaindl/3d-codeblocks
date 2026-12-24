@@ -403,6 +403,8 @@ Die Bilanz hat seit diesem Abschnitt vier Zustände (grün · rot · übersprung
 
 **Bilanz Welle 40 (2026-12-02, Zweitinstanz Port 9815, Obsidian 1.16.0, `--exclusive all`, nach Pin-Hebung auf obsidian-kit 0.116.0 / code-kit 0.97.0 und Floor 1.15.1):** Gesamtlauf 144 grün · 3 rot (PP2, PP18, PP32) · 8 übersprungen · 3 nichts gemessen (PP19, PP20, PP26) von 158; während des Laufs hielt eine fremde Session den Fokus-Lock. PP2 erwartete noch den Messsatz von vor 0.16.0 und ist im Treiber korrigiert; der Abschnitt `promptpanel` allein lief danach 41 grün · 0 rot · 1 übersprungen · 0 nichts gemessen von 42 (PP18 und PP32 grün, Ursache der beiden Rot im Gesamtlauf nicht erklärt). V5 prüft seither die Rückfrage vor „Clear view“ (Abbrechen lässt die Zeile stehen, Bestätigen entfernt sie).
 
+**Bilanz Welle 50 (2026-12-24, Zweitinstanz Port 9919, Obsidian 1.16.2, `--exclusive focus`, obsidian-kit 0.167.0 / code-kit 0.145.0, Stand `27e8494`):** Gesamtlauf 166 grün · 0 rot · 8 übersprungen · 2 nichts gemessen von 176. Nichts gemessen waren X1 und X3 (zu teurer Shader steht als Standbild mit Hinweis), weil die teure Last nur auf Software-Grafik läuft; `--section w50extra` mit `--use-angle=swiftshader --enable-unsafe-swiftshader` lief danach 8 grün · 0 rot von 8, X1 und X3 eingeschlossen. Neu seit Welle 40 sind die Abschnitte `w50neu` (Anfasser, glTF per Prompt) und `w50extra` (Shader-Grenze, `.shapes`-Einbettung, Grundriss).
+
 ## Claude über den LLM Endpoint Manager (2026-10-25)
 
 > [!info] Automatisiert — `npm run smoke:gui -- --section claude` (Punkte CL1–CL4, eigener Abschnitt)
