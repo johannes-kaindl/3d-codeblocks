@@ -1,15 +1,16 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/shapes-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/shapes-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Befehl "Export shapes model as glTF": Quelle ist der ```shapes-Block unter dem Cursor
 // oder die aktive .shapes-Datei. Ziel ist der Attachment-Ordner; eine vorhandene Datei
 // wird nur nach Rückfrage überschrieben — nie still, und nie als "Tisch 1.gltf"-Kette.
 import { joinVaultPath, vaultDirname } from "../../../kit/vault-path";
-import { MarkdownView, Notice, TFile, type App } from "obsidian";
+import { Notice, TFile, type App } from "obsidian";
 import { buildGltfExport, exportBaseName } from "../core/shapes/export";
 import { capList } from "../core/shapes/convert";
 import { findFenceAt } from "../../../kit/fences";
 import { t } from "../strings";
 import { errorMessage } from "../../../kit/error-message";
 import { createExclusive } from "../../../kit-obsidian/path-reservation";
+import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
 
 interface Source {
   text: string;
@@ -19,15 +20,16 @@ interface Source {
 }
 
 async function findSource(app: App): Promise<Source | null> {
-  const view = app.workspace.getActiveViewOfType(MarkdownView);
-  if (view?.file && view.getMode() === "source") {
-    const fence = findFenceAt(view.editor.getValue(), view.editor.getCursor().line);
+  // Eine aktive .shapes-Datei geht vor dem Block unter dem Cursor der Notiz daneben.
+  const main = app.workspace.getActiveFile()?.extension === "shapes" ? null : mainMarkdownView(app);
+  if (main?.editor) {
+    const fence = findFenceAt(main.editor.getValue(), main.editor.getCursor().line);
     if (fence?.lang === "shapes") {
       return {
         text: fence.body,
-        fallbackName: view.file.basename,
-        sourcePath: view.file.path,
-        generatedFrom: `${view.file.path} (shapes code block)`,
+        fallbackName: main.file.basename,
+        sourcePath: main.file.path,
+        generatedFrom: `${main.file.path} (shapes code block)`,
       };
     }
   }
@@ -74,6 +76,7 @@ export async function locateExportTarget(
   const freePath = await pathFor(fileName, sourcePath);
   if (freePath === null) return { kind: "unknown" };
   const wanted = joinVaultPath(vaultDirname(freePath), fileName);
+  // `getAbstractFileByPath`: ein Ordner am Zielpfad muss erkannt werden (Ergebnis `folder`).
   let target = app.vault.getAbstractFileByPath(wanted);
 
   if (target && !(target instanceof TFile)) return { kind: "folder", path: wanted };

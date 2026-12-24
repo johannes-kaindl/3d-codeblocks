@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/gltf-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/gltf-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der ` ```gltf `-Codeblock: glTF-JSON steht direkt im Block (kein Datei-Verweis).
 // Fuer kleine, handgeschriebene oder Skizzen-Modelle im Vault. GLB (binaer) passt
 // nicht in einen Text-Block — dafuer bleibt `file:`/Embed der Weg.
@@ -14,7 +14,8 @@
 // Zweiter Modus `shapes` (Spec Modell per Prompt § 3): derselbe Block, nur ist der Text
 // shapes-DSL statt glTF-JSON. Die Umwandlung macht der ViewerHost (format "shapes");
 // hier kommen nur Kopfzeilen (title, height, view) hinzu, die ein gltf-Block nicht hat.
-import { MarkdownRenderChild } from "obsidian";
+import { MarkdownRenderChild, Notice } from "obsidian";
+import { BlockChangedError, writeBlockBody, type WritePorts } from "../../../kit/block-writer";
 import type { ActiveViewport, ViewportController } from "../core/active-viewport";
 import type { PanelTarget } from "../core/shapes/panel-state";
 import { parseShapes } from "../core/shapes/parse";
@@ -23,7 +24,9 @@ import type { ViewRef } from "../core/view-spec";
 import { createResourceResolver } from "./gltf-resources";
 import { buildBox, type BoxParts } from "./render-box";
 import { readOnlyController } from "./read-only-controller";
-import { buildActionBar, type ActionButton } from "./viewport-toolbar";
+import { NotSaved, ShapeHandles } from "./shape-handles";
+import { locateShapesFence } from "./shapes-convert";
+import { buildActionBar, buildToolbar, type ActionButton } from "./viewport-toolbar";
 import { ViewerHost, wrapBudgetWithActive, type HostBaseDeps } from "./viewer-host";
 import { t } from "../strings";
 
@@ -35,6 +38,11 @@ export interface GltfBlockDeps extends HostBaseDeps {
   sectionInfo?: () => { lineStart: number; lineEnd: number } | null;
   openInPanel?: (target: PanelTarget) => void;
   moveToFile?: () => void;
+  /** Mit beidem (und Zeilen) gibt es die Anfasser (Spec § 6.5). */
+  writePorts?: WritePorts;
+  confirmDiscard?: () => Promise<boolean>;
+  /** Stand der ganzen Notiz vor dem Speichern (im Lesemodus gibt es kein Rueckgaengig); `false` = nicht schreiben. */
+  snapshotBeforeWrite?: (path: string, text: string) => Promise<boolean>;
 }
 
 export type InlineBlockKind = "gltf" | "shapes";
@@ -45,6 +53,9 @@ export class GltfBlock extends MarkdownRenderChild {
   private unloaded = false;
   /** Das laufende Render-Promise (fuer Tests abwartbar). */
   rendering: Promise<void> = Promise.resolve();
+
+  private handles: ShapeHandles | null = null;
+  private bar: HTMLElement | null = null;
 
   // Im Konstruktor gesetzt: Feld-Initialisierer laufen vor den Parameter-Properties, `kind` waere dort noch leer.
   readonly controller: ViewportController;
@@ -58,7 +69,7 @@ export class GltfBlock extends MarkdownRenderChild {
     super(containerEl);
     this.controller = {
       ...readOnlyController(() => this.host, () => this.label()),
-      ...(kind === "shapes" ? { shapesTarget: () => this.target() } : {}),
+      ...(kind === "shapes" ? { shapesTarget: () => this.target(), editPanel: () => this.handles?.uiModel() ?? null } : {}),
     };
   }
 
@@ -83,24 +94,13 @@ export class GltfBlock extends MarkdownRenderChild {
     this.host = new ViewerHost(this.parts.stage, this.parts.message, {
       ...this.deps,
       managed: true,
+      onRemount: () => this.handles?.end(t("handles.discarded")),
       budget: wrapBudgetWithActive(this.deps.budget, this.deps.active, this.controller),
     });
-    // Nur mit Ort in der Notiz (nicht in Embed/Popover): ohne Zeilen gibt es nichts, was das Panel aendern koennte.
-    if (this.kind === "shapes" && this.deps.openInPanel && this.deps.sectionInfo?.()) {
-      const buttons: ActionButton[] = [
-        {
-          icon: "sparkles",
-          label: t("act.editInPrompt"),
-          run: () => {
-            const target = this.target();
-            if (target) this.deps.openInPanel?.(target);
-          },
-        },
-      ];
-      if (this.deps.moveToFile) {
-        buttons.push({ icon: "file-output", label: t("act.moveToFile"), run: () => this.deps.moveToFile?.() });
-      }
-      buildActionBar(this.parts.viewport, buttons);
+    // Nur mit Ort in der Notiz (nicht in Embed/Popover): ohne Zeilen gibt es nichts, was Panel oder Anfasser aendern koennten.
+    if (this.kind === "shapes" && this.deps.sectionInfo?.()) {
+      if (this.deps.writePorts && this.deps.sourcePath !== undefined) this.handles = this.createHandles(this.deps.writePorts, this.deps.sourcePath);
+      this.syncBar();
     }
     // Kein IntersectionObserver: der Blocktext ist schon da, es gibt keine Datei-I/O
     // zu sparen. Direkt rendern.
@@ -112,8 +112,86 @@ export class GltfBlock extends MarkdownRenderChild {
     // Reihenfolge wie in ModelBlock/ModelEmbed: erst clearIf (raeumt nur auf, wenn
     // dieser Block auch der aktive war), dann erst den Host disposen.
     this.deps.active.clearIf(this.controller);
+    // Vor dem Host: das Rig haengt am lebenden Viewport. Ungespeicherte Verschiebungen sind fluechtig (wie im glTF-Edit-Modus).
+    this.handles?.end(t("handles.discarded"));
     this.host?.dispose();
     this.host = null;
+  }
+
+  /** Steht an den gemerkten Zeilen (noch) ein shapes-Zaun mit diesem Rumpf? Nicht in Zitat, Callout oder Liste. */
+  private async fenceInPlace(ports: WritePorts, path: string): Promise<boolean> {
+    const info = this.deps.sectionInfo?.();
+    if (!info) return false;
+    const text = ports.editorFor(path)?.getValue() ?? (await ports.vault.read(path));
+    const fence = locateShapesFence(text, info.lineStart, info.lineEnd);
+    const norm = (body: string): string => body.replace(/\r\n/g, "\n").replace(/\n$/, "");
+    return fence !== null && norm(fence.body) === norm(this.source);
+  }
+
+  private createHandles(ports: WritePorts, path: string): ShapeHandles {
+    return new ShapeHandles({
+      host: () => this.host,
+      source: () => this.source,
+      path: () => path,
+      prepare: () =>
+        this.fenceInPlace(ports, path).then((ok) => {
+          if (!ok) new Notice(t("conv.blockMoved"));
+          return ok;
+        }),
+      write: async (base, next, ctx) => {
+        if (this.deps.snapshotBeforeWrite) {
+          const note = ports.editorFor(path)?.getValue() ?? (await ports.vault.read(path));
+          if (!(await this.deps.snapshotBeforeWrite(path, note))) throw new NotSaved(t("handles.noSnapshot"));
+          if (!ctx.stillCurrent()) throw new NotSaved(t("handles.conflict"));
+        }
+        // Zeilen beim Speichern lesen: sie wandern, wenn darueber getippt wird.
+        const info = this.deps.sectionInfo?.();
+        if (!info) throw new NotSaved(t("reason.noBlock"));
+        // Obsidians `source` traegt u. U. ein Zeilenende, das der Rumpf in der Notiz nicht hat (wie ModelBlock.save).
+        const trim = (text: string): string => text.replace(/\r?\n$/, "");
+        try {
+          await writeBlockBody(ports, { path, lineStart: info.lineStart, lineEnd: info.lineEnd, fence: "shapes" }, trim(base), trim(next));
+        } catch (error) {
+          if (error instanceof BlockChangedError) throw new NotSaved(t("handles.conflict"));
+          throw error;
+        }
+        ctx.leave();
+        new Notice(t("handles.saved"));
+      },
+      notice: (m) => new Notice(m),
+      confirmDiscard: () => this.deps.confirmDiscard?.() ?? Promise.resolve(true),
+      onChange: () => {
+        this.syncBar();
+        this.deps.active.notify();
+      },
+    });
+  }
+
+  /** Leiste neu bauen: im Edit-Modus die Edit-Knoepfe, sonst die Aktionen des Blocks. */
+  private syncBar(): void {
+    if (!this.parts || this.unloaded) return;
+    this.bar?.remove();
+    this.bar = null;
+    const edit = this.handles?.uiModel();
+    this.parts.viewport.toggleClass("tdcb-editing", edit?.active ?? false);
+    if (edit?.active) {
+      this.bar = buildToolbar(this.parts.viewport, this.controller, edit);
+      return;
+    }
+    const buttons: ActionButton[] = [];
+    if (this.deps.openInPanel) {
+      buttons.push({
+        icon: "sparkles",
+        label: t("act.editInPrompt"),
+        run: () => {
+          const target = this.target();
+          if (target) this.deps.openInPanel?.(target);
+        },
+      });
+      if (this.deps.moveToFile) buttons.push({ icon: "file-output", label: t("act.moveToFile"), run: () => this.deps.moveToFile?.() });
+    }
+    if (this.handles) buttons.push({ icon: "pencil", label: t("act.editModel"), run: () => this.handles?.enter() });
+    if (buttons.length > 0) this.bar = buildActionBar(this.parts.viewport, buttons);
   }
 
   refreshColors(): void {
@@ -151,5 +229,7 @@ export class GltfBlock extends MarkdownRenderChild {
       label: this.kind === "shapes" ? t("view.shapesBlock") : t("view.gltfBlock"),
       ...(view ? { view } : {}),
     });
+    // Die Seitenleiste zeichnete vor dem Laden: „Modell bearbeiten“ waere dort sonst grau geblieben.
+    if (this.handles) this.deps.active.notify();
   }
 }

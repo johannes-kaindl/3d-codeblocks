@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/shapes-convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/shapes-convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Umwandeln ```shapes-Block <-> .shapes-Datei (Spec Modell per Prompt § 5.2). Beide Richtungen sind
 // ein UMZUG, keine Kopie: hinterher gibt es den Text genau einmal. Datenschutz geht vor Komfort:
 // jede Unsicherheit ist eine Ablehnung MIT Meldung, nie ein stilles Nichts und nie ein Schreibversuch.
@@ -29,6 +29,7 @@ import { ShapesFileView, VIEW_TYPE_SHAPES } from "./shapes-file-view";
 import { t } from "../strings";
 import { errorMessage } from "../../../kit/error-message";
 import { createAttachmentFile } from "../../../kit-obsidian/panel-accept";
+import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
 
 export interface ConvertEnv {
   app: App;
@@ -45,9 +46,9 @@ function closesFence(openLine: string, closeLine: string): boolean {
 }
 
 function sourceEditor(app: App): { view: MarkdownView; file: TFile } | null {
-  const view = app.workspace.getActiveViewOfType(MarkdownView);
-  if (!view?.file || view.getMode() !== "source") return null;
-  return { view, file: view.file };
+  const main = mainMarkdownView(app);
+  if (!main?.editor) return null;
+  return { view: main.view, file: main.file };
 }
 
 /** Prueft einen gefundenen ```shapes-Zaun auf alles, was einen Umzug unmoeglich macht. */
@@ -219,6 +220,9 @@ export function locateShapesFence(text: string, lineStart: number, lineEnd: numb
 
 /** Welche .shapes-Datei ist gemeint? Cursor auf ```3d-Block oder Embed-Zeile, sonst die aktive Datei. */
 function targetFile(app: App): TFile | null {
+  // Eine aktive .shapes-Datei geht vor: liegt sie in der Seitenleiste, darf der Cursor der Notiz daneben keine andere Datei wählen.
+  const current = app.workspace.getActiveFile();
+  if (current instanceof TFile && current.extension === "shapes") return current;
   const src = sourceEditor(app);
   if (src) {
     const text = src.view.editor.getValue();
@@ -410,11 +414,13 @@ export async function unpackShapesFile(app: App, ports: WritePorts, file: TFile,
   // die Aenderungen mit dem Papierkorb verloren).
   try {
     // Auch Tippen waehrend des Umzugs zaehlt: der Ansichtspuffer muss noch dem gelesenen Text entsprechen.
-    if ((await app.vault.read(file)) !== text || views.some((v) => v.getViewData() !== text)) {
+    if ((await app.vault.read(file)) !== text || views.some((v) => v.getViewData().replace(/^\uFEFF/, "") !== text.replace(/^\uFEFF/, ""))) {
       return kept(() => t("conv.doneFileChanged", file.name, ref.notePath, file.path));
     }
     // Offene Ansicht schliessen, solange die Datei noch existiert: ihr Schlusssichern schreibt dann
     // denselben Text, und kein veralteter Puffer kann die Datei nach dem Papierkorb neu anlegen.
+    // Vorher sichern: das Schlusssichern beim Schließen wird nicht abgewartet und darf nach dem Papierkorb nichts mehr zu schreiben haben.
+    for (const view of views) await view.save();
     for (const leaf of leaves) leaf.detach();
     // Die Notiz mit dem neuen Block muss auf der Platte stehen, bevor die Datei geht (ein offener Editor
     // sichert verzoegert). Scheitert das Sichern, bleibt die Datei.

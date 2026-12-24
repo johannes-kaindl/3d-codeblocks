@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/edit-mode.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/edit-mode.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Orchestriert den Edit-Modus: Betreten (mit Overlay), Speichern (Patch aufs frisch
 // gelesene Original), Verwerfen, Reload-Ueberleben. I/O und Host sind injiziert —
 // die Klasse ist ohne Obsidian und ohne three testbar.
@@ -16,8 +16,9 @@ import {
 import { glbJsonText } from "../core/gltf-inspect";
 import type { EditRigCallbacks } from "../viewer/edit-controls";
 import { t } from "../strings";
+import { bytesEqual } from "../../../kit/bytes-equal";
 import { errorMessage } from "../../../kit/error-message";
-import { pathReserved, reservePath } from "../../../kit-obsidian/path-reservation";
+import { createExclusive, pathReserved, reservePath } from "../../../kit-obsidian/path-reservation";
 
 export const editUnavailableFormat = (): string => t("edit.unavailableFormat");
 export const editUnavailableLoading = (): string => t("reason.modelLoading");
@@ -92,6 +93,8 @@ export interface EditIo {
   readBinary(path: string): Promise<ArrayBuffer>;
   writeText(path: string, text: string): Promise<void>;
   writeBinary(path: string, data: ArrayBuffer): Promise<void>;
+  /** Anlegen ohne je zu überschreiben; `false`: der Pfad ist inzwischen belegt, nichts geschrieben. */
+  createExclusive(path: string, data: string | ArrayBuffer): Promise<boolean>;
 }
 
 export function vaultEditIo(app: App): EditIo {
@@ -130,6 +133,7 @@ export function vaultEditIo(app: App): EditIo {
     },
     writeText: (path, text) => write(path, (file) => app.vault.modify(file, text), () => app.vault.create(path, text)),
     writeBinary: (path, data) => write(path, (file) => app.vault.modifyBinary(file, data), () => app.vault.createBinary(path, data)),
+    createExclusive: async (path, data) => (await createExclusive(app, path, data)) !== null,
   };
 }
 
@@ -146,6 +150,51 @@ export interface EditModeDeps {
   notice: (message: string) => void;
   confirmDiscard: () => Promise<boolean>;
   onChange: () => void;
+  /** Sichert die `.edit.`-Datei, die gleich überschrieben wird; `false` heißt: nicht schreiben. */
+  snapshot?: (path: string, content: { text: string } | { data: ArrayBuffer }) => Promise<boolean>;
+  /** `false` nach dem Entladen des Plugins: dann wird nicht mehr geschrieben. */
+  alive?: () => boolean;
+}
+
+/** Inhalt der Datei, auf die gespeichert wird: fehlt, ist da (Text oder Bytes) oder ließ sich nicht lesen. */
+type Stand = null | "unreadable" | { text: string } | { data: ArrayBuffer };
+
+function sameStand(a: Stand, b: Stand): boolean {
+  if (a === null || b === null) return a === b;
+  if (a === "unreadable" || b === "unreadable") return false;
+  if ("text" in a) return "text" in b && a.text === b.text;
+  return "data" in b && bytesEqual(new Uint8Array(a.data), new Uint8Array(b.data));
+}
+
+const standJson = (s: { text: string } | { data: ArrayBuffer }): string => {
+  const json = "text" in s ? s.text : glbJsonText(s.data);
+  if (json === null) throw new Error(t("edit.invalidGlb"));
+  return json;
+};
+
+/** Die Werte der bearbeitbaren Knoten, eingefroren: Verwerfen oder Ziehen während des Speicherns ändert sie nicht mehr. */
+type SessionValue = { name: string; changed: boolean; current: NodeTrs };
+
+function sessionValues(session: EditSession): SessionValue[] {
+  const changed = new Set(session.changes().map((e) => e.index));
+  return session.list().flatMap((node) => {
+    const current = session.current(node.index);
+    return node.lock !== null || current === null ? [] : [{ name: node.name, changed: changed.has(node.index), current }];
+  });
+}
+
+/** Die Werte der Session auf die vorhandene `.edit.`-Datei, per Name: alles, was dort sonst von Hand steht, bleibt. `missing`: geänderte Objekte, die es dort nicht gibt. */
+function editsForFile(json: string, values: SessionValue[], lockedPrefixes: string[]): { edits: TrsEdit[]; missing: string[] } {
+  const parts = new Map(analyzeTopLevelNodes(JSON.parse(json), lockedPrefixes).map((n) => [n.name, n]));
+  const edits: TrsEdit[] = [];
+  const missing: string[] = [];
+  for (const { name, changed, current } of values) {
+    const part = parts.get(name);
+    if (part === undefined || part.lock !== null) {
+      if (changed) missing.push(name);
+    } else if (!trsEqual(part.base, current)) edits.push({ index: part.index, ...current });
+  }
+  return { edits, missing };
 }
 
 export class EditCoordinator {
@@ -159,6 +208,14 @@ export class EditCoordinator {
   // bricht sie ab, statt verwaisten Rig/Pin-Zustand ueber einen laengst verlassenen oder
   // erneut betretenen Modus zu legen.
   private epoch = 0;
+  /** Stand der Zieldatei beim Betreten bzw. der zuletzt selbst geschriebene. Weicht die Datei beim Speichern davon ab, hat jemand anderes geschrieben
+   *  (Prompt-Fenster, Texteditor, Sync): dann wird nicht überschrieben. */
+  private editBaseline: Stand = null;
+  private saving = false;
+  /** Zählt Betreten und Verlassen (nicht den Viewer-Reload): nur dieselbe Sitzung zieht ihren Grundstand nach. */
+  private visit = 0;
+  /** Zieldatei, deren Entfernen die Meldung über fehlende Objekte angeraten hat. */
+  private missingReported: string | null = null;
 
   constructor(private readonly deps: EditModeDeps) {}
 
@@ -213,6 +270,8 @@ export class EditCoordinator {
     // exitSilently() waehrend des Wartens erhoeht ihn erneut; diese Fortsetzung erkennt
     // daran, ueberholt zu sein (Fix #1).
     const epoch = ++this.epoch;
+    this.visit += 1;
+    this.missingReported = null;
 
     let json: unknown;
     try {
@@ -228,6 +287,8 @@ export class EditCoordinator {
     const session = new EditSession(analyzeTopLevelNodes(json, this.deps.lockedPrefixes()));
 
     const target = editTargetPath(path);
+    const baseline = target ? await this.readStand(target.path) : null;
+    if (epoch !== this.epoch) return;
     if (target && !target.inPlace && this.deps.io.exists(target.path)) {
       await this.applyEditFileOverlay(target.path, session);
       if (epoch !== this.epoch) return;
@@ -244,6 +305,7 @@ export class EditCoordinator {
       return;
     }
 
+    this.editBaseline = baseline;
     this.session = session;
     this.rig = rig;
     for (const edit of session.changes()) {
@@ -253,10 +315,20 @@ export class EditCoordinator {
     this.deps.onChange();
   }
 
+  private async readStand(path: string): Promise<Stand> {
+    if (!this.deps.io.exists(path)) return null;
+    try {
+      return editFormatFor(path) === "gltf-json" ? { text: await this.deps.io.readText(path) } : { data: await this.deps.io.readBinary(path) };
+    } catch {
+      return "unreadable";
+    }
+  }
+
   async save(): Promise<void> {
     const session = this.session;
     const path = this.deps.filePath();
-    if (!session || path === null) return;
+    // Ein zweites Speichern während des ersten liefe gegen den alten Grundstand.
+    if (!session || path === null || this.saving) return;
     const target = editTargetPath(path);
     if (!target) return;
 
@@ -264,6 +336,9 @@ export class EditCoordinator {
     // Gizmo-Drag), darf `markSaved()` das nicht stillschweigend mit-baselinen — sonst
     // gilt ein nie geschriebener Edit als gespeichert (Fix #5, kein Datenverlust §5).
     const snapshot = session.changes();
+    const values = sessionValues(session);
+    const visit = this.visit;
+    this.saving = true;
 
     try {
       // Original frisch lesen — und danach PRUEFEN, ob die Indizes der Session dort
@@ -291,11 +366,51 @@ export class EditCoordinator {
         return;
       }
 
-      if (originalBinary === null) {
-        await this.deps.io.writeText(target.path, patchGltfJson(originalText, snapshot));
-      } else {
-        await this.deps.io.writeBinary(target.path, patchGlbContainer(originalBinary, snapshot));
+      const current = await this.readStand(target.path);
+      const removedAsAdvised = current === null && this.missingReported === target.path;
+      if (current === "unreadable" || (!removedAsAdvised && !sameStand(current, this.editBaseline))) {
+        this.deps.notice(editStaleOnDisk());
+        this.deps.onChange();
+        return;
       }
+
+      // Grundlage ist die vorhandene `.edit.`-Datei, sonst das Original.
+      let written: { text: string } | { data: ArrayBuffer };
+      if (current !== null && !target.inPlace) {
+        const { edits, missing } = editsForFile(standJson(current), values, this.deps.lockedPrefixes());
+        if (missing.length > 0) {
+          this.missingReported = target.path;
+          this.deps.notice(t("edit.missingInEditFile", target.path, missing.join(", ")));
+          this.deps.onChange();
+          return;
+        }
+        written = "text" in current ? { text: patchGltfJson(current.text, edits) } : { data: patchGlbContainer(current.data, edits) };
+      } else {
+        written = originalBinary === null ? { text: patchGltfJson(originalText, snapshot) } : { data: patchGlbContainer(originalBinary, snapshot) };
+      }
+
+      if (current !== null && this.deps.snapshot && !(await this.deps.snapshot(target.path, current))) {
+        this.deps.notice(t("panel.gltfSnapshotFailed", target.path));
+        this.deps.onChange();
+        return;
+      }
+      // Während des Sicherns kann ein anderer geschrieben haben (Sync, Prompt, Editor).
+      if (current !== null && !sameStand(await this.readStand(target.path), current)) {
+        this.deps.notice(editStaleOnDisk());
+        this.deps.onChange();
+        return;
+      }
+      if (this.deps.alive?.() === false) return;
+      if (current === null) {
+        if (!(await this.deps.io.createExclusive(target.path, "text" in written ? written.text : written.data))) {
+          this.deps.notice(editStaleOnDisk());
+          this.deps.onChange();
+          return;
+        }
+      } else if ("text" in written) await this.deps.io.writeText(target.path, written.text);
+      else await this.deps.io.writeBinary(target.path, written.data);
+      // Der geschriebene Inhalt ist der neue Grundstand (nicht neu gelesen), und nur, wenn die Sitzung noch dieselbe ist (auch nach einem Viewer-Reload).
+      if (visit === this.visit) this.editBaseline = written;
       // Nur baselinen, wenn sich waehrend des Schreibens nichts mehr veraendert hat —
       // sonst bleibt die Session bewusst dirty, statt den neuen Edit zu verschlucken.
       if (trsEditsEqual(session.changes(), snapshot)) session.markSaved();
@@ -303,6 +418,8 @@ export class EditCoordinator {
     } catch (error) {
       // Modus und Session bleiben erhalten — kein Datenverlust (Spec §5).
       this.deps.notice(t("edit.saveFailed", errorMessage(error)));
+    } finally {
+      this.saving = false;
     }
     this.deps.onChange();
   }
@@ -366,6 +483,11 @@ export class EditCoordinator {
     }
     if (epoch !== this.epoch) return;
 
+    if (editTargetPath(path)?.inPlace) {
+      const stand = await this.readStand(path);
+      if (epoch !== this.epoch) return;
+      this.editBaseline = stand;
+    }
     const session = new EditSession(analyzeTopLevelNodes(json, this.deps.lockedPrefixes()));
     const { lost } = session.applyOverlay(byName);
     if (lost.length > 0) this.deps.notice(t("edit.lostNodes", lost.length, lost.join(", ")));
@@ -417,6 +539,7 @@ export class EditCoordinator {
   /** Beim Unload — bewusst ohne Confirm (Edits sind fluechtig, Spec §4). */
   exitSilently(): void {
     this.epoch += 1;
+    this.visit += 1;
     this.disposeRig();
     this.session = null;
     this.selected = null;

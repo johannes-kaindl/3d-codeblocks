@@ -1,10 +1,12 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/block-child.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/block-child.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der ` ```3d file: `-Codeblock als MarkdownRenderChild — jetzt ein duenner Adapter
 // um `ViewerHost`. Der Block kuemmert sich nur um: Config parsen, Datei aufloesen,
 // `modify`-Abo, Sichtbarkeits-Observer. Alles Byte→Viewport→Poster→Fehler liegt im Host.
 //
 // Obsidian ruft `onunload()`, wenn es den Codeblock-DOM wegwirft (in Live Preview bei
 // jedem Tastendruck) — dort disposen wir den Host und damit den WebGL-Kontext.
+import { modelFileTarget } from "./read-only-controller";
+import type { PanelTarget } from "../core/shapes/panel-state";
 import { Notice, MarkdownRenderChild, type App, type TFile } from "obsidian";
 import {
   type ActiveViewport,
@@ -62,6 +64,10 @@ export interface BlockDeps {
   editIo: EditIo;
   /** Bestaetigungsdialog vorm Verwerfen ungespeicherter Edits. */
   confirmDiscard: () => Promise<boolean>;
+  /** Sichert die `.edit.`-Datei vor dem Speichern im Bearbeitungsmodus. */
+  snapshotModel?: (path: string, content: { text: string } | { data: ArrayBuffer }) => Promise<boolean>;
+  /** `false` nach dem Entladen des Plugins. */
+  alive?: () => boolean;
   /** Rueckfrage, bevor die gespeicherte Ansicht aus dem Block entfernt wird (UI-STANDARD: folgenreich, nicht rueckholbar ohne Undo). */
   confirmClearView: () => Promise<boolean>;
 }
@@ -118,6 +124,8 @@ export class ModelBlock extends MarkdownRenderChild implements ViewportControlle
       lockedPrefixes: () => parseLockedPrefixes(this.deps.settings().lockedNodePrefixes),
       notice: (m) => new Notice(m),
       confirmDiscard: this.deps.confirmDiscard,
+      snapshot: this.deps.snapshotModel,
+      alive: this.deps.alive,
       onChange: () => {
         this.syncToolbar(true);
         // Sidebar-Panel (Task 11) haengt nicht an `syncToolbar()` -- es zeichnet ueber
@@ -165,6 +173,8 @@ export class ModelBlock extends MarkdownRenderChild implements ViewportControlle
   /** `this.edit` ist `null` vor `onload()` und nach `onunload()` -- ohne Coordinator
    *  gibt es keinen Edit-Zustand, die Sidebar zeigt dann gar keine Edit-Sektion. */
   editPanel = (): EditUiModel | null => this.edit?.uiModel() ?? null;
+
+  shapesTarget = (): PanelTarget | null => modelFileTarget(this.file);
 
   getView(): ViewSpec | null {
     return this.host?.currentView() ?? null;

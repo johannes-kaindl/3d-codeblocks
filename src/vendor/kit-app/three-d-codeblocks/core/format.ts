@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/core/format.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/core/format.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { splitFileName } from "../../../kit/rel-path";
 // Dateiendung → Format. Pure.
 

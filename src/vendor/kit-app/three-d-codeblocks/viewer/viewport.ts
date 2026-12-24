@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/viewer/viewport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/viewer/viewport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Renderer-Lebenszyklus, on-demand-Rendering, Poster. Kennt Obsidian nicht.
 //
 // Zwei Eigenheiten, die kein Detail sind:
@@ -8,6 +8,7 @@
 //     wirft Codeblock-DOM beim Tippen staendig weg; ohne das leckt WebGL in Minuten.
 import {
   ACESFilmicToneMapping,
+  AnimationClip,
   Box3,
   Color,
   Mesh,
@@ -28,6 +29,7 @@ import { fitCamera, type CameraFit } from "../core/camera-fit";
 import { RefitTracker } from "../core/refit-policy";
 import { configurePan } from "./orbit-config";
 import { cameraToView, viewToCamera, type ViewSpec } from "../core/view-spec";
+import { AnimationPlayer } from "./animation";
 import { EditRig, type EditRigCallbacks } from "./edit-controls";
 import { fileCameraFit } from "./file-camera";
 import type { FileCamera } from "./loaders";
@@ -45,6 +47,8 @@ export interface ViewportOptions {
   modelLights: ModelLightsMode;
   onContextLost: () => void;
   onInteract: () => void;
+  /** Während eine Animation läuft, höchstens einmal je Sekunde: der Viewport gilt als benutzt. */
+  onAnimating?: () => void;
 }
 
 export class Viewport {
@@ -89,6 +93,12 @@ export class Viewport {
   /** PMREM-Ergebnis. Gehoert in `dispose()` — eine entkommende Environment-Textur ist
       genau die Sorte Leck, vor der der Klassenkommentar oben warnt. */
   private environmentMap: Texture | null = null;
+  private animation: AnimationPlayer | null = null;
+  /** Nur sichtbare Flächen spielen ab; der Wunsch (`playing`) bleibt außerhalb des Sichtfelds erhalten. */
+  private visible = true;
+  private visibilityObserver: IntersectionObserver | null = null;
+  private lastFrame: number | null = null;
+  private lastActivity = 0;
 
   constructor(options: ViewportOptions) {
     this.options = options;
@@ -146,6 +156,11 @@ export class Viewport {
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(options.container);
+    const Observer = (this.view as Window & typeof globalThis).IntersectionObserver;
+    if (Observer) {
+      this.visibilityObserver = new Observer((entries) => this.setVisible(entries.some((e) => e.isIntersecting)));
+      this.visibilityObserver.observe(options.container);
+    }
 
     this.applyLighting();
     this.resize();
@@ -201,9 +216,11 @@ export class Viewport {
     this.applyLighting();
   }
 
-  setModel(object: Object3D): void {
+  setModel(object: Object3D, animations: readonly AnimationClip[] = []): void {
     if (this.disposed) return;
 
+    this.animation?.dispose();
+    this.animation = null;
     if (this.model) {
       this.scene.remove(this.model);
       disposeObject(this.model);
@@ -211,6 +228,7 @@ export class Viewport {
 
     this.model = object;
     this.scene.add(object);
+    if (animations.length > 0) this.animation = new AnimationPlayer(object, animations);
 
     // Erst jetzt ist bekannt, ob das Modell eigene Lichter mitbringt.
     this.applyLighting();
@@ -250,6 +268,38 @@ export class Viewport {
     this.autoRotateWanted = on;
     this.controls.autoRotate = on && !this.editSuspendsRotate;
     this.requestRender();
+  }
+
+  animationNames(): string[] {
+    return this.animation?.names() ?? [];
+  }
+
+  isAnimationPlaying(): boolean {
+    return this.animation?.playing ?? false;
+  }
+
+  /** Nur auf Befehl; im Edit-Modus nie (die Spur überschriebe die Knoten, die bearbeitet werden). */
+  setAnimationPlaying(on: boolean): void {
+    if (this.disposed || !this.animation) return;
+    if (on && this.editSuspendsRotate) return;
+    if (on) this.animation.play();
+    else this.animation.pause();
+    this.lastFrame = null;
+    this.requestRender();
+  }
+
+  selectAnimation(index: number): void {
+    if (this.disposed || !this.animation) return;
+    this.animation.select(index);
+    this.lastFrame = null;
+    this.requestRender();
+  }
+
+  private setVisible(visible: boolean): void {
+    if (this.disposed || visible === this.visible) return;
+    this.visible = visible;
+    this.lastFrame = null;
+    if (visible) this.requestRender();
   }
 
   resize(): void {
@@ -358,6 +408,8 @@ export class Viewport {
     // `autoRotateWanted` erhalten und kommt beim Rig-Dispose zurueck.
     this.editSuspendsRotate = true;
     this.controls.autoRotate = false;
+    // Ausgangshaltung zurück, bevor das Rig die Transforms liest: sonst landete eine Zwischenstellung der Animation im Patch.
+    this.animation?.stop();
     return new EditRig(
       {
         scene: this.scene,
@@ -395,6 +447,9 @@ export class Viewport {
 
     if (this.frame !== null) this.view.cancelAnimationFrame(this.frame);
     this.resizeObserver.disconnect();
+    this.visibilityObserver?.disconnect();
+    this.animation?.dispose();
+    this.animation = null;
     this.renderer.domElement.removeEventListener("webglcontextlost", this.handleContextLost);
     this.renderer.domElement.removeEventListener("dblclick", this.handleDoubleClick);
     this.renderer.domElement.removeEventListener("keydown", this.handleKeyDown);
@@ -456,9 +511,24 @@ export class Viewport {
     this.frame = this.view.requestAnimationFrame(this.tick);
   }
 
-  private readonly tick = (): void => {
+  private readonly tick = (timestamp = 0): void => {
     this.frame = null;
     if (this.disposed) return;
+
+    const animating = this.visible && (this.animation?.playing ?? false);
+    if (animating) {
+      // Zeit nach der Uhr, nach einer Pause nie ein Sprung (höchstens 100 ms je Bild).
+      const seconds = this.lastFrame === null ? 0 : Math.min((timestamp - this.lastFrame) / 1000, 0.1);
+      this.lastFrame = timestamp;
+      this.animation?.advance(seconds);
+      this.needsRender = true;
+      if (timestamp - this.lastActivity >= 1000) {
+        this.lastActivity = timestamp;
+        this.options.onAnimating?.();
+      }
+    } else {
+      this.lastFrame = null;
+    }
 
     // `update()` feuert bei echter Aenderung 'change' → setzt `needsRender`.
     this.controls.update();
@@ -468,7 +538,7 @@ export class Viewport {
       this.renderer.render(this.scene, this.camera);
       // Noch ein Frame, damit nachlaufendes Damping zu Ende laeuft.
       this.schedule();
-    } else if (this.controls.autoRotate) {
+    } else if (this.controls.autoRotate || animating) {
       this.schedule();
     }
   };

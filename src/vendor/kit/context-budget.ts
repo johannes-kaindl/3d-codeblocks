@@ -1,4 +1,4 @@
-// vendored from code-kit@0.131.0, src/ts/pure/context-budget.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.145.0, src/ts/pure/context-budget.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // New in code-kit (Welle 48, E27), from three-d-codeblocks `core/context-budget.ts` and `obsidian/context-manager.ts`
 // (obsidian-kit `src/apps/`). Browsers cap live WebGL contexts (about 8 to 16) and silently drop the oldest; the budget decides
 // itself which holder is released (there: which viewport becomes a still picture). Nothing here knows about WebGL.

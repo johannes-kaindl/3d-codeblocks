@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/viewer/loaders.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/viewer/loaders.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // ArrayBuffer → Object3D. Kennt Obsidian nicht.
 //
 // KEINE DRACOLoader-Registrierung: `DRACOLoader` konstruiert `new Worker(...)` fest verdrahtet.
@@ -11,7 +11,7 @@
 // sonst auf synchrones WASM im Main-Thread zurueck — `useWorkers()` ist reines Opt-in,
 // three ruft es nie von selbst, und wir rufen es hier bewusst NICHT. Das WASM liegt
 // base64-inline im Modul, es gibt also auch keinen Netzwerkzugriff.
-import { Box3, BufferGeometry, FileLoader, Group, LoadingManager, Mesh, MeshStandardMaterial, Object3D, Points, PointsMaterial, Vector3 } from "three";
+import { AnimationClip, Box3, BufferGeometry, FileLoader, Group, LoadingManager, Mesh, MeshStandardMaterial, Object3D, Points, PointsMaterial, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
@@ -38,6 +38,8 @@ export interface LoadedModel {
   object: Object3D;
   /** Leer bei STL und bei glTF-Dateien ohne Kameras. */
   cameras: FileCamera[];
+  /** Animationsspuren der Datei (nur glTF); abgespielt wird nie von selbst. */
+  animations: AnimationClip[];
 }
 
 /** Ausschnitt des glTF-JSON, den die Kamera-Extraktion braucht. */
@@ -67,7 +69,7 @@ export function loadModel(
   return loadPlain(buffer, format, materialColor, resolveUrl).then((object) => {
     // Eine Datei ohne Geometrie waere ein leerer Bildschirm ohne Grund: lieber die Meldung des Hosts („Could not load the model“).
     if (new Box3().setFromObject(object).isEmpty()) throw new Error(t("viewer.noGeometry"));
-    return { object, cameras: [] as FileCamera[] };
+    return { object, cameras: [] as FileCamera[], animations: [] as AnimationClip[] };
   });
 }
 
@@ -147,7 +149,7 @@ function loadGltf(buffer: ArrayBuffer, callerResolveUrl?: (uri: string) => strin
             }
           }
         }
-        resolve({ object: gltf.scene, cameras: collectCameras(parser?.json, byNodeIndex) });
+        resolve({ object: gltf.scene, cameras: collectCameras(parser?.json, byNodeIndex), animations: gltf.animations ?? [] });
       },
       (error: unknown) => reject(error instanceof Error ? error : new Error(String(error))),
     );

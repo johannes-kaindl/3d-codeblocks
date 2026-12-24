@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import {
   MarkdownView,
   Notice,
@@ -20,7 +20,13 @@ import { initPluginLanguage } from "../../../kit-obsidian/plugin-language";
 import { onEndpointManagerChanged } from "../../../kit-obsidian/endpoint-source";
 import { onLevelFor, thinkingFor, withThinkingLevel, type ThinkingLevel } from "../../../kit/sampling-profiles";
 import { createLlmConnection, type LlmConnection } from "../../../kit-obsidian/llm-connection";
+import { createPromptImages, type PromptImages } from "../../../kit-obsidian/prompt-images";
+import { kitSketchHost } from "../../../kit-obsidian/sketch-host";
 import { ControlPanelView, VIEW_TYPE_3D_CONTROLS } from "./control-panel";
+import { createRenderGuard, type RenderGuard } from "../../../kit/render-guard";
+import { createMarkStore, openMarkStore, type MarkStore } from "../../../kit/render-mark-store";
+import { ShaderRunner } from "../../../kit/shader";
+import { registerShaderEmbeds, ShaderBlock, ShaderFileView, SHADER_EXTENSIONS, SHADER_LANG, VIEW_TYPE_SHADER, type ShaderViewDeps } from "./shader-views";
 import { createContextBudget } from "../../../kit/context-budget";
 import { isWebGlAvailable } from "../../../kit/gpu-probe";
 import { vaultEditIo } from "./edit-mode";
@@ -36,6 +42,7 @@ import {
   convertBlockToFile,
   convertFileToBlock,
 } from "./shapes-convert";
+import { parseLockedPrefixes } from "../core/settings-types";
 import { createShapesRun, promptPanelStrings, PromptPanelView, VIEW_TYPE_PROMPT, type ShapesPanelHost } from "./prompt-panel";
 import { buildAcceptEnv, readShapesTarget } from "./accept";
 import { createPromptPanelHost } from "../../../kit-obsidian/prompt-panel-host";
@@ -43,16 +50,24 @@ import { clearRounds } from "../../../kit/rounds";
 import { exportShapesAsGltf } from "./shapes-export";
 import { saveViewAsImage } from "./save-image";
 import { ShapesFileView, VIEW_TYPE_SHAPES } from "./shapes-file-view";
+import { followSnapshotRenames, snapshotFile } from "../../../kit-obsidian/file-snapshot";
+import { openSnapshotBrowser } from "../../../kit-obsidian/snapshot-browser";
+import { editTargetPath } from "../core/edit-target";
+import { modelBrowserOptions, modelSnapshotId, snapshotModel } from "./model-snapshots";
+import { addSnapshotBrowserCommand } from "../../../kit-obsidian/snapshot-browser";
+import { claimExtensions } from "../../../kit-obsidian/claim-extensions";
 import { SourceEditor } from "./source-editor";
 import { readSceneColors } from "./theme";
 import { obsidianWritePorts } from "../../../kit-obsidian/write-ports";
 import { openPluginSettings } from "../../../kit-obsidian/plugin-settings";
-import { openSidebarView } from "../../../kit-obsidian/sidebar-view";
+import { addOpenSidebarCommand, openSidebarView } from "../../../kit-obsidian/sidebar-view";
 import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
 import { loadModel } from "../viewer/loaders";
 import { Viewport } from "../viewer/viewport";
 import type { HostBaseDeps } from "./viewer-host";
 import { cliState, shapesCliActions } from "./cli";
+import { createShapesHistory } from "./history";
+import { findFloorplanSource, floorplanFile, floorplanToModel } from "./floorplan";
 import { registerCliActions } from "../../../kit-obsidian/cli-actions";
 
 /** Was die App am Plugin-Objekt sichtbar macht: der Einstellungs-Tab, die Tests und der GUI-Smoke des Plugins greifen darüber zu (Naht statt `extends Plugin`). */
@@ -64,12 +79,17 @@ export interface ThreeDCodeblocksSeam {
   saveSettings(): Promise<void>;
   openPromptPanel(target?: PanelTarget): Promise<void>;
   syncAllToolbars(): void;
+  /** Zeichnet in jedem offenen Prompt-Fenster die Wege und den Verlauf-Knopf neu. */
+  refreshPromptAccept(): void;
 }
 
 export type ThreeDCodeblocksPlugin = Plugin & ThreeDCodeblocksSeam;
 
 export class ThreeDCodeblocksApp {
   settings: PluginSettings = DEFAULT_SETTINGS;
+  private history!: ReturnType<typeof createShapesHistory>;
+  private llmVision!: LlmConnection;
+  private images!: PromptImages;
 
   // Alle Views (Block, gltf-Block, Embed, FileView) — bekommen `modify` und Theme-Wechsel.
   private readonly views = new Set<TrackedView>();
@@ -87,6 +107,10 @@ export class ThreeDCodeblocksApp {
   promptHost!: ShapesPanelHost;
 
   private settingTab: SettingsTab | null = null;
+  private unloaded = false;
+
+  private markStore: MarkStore | null = null;
+  private renderGuard: RenderGuard | null = null;
 
   constructor(readonly plugin: Plugin) {}
 
@@ -94,12 +118,23 @@ export class ThreeDCodeblocksApp {
     return this.plugin.app;
   }
 
+  /** Die gemerkte Auflösung verwerfen und neu auflösen: erst danach nennt die Modellzeile eines offenen Panels das richtige Modell. */
+  private reconnectModel(): void {
+    this.llm.invalidate();
+    this.llmVision.invalidate();
+    void this.llm.resolve().catch(() => undefined).then(() => {
+      for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_PROMPT)) {
+        if (leaf.view instanceof PromptPanelView) leaf.view.reloadModels();
+      }
+    });
+  }
+
   /** data.json kam von außen (Sync): derselbe Prüfweg wie beim Start; abhängige Zustände und der Einstellungs-Tab ziehen nach. */
   reloadSettings(data: Record<string, unknown>): void {
     const loaded = loadSettings(data);
     if (loaded.dropped.length > 0) console.warn("[three-d-codeblocks] unreadable settings ignored:", loaded.dropped);
     Object.assign(this.settings, loaded.settings);
-    this.llm.invalidate();
+    this.reconnectModel();
     this.refreshPromptPanels();
     this.settingTab?.update();
   }
@@ -117,11 +152,15 @@ export class ThreeDCodeblocksApp {
     // Das globale Modell-Feld ist weg, jede Zeile traegt ihr Modell: `loadSettings` fuellt es einmal in die Zeilen ohne
     // Modell und verwirft den Altschluessel. Gespeichert wird nur, wenn er noch da war; eine geleerte Zeile bleibt leer.
     if (typeof stored === "object" && stored !== null && "llmModel" in stored) await this.saveSettings();
-    this.llm = createLlmConnection({
+    // Absturzmarken der Shader vor dem ersten Block lesen; je Vault eine Datenbank, ohne `appId` nur im Speicher.
+    const appId = (this.app as unknown as { appId?: string }).appId;
+    this.markStore = await (appId ? openMarkStore(`three-d-codeblocks-render-marks-${appId}`) : createMarkStore(null));
+    this.renderGuard = createRenderGuard(this.markStore);
+    const connect = (capability: "chat" | "vision"): LlmConnection => createLlmConnection({
       app: this.app,
       pluginId: this.plugin.manifest.id,
       caller: "3d-codeblocks",
-      capability: "chat",
+      capability,
       mode: "structured",
       lang: () => getLang(),
       // Opt-in fuer den Anthropic-Transport: ohne ihn bleibt ein Claude-Eintrag des Managers fuer dieses Plugin unsichtbar. Mit ihm
@@ -147,14 +186,25 @@ export class ThreeDCodeblocksApp {
         return this.saveSettings();
       },
     });
+    this.llm = connect("chat");
+    // Mit Bild braucht die Anfrage ein Modell, das Bilder liest; der reine Textweg (und seine Messung) bleibt, wie er ist.
+    this.llmVision = connect("vision");
+    this.images = createPromptImages({ caller: "3d-codeblocks", sketchHost: kitSketchHost() });
+
+    this.history = createShapesHistory({ app: this.app, pluginId: this.plugin.manifest.id, folder: () => this.settings.historyFolder, keep: () => this.settings.historyKeep });
     this.promptHost = createPromptPanelHost<PanelState>({
       plugin: this.plugin,
       name: PANEL_TEXTS.title,
       open: () => { void this.openPromptPanel(); },
       statusBar: () => this.settings.showStatusBar,
       lang: getLang(),
-      fresh: (target) => ({ target, rounds: clearRounds() }),
-      run: createShapesRun({ llm: this.llm, readTargetText: (target) => readShapesTarget(this.acceptEnv(), target) }),
+      fresh: (target) => ({ target, rounds: clearRounds(), startText: null }),
+      run: this.history.wrapRun(createShapesRun({
+        llm: this.llm,
+        readTargetText: (target) => readShapesTarget(this.acceptEnv(), target),
+        image: { llm: this.llmVision, dataUrls: () => this.images.dataUrls() },
+        lockedPrefixes: () => parseLockedPrefixes(this.settings.lockedNodePrefixes),
+      })),
       model: () => {
         const source = this.llm.source();
         return source.sentModel || source.model;
@@ -164,14 +214,7 @@ export class ThreeDCodeblocksApp {
     this.settingTab = new SettingsTab(this.app, this.plugin as ThreeDCodeblocksPlugin);
     this.plugin.addSettingTab(this.settingTab);
     // Der Manager kommt, geht oder wechselt den Endpunkt: frisch aufloesen, die Modellzeile eines offenen Panels laedt ihre Liste neu.
-    this.plugin.register(onEndpointManagerChanged(this.app, () => {
-      this.llm.invalidate();
-      void this.llm.resolve().catch(() => undefined).then(() => {
-        for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_PROMPT)) {
-          if (leaf.view instanceof PromptPanelView) leaf.view.reloadModels();
-        }
-      });
-    }));
+    this.plugin.register(onEndpointManagerChanged(this.app, () => { this.reconnectModel(); }));
 
     // `active` gehoert seit Task 12 mit dazu — Embed und FileView brauchen es, um sich
     // bei Interaktion als aktiven Viewport zu melden; ModelBlock/GltfBlock nehmen
@@ -193,6 +236,9 @@ export class ThreeDCodeblocksApp {
       active: ActiveViewport;
       editIo: ReturnType<typeof vaultEditIo>;
       confirmDiscard: () => Promise<boolean>;
+      snapshotBeforeWrite: (path: string, text: string) => Promise<boolean>;
+      snapshotModel: (path: string, content: { text: string } | { data: ArrayBuffer }) => Promise<boolean>;
+      alive: () => boolean;
     } = {
       settings: () => this.settings,
       factory: {
@@ -205,6 +251,13 @@ export class ThreeDCodeblocksApp {
       active: this.active,
       editIo,
       confirmDiscard,
+      snapshotModel: (path, content) => snapshotModel(this.app, this.plugin.manifest.id, path, content),
+      alive: () => !this.unloaded,
+      snapshotBeforeWrite: async (path, text) => {
+        const r = await snapshotFile(this.app, { pluginId: this.plugin.manifest.id, path, content: text });
+        if (!r.ok) console.warn("[three-d-codeblocks] version before saving moves not saved:", path, r.message);
+        return r.ok;
+      },
     };
 
     // ```3d file: — Datei-Verweis mit Titel/Höhe (mehrere pro Notiz).
@@ -258,6 +311,7 @@ export class ThreeDCodeblocksApp {
             source,
             {
               ...hostDeps,
+              writePorts: obsidianWritePorts(this.app),
               sourcePath: ctx.sourcePath,
               sectionInfo,
               openInPanel: (target) => void this.openPromptPanel(target),
@@ -277,6 +331,27 @@ export class ThreeDCodeblocksApp {
       console.warn("[three-d-codeblocks] ```shapes code blocks unavailable:", error);
       new Notice(t("notice.shapesUnavailable"));
     }
+
+    // ```shader``` und `.glsl`/`.frag` (Einbettung, Dateiansicht): Standbild zuerst, Bewegung nur per Knopf.
+    const shaderDeps: ShaderViewDeps = {
+      budget: hostDeps.budget,
+      guard: () => this.renderGuard,
+      createRunner: (canvas) => ShaderRunner.create(canvas),
+      defaultHeight: () => this.settings.defaultHeight,
+    };
+    try {
+      this.plugin.registerMarkdownCodeBlockProcessor(SHADER_LANG, (source, el, ctx) => {
+        ctx.addChild(new ShaderBlock(el, source, shaderDeps));
+      });
+    } catch (error) {
+      console.warn("[three-d-codeblocks] ```shader code blocks unavailable:", error);
+    }
+    const unregisterShaderEmbeds = registerShaderEmbeds(this.app, shaderDeps);
+    if (unregisterShaderEmbeds) this.plugin.register(unregisterShaderEmbeds);
+    this.plugin.registerView(VIEW_TYPE_SHADER, (leaf: WorkspaceLeaf) => new ShaderFileView(leaf, shaderDeps));
+    claimExtensions(this.plugin, [...SHADER_EXTENSIONS], VIEW_TYPE_SHADER, (_extension, error) => {
+      console.warn("[three-d-codeblocks] .glsl files unavailable:", error);
+    });
 
     // ![[datei.gltf]] — Embed in einer Notiz über die (inoffizielle) embedRegistry.
     // Fehlt die API in einer künftigen Obsidian-Version, laufen die anderen drei Wege
@@ -309,18 +384,37 @@ export class ThreeDCodeblocksApp {
       const view = new ShapesFileView(leaf, {
         ...hostDeps,
         createEditor: (parent, opts) => new SourceEditor(parent, opts),
+        snapshotTyping: async (path, text) => {
+          const r = await snapshotFile(this.app, { pluginId: this.plugin.manifest.id, path, content: text });
+          if (!r.ok) console.warn("[three-d-codeblocks] version before typing not saved:", path, r.message);
+        },
       });
       this.track(view);
       return view;
     });
+    // Versionen (Spec § 5.3): jedes Übernehmen sichert den Stand selbst (Kit-Rahmen); dazu der Befehl und der Umzug beim Umbenennen.
+    addSnapshotBrowserCommand(this.plugin, { pluginId: this.plugin.manifest.id, strings: { lang: getLang() } });
+    // Stände der `name.edit.*`-Dateien liegen in einem eigenen Baum (`model-snapshots.ts`), den der Kit-Befehl nicht zeigt.
+    this.plugin.addCommand({
+      id: "model-versions",
+      name: t("cmd.modelVersions"),
+      checkCallback: (checking) => {
+        const path = this.app.workspace.getActiveFile()?.path;
+        const target = path === undefined ? null : editTargetPath(path);
+        if (!target) return false;
+        if (!checking) openSnapshotBrowser(this.app, modelBrowserOptions(this.plugin.manifest.id, target.path));
+        return true;
+      },
+    });
+    // Jede Datei: das Übernehmen in einen Block sichert die ganze Notiz unter ihrem Pfad.
+    followSnapshotRenames(this.plugin);
+    followSnapshotRenames(this.plugin, modelSnapshotId(this.plugin.manifest.id));
     // `.shapes` getrennt: haelt ein anderes Plugin die Endung, wirft Obsidian — dann
     // sollen wenigstens glTF/GLB/STL weiter in der 3D-Ansicht aufgehen.
-    try {
-      this.plugin.registerExtensions(["shapes"], VIEW_TYPE_SHAPES);
-    } catch (error) {
+    claimExtensions(this.plugin, ["shapes"], VIEW_TYPE_SHAPES, (_extension, error) => {
       console.warn("[three-d-codeblocks] .shapes files unavailable:", error);
       new Notice(t("notice.shapesFilesUnavailable"));
-    }
+    });
 
     // Rechte Leiste: Presets/Save/Clear/Fit fuer den zuletzt bedienten Viewport.
     this.plugin.registerView(
@@ -356,12 +450,24 @@ export class ThreeDCodeblocksApp {
             if (!openPluginSettings(this.app, this.plugin.manifest.id)) new Notice(PANEL_TEXTS.settingsFallback);
           },
           accept: this.acceptEnv(),
+          history: this.history.step,
+          images: this.images.step,
           // Ein gespeichertes "ask" (frueher: Dialog) gilt als Standard dieses Plugins, "block".
           primaryWay: () => (this.settings.acceptAs === "file" ? "file" : "block"),
           pluginId: this.plugin.manifest.id,
         }),
     );
-    this.plugin.addCommand({ id: "open-prompt-panel", name: t("cmd.openPrompt"), callback: () => void this.openPromptPanel({ kind: "new" }) });
+    addOpenSidebarCommand(this.plugin, { id: "open-prompt-panel", lang: getLang(), open: () => void this.openPromptPanel({ kind: "new" }) });
+    this.plugin.addCommand({
+      id: "open-prompt-history",
+      name: t("cmd.openHistory"),
+      checkCallback: (checking) => {
+        // Aufbewahrung 0 heißt aus: dann gibt es den Befehl nicht.
+        if (this.settings.historyKeep <= 0) return false;
+        if (!checking) void this.openHistory();
+        return true;
+      },
+    });
     this.plugin.addCommand({
       id: "edit-in-prompt-panel",
       name: t("cmd.editInPrompt"),
@@ -441,6 +547,23 @@ export class ThreeDCodeblocksApp {
 
     // Umwandeln ```shapes-Block <-> .shapes-Datei. checkCallback/Menue fragen nur billig und ohne
     // Nebenwirkung; die Ablehnungsgruende meldet der Befehl selbst als Notice.
+    this.plugin.addCommand({
+      id: "floorplan-to-model",
+      name: t("cmd.floorplan"),
+      checkCallback: (checking) => {
+        const source = findFloorplanSource(this.app);
+        if (source === null) return false;
+        if (!checking) void floorplanToModel(this.app, source);
+        return true;
+      },
+    });
+    this.plugin.registerEvent(
+      this.app.workspace.on("file-menu", (menu, file) => {
+        if (!(file instanceof TFile) || file.extension !== "svg") return;
+        menu.addItem((item) => item.setTitle(t("cmd.floorplan")).setIcon("box").onClick(() => { void floorplanToModel(this.app, floorplanFile(this.app, file)); }));
+      }),
+    );
+
     const convertEnv = () => this.convertEnv();
     this.plugin.addCommand({
       id: "convert-shapes-block-to-file",
@@ -531,6 +654,9 @@ export class ThreeDCodeblocksApp {
   }
 
   unload(): void {
+    this.unloaded = true;
+    this.renderGuard?.dispose();
+    this.markStore?.close();
     // Bricht einen laufenden Lauf des Prompt-Panels ab, verwirft die Sitzung und hängt den Statusleisten-Eintrag ab (ein spätes Ergebnis ändert danach nichts).
     this.promptHost?.destroy();
     // Verwirft die Modell-Listen eines evtl. noch offenen Settings-Tabs.
@@ -568,7 +694,7 @@ export class ThreeDCodeblocksApp {
   }
 
   /** Die Sperrgründe der Schreibwege des Prompt-Panels („Open a note first“, Lesemodus) folgen der zuletzt bedienten Notiz. */
-  private refreshPromptAccept(): void {
+  refreshPromptAccept(): void {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_PROMPT)) {
       if (leaf.view instanceof PromptPanelView) leaf.view.refreshAccept();
     }
@@ -579,6 +705,13 @@ export class ThreeDCodeblocksApp {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_PROMPT)) {
       if (leaf.view instanceof PromptPanelView) leaf.view.refreshModelBar();
     }
+  }
+
+  /** Das Fenster öffnen (Ziel bleibt) und darin die vergangenen Aufträge zeigen. */
+  private async openHistory(): Promise<void> {
+    await this.openPromptPanel();
+    const view = this.app.workspace.getLeavesOfType(VIEW_TYPE_PROMPT)[0]?.view;
+    if (view instanceof PromptPanelView) view.openHistory();
   }
 
   /** Das Prompt-Panel in der rechten Leiste öffnen (oder zeigen) und ihm das Ziel geben. Ist die View nicht registriert, meldet eine Notice das, statt ein leeres Blatt anzulegen.

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/core/view-spec.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/core/view-spec.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die gespeicherte Ansicht eines Modells. Pure: kein obsidian-, kein three-Import.
 //
 // Bewusst orbit-relativ statt in Weltkoordinaten: `distance` ist ein Vielfaches der
@@ -6,6 +6,7 @@
 // wenn dasselbe Modell in anderer Groesse neu generiert wird.
 
 import { MIN_EXTENT, directionFromAngles, fitCamera, type CameraFit, type Vec3 } from "./camera-fit";
+import { clamp, round2 } from "../../../kit/num";
 
 export interface ViewSpec {
   /** Drehung um die Hochachse, 0..359. 0 = von vorn (+Z), wachsend nach rechts. */
@@ -61,7 +62,7 @@ function wrapAzimuth(value: number): number {
 }
 
 function clampElevation(value: number): number {
-  return Math.min(MAX_ELEVATION, Math.max(-MAX_ELEVATION, Math.round(value)));
+  return clamp(Math.round(value), -MAX_ELEVATION, MAX_ELEVATION);
 }
 
 /** `null` = unlesbar; der Aufrufer macht daraus eine Warnung, keinen Fehler. */
@@ -126,10 +127,6 @@ export function formatView(spec: ViewSpec): string {
 function angleDelta(a: number, b: number): number {
   const diff = ((a - b + 540) % 360) - 180;
   return diff;
-}
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
 }
 
 /** ViewSpec → Kameraposition. Ziel und Basisdistanz kommen aus dem Einpassen. */

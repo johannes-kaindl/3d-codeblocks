@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/read-only-controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/read-only-controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Controller fuer die Wege ohne Codeblock (Embed, FileView): steuerbar, aber
 // nicht speicherbar. Bewusst eine geteilte Fabrik statt zweier gleicher
 // Methodensaetze — der Unterschied zwischen den beiden Wegen ist nur, woher
@@ -8,6 +8,8 @@ import type { ViewportController } from "../core/active-viewport";
 import { t } from "../strings";
 import type { EditUiModel } from "../core/edit-session";
 import type { ViewSpec } from "../core/view-spec";
+import { editFormatFor } from "../core/edit-target";
+import type { PanelTarget } from "../core/shapes/panel-state";
 
 interface HostLike {
   currentView(): ViewSpec | null;
@@ -19,10 +21,16 @@ interface HostLike {
 // EditCoordinator, aber die Fabrik bleibt fuer beide Wege (mit und ohne Edit) nutzbar.
 // Nur ins Rueckgabeobjekt aufnehmen, wenn er mitgegeben wurde -- sonst zeigt die
 // Sidebar faelschlich eine (leere) Edit-Sektion fuer Controller ohne Coordinator.
+/** Das Prompt-Fenster ändert glTF/GLB (nur `name.edit.*`); alles andere, auch STL, ist dort „nicht änderbar“. */
+export function modelFileTarget(file: { path: string; basename: string } | null | undefined): PanelTarget | null {
+  return file && editFormatFor(file.path) !== null ? { kind: "file", path: file.path, label: file.basename } : null;
+}
+
 export function readOnlyController(
   host: () => HostLike | null,
   label: () => string,
   editPanel?: () => EditUiModel | null,
+  shapesTarget?: () => PanelTarget | null,
 ): ViewportController {
   return {
     label,
@@ -34,5 +42,6 @@ export function readOnlyController(
       new Notice(t("reason.noBlock"));
     },
     ...(editPanel ? { editPanel } : {}),
+    ...(shapesTarget ? { shapesTarget } : {}),
   };
 }

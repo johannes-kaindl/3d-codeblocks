@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/core/gltf-uri.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/core/gltf-uri.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Hinweise zu nicht geladenen Referenzen einer glTF-Datei. Eingeordnet wird eine URI in code-kit `pure/uri-class` (`classifyUri`).
 // Pure: kein obsidian-, kein three-Import.
 

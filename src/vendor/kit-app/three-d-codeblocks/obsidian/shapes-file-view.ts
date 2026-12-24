@@ -1,52 +1,56 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/shapes-file-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// `.shapes`-Datei als Text UND Modell (Spec Modell per Prompt § 5.1). TextFileView statt
-// FileView: Obsidian übernimmt Laden, verzögertes Speichern (`requestSave`) und externe
-// Änderungen (`setViewData(…, false)`) — dieselbe Grundlage wie json-editors JsonFileView.
-// Die ModelFileView bleibt für glTF/GLB/STL zuständig; sie ist eine Lese-Ansicht mit
-// Edit-Modus für Generator-Dateien, diese hier ist ein Editor für eine Quelle.
-import { TextFileView, type WorkspaceLeaf } from "obsidian";
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/shapes-file-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// `.shapes`-Datei als Text UND Modell (Spec Modell per Prompt § 5.1). Kit-`SourcePreviewView` (Unterklasse von `TextFileView`): Obsidian lädt, speichert verzögert und
+// meldet externe Änderungen; die Basis hält Zeilenenden und BOM, speichert beim Schließen und lässt Eingaben nicht in die nächste Datei wandern.
+// Die ModelFileView bleibt für glTF/GLB/STL zuständig; sie ist eine Lese-Ansicht mit Edit-Modus für Generator-Dateien, diese hier ist ein Editor für eine Quelle.
+import { Notice, type TFile, type WorkspaceLeaf } from "obsidian";
+import { SourcePreviewView, type SourceEditor as KitSourceEditor, type SourcePreviewPane } from "../../../kit-obsidian/source-preview-view";
+import { applyLfEdit, toLf } from "../../../kit/lf-edit";
 import type { ActiveViewport, ViewportController } from "../core/active-viewport";
-import { initialMode, layoutFor, RERENDER_DELAY_MS, type ShapesMode } from "../core/shapes/layout";
 import type { PanelTarget } from "../core/shapes/panel-state";
 import { parseShapes } from "../core/shapes/parse";
-import { buildBox, type BoxParts } from "./render-box";
+import { buildBox } from "./render-box";
 import { readOnlyController } from "./read-only-controller";
+import { NotSaved, ShapeHandles } from "./shape-handles";
 import type { IssueLine, SourceEditorLike } from "./source-editor";
 import type { TrackedView } from "./tracked-view";
-import { buildActionBar } from "./viewport-toolbar";
+import { buildActionBar, buildToolbar } from "./viewport-toolbar";
 import { ViewerHost, wrapBudgetWithActive, type HostBaseDeps } from "./viewer-host";
 import { t } from "../strings";
-import { debounced } from "../../../kit/debounce";
 
 export const VIEW_TYPE_SHAPES = "tdcb-shapes-file";
+/** Tipp-Pause, nach der das Modell neu gerendert wird (Spec § 5.1). */
+const RERENDER_DELAY_MS = 300;
 
 export interface ShapesFileViewDeps extends HostBaseDeps {
   active: ActiveViewport;
   createEditor: (parent: HTMLElement, opts: { onChange: (text: string) => void }) => SourceEditorLike;
   openInPanel?: (target: PanelTarget) => void;
+  /** Stand vor dem Tippen sichern (`file-snapshot`); ein Fehlschlag meldet sich selbst, das Tippen läuft weiter. */
+  snapshotTyping?: (path: string, text: string) => Promise<void>;
+  now?: () => number;
+  /** Stand vor dem Speichern gezogener Teile; `false` = nicht gesichert, dann wird nicht geschrieben. */
+  snapshotBeforeWrite?: (path: string, text: string) => Promise<boolean>;
+  confirmDiscard?: () => Promise<boolean>;
 }
 
-const pillLabel = (mode: ShapesMode): string => t(`sv.${mode}`);
+/** Beim Tippen höchstens alle zehn Minuten ein Stand (Spec Modell per Prompt § 5.3). */
+const TYPING_SNAPSHOT_MS = 10 * 60_000;
 
-export class ShapesFileView extends TextFileView implements TrackedView {
-  /** Der GESPEICHERTE Modus: nur der Nutzer (setMode) oder die erste echte Breitenmessung
-      schreibt ihn. Was gezeigt wird, leitet `applyLayout` per `layoutFor(stored, width)` ab
-      und schreibt `layout.active` nie zurück — sonst ginge „Split" beim Verschmälern verloren. */
-  private stored: ShapesMode | null = null;
-  private width = 0;
-  private bodyEl: HTMLElement | null = null;
-  private modelEl: HTMLElement | null = null;
-  private textEl: HTMLElement | null = null;
+export class ShapesFileView extends SourcePreviewView implements TrackedView {
   private summaryEl: HTMLElement | null = null;
-  private pills = new Map<ShapesMode, HTMLElement>();
-  private parts: BoxParts | null = null;
   private host: ViewerHost | null = null;
-  private editor: SourceEditorLike | null = null;
-  /** Neu zeichnen nach einer Tipp-Pause (code-kit `debounced`, Zeitgeber über `window`). */
-  private readonly rerender = debounced(() => { this.renderNow(); }, RERENDER_DELAY_MS, { setTimeout: (fn, ms) => window.setTimeout(fn, ms), clearTimeout: (id) => { window.clearTimeout(id); } });
-  private observer: ResizeObserver | null = null;
-  /** Laufendes Render-Promise (für Tests abwartbar). */
-  rendering: Promise<void> = Promise.resolve();
+  private code: SourceEditorLike | null = null;
+  private readonly snapshotAt = new Map<string, number>();
+  private handles: ShapeHandles | null = null;
+  private bar: HTMLElement | null = null;
+  private viewportEl: HTMLElement | null = null;
+  /** Datei und Text des fertig gezeichneten Modells (`null`, solange gezeichnet wird): nur darauf darf gezogen werden. */
+  private rendered: string | null = null;
+  private drawing: Promise<void> = Promise.resolve();
+  /** Getipptes, das noch nicht auf der Platte ist (dann ist die Platte zu Recht aelter). */
+  private unsaved = false;
+  /** Ersetzt den Text wie eine Eingabe (Editor, `data`, `requestSave`). */
+  private replaceText: ((text: string) => void) | null = null;
 
   readonly controller: ViewportController = {
     ...readOnlyController(
@@ -54,13 +58,18 @@ export class ShapesFileView extends TextFileView implements TrackedView {
       () => this.file?.path ?? t("view.shapesModel"),
     ),
     shapesTarget: () => this.target(),
+    editPanel: () => this.handles?.uiModel() ?? null,
   };
 
   constructor(
     leaf: WorkspaceLeaf,
     private readonly deps: ShapesFileViewDeps,
   ) {
-    super(leaf);
+    super(leaf, {
+      labels: { group: t("sv.view"), source: t("sv.text"), preview: t("sv.model"), split: t("sv.split") },
+      saveFailed: t("sv.saveFailed"),
+      rerenderMs: RERENDER_DELAY_MS,
+    });
   }
 
   private target(): PanelTarget | null {
@@ -79,134 +88,209 @@ export class ShapesFileView extends TextFileView implements TrackedView {
     return this.file?.basename ?? t("view.shapesModel");
   }
 
-  async onOpen(): Promise<void> {
-    const root = this.contentEl;
-    root.empty();
-    root.addClass("tdcb-shapes-view");
+  override async onOpen(): Promise<void> {
+    await super.onOpen();
+    this.contentEl.addClass("tdcb-shapes-view");
+  }
 
-    const bar = root.createDiv({ cls: "tdcb-shapes-pills", attr: { role: "group", "aria-label": t("sv.view") } });
-    for (const mode of ["model", "text", "split"] as ShapesMode[]) {
-      const pill = bar.createEl("button", { cls: "tdcb-shapes-pill", text: pillLabel(mode) });
-      pill.dataset.mode = mode;
-      pill.addEventListener("click", () => this.setMode(mode));
-      this.pills.set(mode, pill);
-    }
+  override async onClose(): Promise<void> {
+    this.deps.active.clearIf(this.controller);
+    await super.onClose();
+  }
+
+  protected override buildToolbar(bar: HTMLElement): void {
     // Text statt nur Farbe/Tooltip: nennt die erste fehlerhafte Zeile, auch für Tastatur und Touch.
     this.summaryEl = bar.createDiv({ cls: "tdcb-shapes-summary", attr: { "aria-live": "polite" } });
+  }
 
-    this.bodyEl = root.createDiv({ cls: "tdcb-shapes-body" });
-    this.textEl = this.bodyEl.createDiv({ cls: "tdcb-shapes-text" });
-    this.modelEl = this.bodyEl.createDiv({ cls: "tdcb-shapes-model" });
+  /** CodeMirror kennt nur LF; Zeilenenden der Datei bleiben über `applyLfEdit` erhalten (wie das Kit-Textfeld). */
+  protected override createEditor(parent: HTMLElement, onChange: (text: string) => void): KitSourceEditor {
+    parent.addClass("tdcb-shapes-text");
+    let loaded = "";
+    let current = "";
+    const code = this.deps.createEditor(parent, {
+      onChange: (lf) => {
+        this.unsaved = true;
+        this.keepStand(current);
+        current = lf === toLf(loaded) ? loaded : applyLfEdit(current, lf);
+        onChange(current);
+      },
+    });
+    this.code = code;
+    this.replaceText = (text) => {
+      this.unsaved = true;
+      current = text;
+      code.applyExternalEdit(toLf(text));
+      onChange(text);
+    };
+    return {
+      setText: (text, clear) => {
+        if (clear || text !== current) loaded = text;
+        current = text;
+        const next = toLf(text);
+        if (clear) code.setValue(next);
+        else if (code.getValue() !== next) code.applyExternalEdit(next);
+      },
+      focus: () => { code.focus(); },
+      hasFocus: () => code.hasFocus(),
+      destroy: () => {
+        code.destroy();
+        this.code = null;
+        this.replaceText = null;
+      },
+    };
+  }
 
-    this.parts = buildBox(this.modelEl, { fill: true });
-    // Auf dem Viewport-Element (Kind der Modell-Spalte), nicht neben den Pillen: im Split-Modus und in
-    // schmaler Breite bleibt sie damit ueber dem Modell und ueberlagert weder Pillen noch Editor.
-    if (this.deps.openInPanel) {
-      buildActionBar(this.parts.viewport, [
-        {
-          icon: "sparkles",
-          label: t("act.editInPrompt"),
-          run: () => {
-            const target = this.target();
-            if (target) this.deps.openInPanel?.(target);
-          },
-        },
-      ]);
-    }
-    this.host = new ViewerHost(this.parts.stage, this.parts.message, {
+  /** `before` ist der Text vor diesem Tastendruck; er ist der Stand, zu dem man zurückwill. */
+  private keepStand(before: string): void {
+    const path = this.file?.path;
+    if (!path || !this.deps.snapshotTyping || before === "") return;
+    const now = (this.deps.now ?? Date.now)();
+    const last = this.snapshotAt.get(path);
+    if (last !== undefined && now - last < TYPING_SNAPSHOT_MS) return;
+    this.snapshotAt.set(path, now);
+    void this.deps.snapshotTyping(path, before);
+  }
+
+  protected createPreview(parent: HTMLElement): SourcePreviewPane {
+    parent.addClass("tdcb-shapes-model");
+    const parts = buildBox(parent, { fill: true });
+    this.viewportEl = parts.viewport;
+    const host = new ViewerHost(parts.stage, parts.message, {
       ...this.deps,
       managed: false,
+      onRemount: () => this.handles?.end(t("handles.discarded")),
       budget: wrapBudgetWithActive(this.deps.budget, this.deps.active, this.controller),
     });
-    this.editor = this.deps.createEditor(this.textEl, { onChange: (text) => this.onEdit(text) });
+    this.host = host;
+    this.handles = this.createHandles();
+    this.syncBar();
+    // Die Basis ruft `show` auch beim Umschalten der Ansicht: derselbe Stand wird nicht neu gerendert (Kamera bliebe sonst nicht stehen).
+    let shown: string | null = null;
+    return {
+      show: (text, path) => {
+        if (path === null && text === "") return;
+        const key = `${path ?? ""}\n${text}`;
+        if (key === shown) return this.drawing;
+        shown = key;
+        // Vor dem Neuzeichnen: das Rig haengt am alten Modell.
+        this.rendered = null;
+        this.handles?.end(t("handles.sourceChanged"));
+        this.drawing = host
+          .render({
+            provideBytes: () => Promise.resolve(new TextEncoder().encode(text).buffer),
+            format: "shapes",
+            inspectContainer: false,
+            label: this.file?.basename ?? t("view.shapesModel"),
+          })
+          .then(() => {
+            if (shown === key) this.rendered = key;
+            this.deps.active.notify();
+          });
+        return this.drawing;
+      },
+      clear: () => {},
+      destroy: () => {
+        this.handles?.exitSilently();
+        this.handles = null;
+        host.dispose();
+        this.host = null;
+      },
+    };
+  }
 
-    if (typeof ResizeObserver !== "undefined") {
-      // Der erste Callback mit Breite > 0 ist die erste echte Messung; ein noch nicht
-      // gelayouteter Pane meldet 0 und entscheidet nichts (siehe `measure`).
-      this.observer = new ResizeObserver((entries) => {
-        this.measure(entries[0]?.contentRect.width ?? 0);
-      });
-      this.observer.observe(root);
+  /** Aus `data`, nicht aus dem zuletzt Gezeichneten: bei verdeckter Vorschau wird nicht gezeichnet, getippt aber schon. */
+  private currentText(): string | null {
+    return this.file ? this.getViewData().replace(/^\uFEFF/, "") : null;
+  }
+
+  private drawnIsCurrent(): boolean {
+    return this.file !== null && this.rendered === `${this.file.path}\n${this.currentText() ?? ""}`;
+  }
+
+  override async save(clear?: boolean): Promise<void> {
+    const data = this.data;
+    await super.save(clear);
+    if (this.data === data) this.unsaved = false;
+  }
+
+  override setViewData(data: string, clear: boolean): void {
+    this.unsaved = false;
+    super.setViewData(data, clear);
+  }
+
+  override async onUnloadFile(file: TFile): Promise<void> {
+    this.handles?.end(t("handles.discarded"));
+    this.rendered = null;
+    await super.onUnloadFile(file);
+  }
+
+  private createHandles(): ShapeHandles {
+    return new ShapeHandles({
+      host: () => this.host,
+      source: () => this.currentText(),
+      path: () => this.file?.path ?? null,
+      prepare: () => {
+        if (this.drawnIsCurrent()) return null;
+        this.renderNow();
+        return this.drawing.then(() => {
+          const ok = this.drawnIsCurrent();
+          if (!ok) new Notice(t("reason.modelLoading"));
+          return ok;
+        });
+      },
+      write: async (base, next, ctx) => {
+        const file = this.file;
+        if (!file || file.path !== ctx.path) throw new NotSaved(t("handles.conflict"));
+        if (this.deps.snapshotBeforeWrite && !(await this.deps.snapshotBeforeWrite(file.path, base))) throw new NotSaved(t("handles.noSnapshot"));
+        // Ohne offenes Tippen muss auch die Platte den Ausgangstext haben: eine fremde Aenderung kann noch unterwegs sein.
+        if (!this.unsaved && (await this.app.vault.read(file)).replace(/^\uFEFF/, "") !== base) throw new NotSaved(t("handles.conflict"));
+        // Waehrend des Wartens kann getippt, die Datei gewechselt oder die Sitzung beendet worden sein.
+        const replace = this.replaceText;
+        if (!replace || !ctx.stillCurrent() || this.file?.path !== ctx.path || this.currentText() !== base) throw new NotSaved(t("handles.conflict"));
+        ctx.leave();
+        replace(next);
+        await this.flush();
+        new Notice(t("handles.saved"));
+      },
+      notice: (m) => new Notice(m),
+      confirmDiscard: () => this.deps.confirmDiscard?.() ?? Promise.resolve(true),
+      onChange: () => {
+        this.syncBar();
+        this.deps.active.notify();
+      },
+    });
+  }
+
+  /** Auf dem Viewport-Element (Kind der Modell-Spalte), nicht neben dem Schalter: im Split-Modus und in schmaler Breite
+   *  bleibt die Leiste damit ueber dem Modell und ueberlagert weder Schalter noch Editor. */
+  private syncBar(): void {
+    const parent = this.viewportEl;
+    if (!parent) return;
+    this.bar?.remove();
+    const edit = this.handles?.uiModel();
+    parent.toggleClass("tdcb-editing", edit?.active ?? false);
+    if (edit?.active) {
+      this.bar = buildToolbar(parent, this.controller, edit);
+      return;
     }
-    this.applyLayout();
+    const prompt = this.deps.openInPanel
+      ? [{ icon: "sparkles", label: t("act.editInPrompt"), run: () => {
+          const target = this.target();
+          if (target) this.deps.openInPanel?.(target);
+        } }]
+      : [];
+    this.bar = buildActionBar(parent, [...prompt, { icon: "pencil", label: t("act.editModel"), run: () => this.handles?.enter() }]);
   }
 
-  async onClose(): Promise<void> {
-    this.rerender.cancel();
-    this.observer?.disconnect();
-    this.observer = null;
-    this.editor?.destroy();
-    this.editor = null;
-    this.deps.active.clearIf(this.controller);
-    this.host?.dispose();
-    this.host = null;
-  }
-
-  getViewData(): string {
-    return this.data;
-  }
-
-  // Gemessen 2026-10-03 (Obsidian 1.14.4, Zweitinstanz, Probe über CDP an einer offenen .shapes-Datei):
-  // - Eine externe Änderung der Datei (Sync) kommt als `setViewData(data, false)` an; der Cursor
-  //   blieb in Zeile 1, der geänderte Text in Zeile 4 war übernommen. `clear === true` ist also
-  //   der Dateiwechsel, nicht der externe Reload — anders als der Kommentar in json-editors JsonFileView.
-  // - Das eigene Speichern löst kein `setViewData` aus (kein Echo).
-  // - Tippt man und ändert die Datei von außen vor dem Speichern, führt Obsidian beide Stände
-  //   selbst zusammen: Editor und Platte trugen danach beide Änderungen, nichts ging verloren.
-  setViewData(data: string, clear: boolean): void {
-    this.data = data;
-    if (this.editor) {
-      if (clear) this.editor.setValue(data);
-      else if (this.editor.getValue() !== data) this.editor.applyExternalEdit(data);
-    }
-    this.renderNow();
-  }
-
-  clear(): void {
-    this.data = "";
-    this.editor?.setValue("");
-  }
-
-  setMode(mode: ShapesMode): void {
-    // Fokus vor dem Umschalten messen: ein ausgeblendetes Element verliert ihn sofort.
-    const editorHadFocus = this.editor?.hasFocus() ?? false;
-    this.stored = mode;
-    const layout = this.applyLayout();
-    // Text/Split: wer die Pille drueckt, will tippen. Modell, waehrend der Editor den Fokus hatte: der Fokus
-    // wandert auf die gedrueckte Pille, nie auf ein verstecktes Element.
-    if (mode !== "model" && layout.showText) this.editor?.focus();
-    else if (editorHadFocus && !layout.showText) this.pills.get(layout.active)?.focus();
-  }
-
-  /** Nur für Tests: die Breite setzen, die sonst der ResizeObserver meldet. */
-  setWidthForTest(width: number): void {
-    this.measure(width);
-  }
-
-  /** Nur für Tests. */
-  pillStateForTest(): { mode: string; hidden: boolean; pressed: string | null }[] {
-    return [...this.pills.entries()].map(([mode, el]) => ({
-      mode,
-      hidden: el.hidden,
-      pressed: el.getAttribute("aria-pressed"),
-    }));
-  }
-
-  /** Nur für Tests: der gespeicherte Modus (`null` = noch nicht entschieden). */
-  modeForTest(): ShapesMode | null {
-    return this.stored;
-  }
-
-  modelVisibleForTest(): boolean {
-    return !this.modelEl?.className.split(/\s+/).includes("is-hidden");
-  }
-
-  textVisibleForTest(): boolean {
-    return !this.textEl?.className.split(/\s+/).includes("is-hidden");
-  }
-
-  issueSummaryForTest(): string {
-    return this.summaryEl?.textContent ?? "";
+  protected override onText(text: string): void {
+    const parsed = parseShapes(text);
+    const issues: IssueLine[] = [
+      ...parsed.errors.map((i) => ({ ...i, severity: "error" as const })),
+      ...parsed.warnings.map((i) => ({ ...i, severity: "warning" as const })),
+    ].sort((a, b) => a.line - b.line);
+    this.code?.setIssues(issues);
+    this.summaryEl?.setText(summarize(issues));
   }
 
   // TrackedView — Datei-Änderungen meldet Obsidian einer TextFileView selbst über
@@ -223,57 +307,6 @@ export class ShapesFileView extends TextFileView implements TrackedView {
 
   refreshAutoRotate(): void {
     this.host?.refreshAutoRotate();
-  }
-
-  /** Nimmt eine Breite entgegen. Erst die erste Breite > 0 legt — falls der Nutzer noch
-      nichts gewählt hat — den Startmodus fest; `initialMode(0)` wäre fälschlich „Model". */
-  private measure(width: number): void {
-    if (width === this.width) return;
-    this.width = width;
-    if (width > 0 && this.stored === null) this.stored = initialMode(width);
-    this.applyLayout();
-  }
-
-  private onEdit(text: string): void {
-    this.data = text;
-    this.requestSave();
-    this.rerender.schedule();
-  }
-
-  private renderNow(): void {
-    // Ein anstehender Tipp-Timer wäre danach ein zweites, überflüssiges Rendern.
-    this.rerender.cancel();
-    const parsed = parseShapes(this.data);
-    const issues: IssueLine[] = [
-      ...parsed.errors.map((i) => ({ ...i, severity: "error" as const })),
-      ...parsed.warnings.map((i) => ({ ...i, severity: "warning" as const })),
-    ].sort((a, b) => a.line - b.line);
-    this.editor?.setIssues(issues);
-    this.summaryEl?.setText(summarize(issues));
-    const text = this.data;
-    const host = this.host;
-    if (!host) return;
-    this.rendering = host.render({
-      provideBytes: () => Promise.resolve(new TextEncoder().encode(text).buffer),
-      format: "shapes",
-      inspectContainer: false,
-      label: this.file?.basename ?? t("view.shapesModel"),
-    });
-  }
-
-  private applyLayout(): ReturnType<typeof layoutFor> {
-    // Vor der ersten Messung ist `stored` evtl. null: nur Modell zeigen, nichts festlegen.
-    const layout = layoutFor(this.stored ?? "model", this.width);
-    for (const [mode, pill] of this.pills) {
-      pill.hidden = !layout.pills.includes(mode);
-      const pressed = mode === layout.active;
-      pill.setAttribute("aria-pressed", String(pressed));
-      pill.toggleClass("is-active", pressed);
-    }
-    this.modelEl?.toggleClass("is-hidden", !layout.showModel);
-    this.textEl?.toggleClass("is-hidden", !layout.showText);
-    this.bodyEl?.toggleClass("is-split", layout.showModel && layout.showText);
-    return layout;
   }
 }
 

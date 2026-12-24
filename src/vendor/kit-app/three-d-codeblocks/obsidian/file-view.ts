@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/file-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/file-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Datei direkt öffnen: `.gltf/.glb/.stl/.3mf/.obj/.ply/.gcode/.xyz/.pcd` im Datei-Explorer anklicken öffnet diese
 // View im ganzen Pane — wie der PDF-Viewer. `registerExtensions` verdrahtet die
 // Endungen mit `VIEW_TYPE_3D` (in main.ts).
@@ -14,7 +14,7 @@ import { EditCoordinator, type EditIo } from "./edit-mode";
 import { readModel } from "./file-source";
 import { buildBox, syncBadge, type BoxParts } from "./render-box";
 import { editBadgeState } from "../core/edit-badge";
-import { readOnlyController } from "./read-only-controller";
+import { modelFileTarget, readOnlyController } from "./read-only-controller";
 import type { TrackedView } from "./tracked-view";
 import {
   ViewerHost,
@@ -34,6 +34,10 @@ export interface FileViewDeps extends HostBaseDeps {
   editIo: EditIo;
   /** Bestaetigungsdialog vorm Verwerfen ungespeicherter Edits. */
   confirmDiscard: () => Promise<boolean>;
+  /** Sichert die `.edit.`-Datei vor dem Speichern im Bearbeitungsmodus. */
+  snapshotModel?: (path: string, content: { text: string } | { data: ArrayBuffer }) => Promise<boolean>;
+  /** `false` nach dem Entladen des Plugins. */
+  alive?: () => boolean;
 }
 
 export class ModelFileView extends FileView implements TrackedView {
@@ -52,6 +56,7 @@ export class ModelFileView extends FileView implements TrackedView {
     () => this.host,
     () => this.file?.path ?? t("view.model3d"),
     () => this.edit.uiModel(),
+    () => modelFileTarget(this.file),
   );
 
   constructor(
@@ -66,6 +71,8 @@ export class ModelFileView extends FileView implements TrackedView {
       lockedPrefixes: () => parseLockedPrefixes(this.deps.settings().lockedNodePrefixes),
       notice: (m) => new Notice(m),
       confirmDiscard: this.deps.confirmDiscard,
+      snapshot: this.deps.snapshotModel,
+      alive: this.deps.alive,
       onChange: () => {
         this.syncEditFrame();
         this.deps.active.notify();

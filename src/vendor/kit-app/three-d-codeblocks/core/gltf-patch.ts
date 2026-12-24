@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/core/gltf-patch.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/core/gltf-patch.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // glTF byte-schonend analysieren und patchen — pure, ohne three.
 //
 // Der Editor exportiert NIE die Szene: gespeichert wird durch gezieltes Ersetzen
@@ -141,15 +141,30 @@ export function patchGltfJson(text: string, edits: TrsEdit[]): string {
 export function patchGlbContainer(buffer: ArrayBuffer, edits: TrsEdit[]): ArrayBuffer {
   const jsonText = glbJsonText(buffer);
   if (jsonText === null) throw new Error(t("edit.invalidGlb"));
+  return withGlbJson(buffer, patchGltfJson(jsonText, edits));
+}
 
-  const patchedJson = new TextEncoder().encode(patchGltfJson(jsonText, edits));
+/** Derselbe Container mit anderem JSON-Chunk; die übrigen Chunks bleiben Byte für Byte. */
+export function withGlbJson(buffer: ArrayBuffer, json: string): ArrayBuffer {
+  if (glbJsonText(buffer) === null) throw new Error(t("edit.invalidGlb"));
+  const patchedJson = new TextEncoder().encode(json);
   // GLB-Spec: JSON-Chunk mit 0x20 (Space) auf ein Vielfaches von 4 auffuellen.
   const paddedLength = (patchedJson.length + 3) & ~3;
 
   const view = new DataView(buffer);
   const oldJsonLength = view.getUint32(GLB_HEADER_BYTES, true);
   const restStart = GLB_HEADER_BYTES + GLB_CHUNK_HEADER_BYTES + oldJsonLength;
-  const rest = new Uint8Array(buffer, restStart); // BIN-Chunk inkl. Header, verbatim
+  // BIN-Chunk inkl. Header, verbatim; Bytes hinter der im Header genannten Länge gehören nicht zum Container.
+  // Eine zu klein angegebene Länge darf keinen Chunk abschneiden: was vor ihr beginnt, und der BIN-Chunk, bleiben ganz.
+  const declared = view.getUint32(8, true);
+  let end = Math.min(buffer.byteLength, declared);
+  for (let at = restStart; at + GLB_CHUNK_HEADER_BYTES <= buffer.byteLength; ) {
+    if (at >= declared && view.getUint32(at + 4, true) !== 0x004e4942) break;
+    const next = at + GLB_CHUNK_HEADER_BYTES + view.getUint32(at, true);
+    end = Math.max(end, Math.min(next, buffer.byteLength));
+    at = next;
+  }
+  const rest = new Uint8Array(buffer, restStart, Math.max(0, end - restStart));
 
   const total = GLB_HEADER_BYTES + GLB_CHUNK_HEADER_BYTES + paddedLength + rest.byteLength;
   const out = new ArrayBuffer(total);

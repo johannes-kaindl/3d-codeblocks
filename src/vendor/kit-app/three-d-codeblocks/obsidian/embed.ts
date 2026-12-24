@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/embed.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/embed.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // `![[datei.gltf]]`-Embeds. Die Registrierung an Obsidians (inoffizieller) Einbettungs-Registry
 // trägt das Kit (`file-embed`); fehlt die API, fehlen nur die Embeds.
 //
@@ -14,7 +14,9 @@ import { EditCoordinator, type EditIo } from "./edit-mode";
 import { buildBox, syncBadge, type BoxParts } from "./render-box";
 import { editBadgeState } from "../core/edit-badge";
 import { readModel } from "./file-source";
-import { readOnlyController } from "./read-only-controller";
+import { EmbedTextView } from "./embed-text";
+import { t } from "../strings";
+import { modelFileTarget, readOnlyController } from "./read-only-controller";
 import type { TrackedView } from "./tracked-view";
 import {
   ViewerHost,
@@ -34,6 +36,10 @@ export interface EmbedDeps extends HostBaseDeps {
   editIo: EditIo;
   /** Bestaetigungsdialog vorm Verwerfen ungespeicherter Edits. */
   confirmDiscard: () => Promise<boolean>;
+  /** Sichert die `.edit.`-Datei vor dem Speichern im Bearbeitungsmodus. */
+  snapshotModel?: (path: string, content: { text: string } | { data: ArrayBuffer }) => Promise<boolean>;
+  /** `false` nach dem Entladen des Plugins. */
+  alive?: () => boolean;
 }
 
 const MODEL_EXTENSIONS = [...MODEL_FILE_EXTENSIONS, "shapes"] as const;
@@ -43,6 +49,7 @@ export class ModelEmbed extends MarkdownRenderChild implements TrackedView {
   private host: ViewerHost | null = null;
   private loadedMtime: number | null = null;
   private badge: HTMLElement | null = null;
+  private textView: EmbedTextView | null = null;
   private unloaded = false;
   /** Laufendes Render-Promise (für Tests abwartbar). */
   rendering: Promise<void> = Promise.resolve();
@@ -55,6 +62,7 @@ export class ModelEmbed extends MarkdownRenderChild implements TrackedView {
     () => this.host,
     () => this.file.path,
     () => this.edit.uiModel(),
+    () => modelFileTarget(this.file),
   );
 
   constructor(
@@ -70,6 +78,8 @@ export class ModelEmbed extends MarkdownRenderChild implements TrackedView {
       lockedPrefixes: () => parseLockedPrefixes(this.deps.settings().lockedNodePrefixes),
       notice: (m) => new Notice(m),
       confirmDiscard: this.deps.confirmDiscard,
+      snapshot: this.deps.snapshotModel,
+      alive: this.deps.alive,
       onChange: () => {
         this.syncEditFrame();
         this.deps.active.notify();
@@ -150,6 +160,11 @@ export class ModelEmbed extends MarkdownRenderChild implements TrackedView {
     if (!this.parts) {
       this.hostEl.empty();
       this.parts = buildBox(this.hostEl, { height: this.embedHeight() });
+      this.textView = new EmbedTextView(this.parts, {
+        openLabel: detectFormat(this.file.path) === "shapes" ? t("act.editFile") : t("act.openFile"),
+        open: () => void this.deps.app.workspace.getLeaf("tab").openFile(this.file),
+        height: this.embedHeight(),
+      });
       this.host = new ViewerHost(this.parts.stage, this.parts.message, {
         ...this.deps,
         managed: true,
@@ -165,9 +180,11 @@ export class ModelEmbed extends MarkdownRenderChild implements TrackedView {
       return;
     }
 
+    let bytes: ArrayBuffer | null = null;
     await this.host.render({
       provideBytes: async () => {
         const model = await readModel(this.deps.app, file);
+        bytes = model.data;
         this.loadedMtime = model.mtime;
         return model.data;
       },
@@ -180,6 +197,8 @@ export class ModelEmbed extends MarkdownRenderChild implements TrackedView {
       ),
       label: file.basename,
     });
+
+    if (bytes !== null && !this.unloaded) this.textView?.show(bytes);
 
     // Erst hier existiert `parts` — der erste Badge-Zustand kann nicht frueher
     // gezeichnet werden (anders als beim Codeblock, wo `syncToolbar()` das im

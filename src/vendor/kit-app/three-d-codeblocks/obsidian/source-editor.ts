@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/source-editor.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/source-editor.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // uebernommen aus json-editor/src/obsidian/SourceView.ts, 2026-10-03
 // Abweichungen vom Original: umbenannt (SourceView -> SourceEditor, SourceViewOptions -> SourceEditorOptions);
 // weggelassen: JSON-Sprachmodus (`json()`), Such-Öffner (`openSearchPanel`) und die private `mount`-Methode
@@ -14,7 +14,7 @@
 // `suppressChange`-Fenster (ein werfendes `dispatch` darf `onChange` nicht dauerhaft stummschalten).
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
-import { EditorState, StateEffect, StateField, Transaction, type Range } from "@codemirror/state";
+import { EditorState, StateEffect, StateField, Transaction, type Extension, type Range } from "@codemirror/state";
 import { Decoration, EditorView, keymap, lineNumbers, type DecorationSet } from "@codemirror/view";
 import { diffReplaceSpan } from "../../../kit/replace-span";
 
@@ -68,40 +68,31 @@ export interface SourceEditorLike {
 export class SourceEditor implements SourceEditorLike {
   private view: EditorView | null = null;
   private suppressChange = false;
+  private readonly extensions: Extension[];
 
   constructor(
     private container: HTMLElement,
     private opts: SourceEditorOptions,
   ) {
-    const state = EditorState.create({
-      doc: "",
-      extensions: [
-        lineNumbers(),
-        history(),
-        highlightSelectionMatches(),
-        keymap.of([...searchKeymap, ...historyKeymap, ...defaultKeymap]),
-        issueField,
-        EditorView.lineWrapping,
-        EditorView.updateListener.of((update) => {
-          if (this.suppressChange) return;
-          if (update.docChanged && this.opts.onChange) this.opts.onChange(update.state.doc.toString());
-        }),
-      ],
-    });
+    this.extensions = [
+      lineNumbers(),
+      history(),
+      highlightSelectionMatches(),
+      keymap.of([...searchKeymap, ...historyKeymap, ...defaultKeymap]),
+      issueField,
+      EditorView.lineWrapping,
+      EditorView.updateListener.of((update) => {
+        if (this.suppressChange) return;
+        if (update.docChanged && this.opts.onChange) this.opts.onChange(update.state.doc.toString());
+      }),
+    ];
+    const state = EditorState.create({ doc: "", extensions: this.extensions });
     this.view = new EditorView({ state, parent: this.container });
   }
 
+  /** Neues Dokument (erstes Laden, Dateiwechsel): ein frischer Zustand, damit Strg+Z keinen Text der vorigen Datei zurückholt. */
   setValue(text: string): void {
-    if (!this.view) return;
-    this.suppressChange = true;
-    try {
-      this.view.dispatch({
-        changes: { from: 0, to: this.view.state.doc.length, insert: text },
-        annotations: Transaction.addToHistory.of(false),
-      });
-    } finally {
-      this.suppressChange = false;
-    }
+    this.view?.setState(EditorState.create({ doc: text, extensions: this.extensions }));
   }
 
   /** Externe Änderung (Sync) als minimale Spanne — der Cursor bleibt außerhalb stehen. */

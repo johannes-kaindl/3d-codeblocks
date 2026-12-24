@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Deklarative Einstellungen: der Host fragt `getSettingDefinitions()` ab (Floor 1.15.1) und ruft
 // `display()` bei nichtleerer Liste nie. Nur so erscheinen die Zeilen in der Settings-Suche.
 // Fast alle Zeilen sind reine Controls; die Hilfe-Zeile, die Statusleisten-Zeile und der
@@ -19,6 +19,8 @@ import { githubHelpUrls } from "../../../kit-obsidian/help-setting";
 import { settingBodyHost } from "../../../kit-obsidian/settings_walker";
 import { installSettingsOverviewRefresh, settingsOverviewDefinitions, type SettingsArea } from "../../../kit-obsidian/settings-overview";
 import { statusBarSettingDefinition } from "../../../kit-obsidian/status-bar-item";
+import { promptHistorySettingDefinitions } from "../../../kit-obsidian/prompt-history";
+import { HISTORY_FOLDER } from "./history";
 
 export class SettingsTab extends PluginSettingTab {
   constructor(
@@ -116,6 +118,20 @@ export class SettingsTab extends PluginSettingTab {
               options: { block: t("settings.acceptAs.block"), file: t("settings.acceptAs.file") },
             },
           },
+          ...promptHistorySettingDefinitions({
+            app: this.app,
+            lang: getLang() === "de" ? "de" : "en",
+            folder: () => this.plugin.settings.historyFolder,
+            defaultFolder: HISTORY_FOLDER,
+            keep: () => this.plugin.settings.historyKeep,
+            configDir: this.app.vault.configDir,
+            onChange: async (key, value) => {
+              if (key === "folder") this.plugin.settings.historyFolder = String(value);
+              else this.plugin.settings.historyKeep = Number(value);
+              await this.plugin.saveSettings();
+              this.plugin.refreshPromptAccept();
+            },
+          }),
         ] satisfies SettingDefinitionItem<keyof PluginSettings>[],
       },
       {
@@ -163,9 +179,9 @@ export class SettingsTab extends PluginSettingTab {
   }
 
   // ── Die eine Wahrheit ────────────────────────────────────────────────────
-  // Der Generic-Parameter bindet jeden `key` an ein echtes Settings-Feld: ein
-  // Tippfehler bricht den Build, statt zur Laufzeit stumm ins Leere zu greifen
-  // (der Host liest den Wert nur ueber getControlValue).
+  // Jeden `key` bindet das `satisfies` an den Zeilen in `areas()` an ein echtes
+  // Settings-Feld: ein Tippfehler bricht den Build, statt zur Laufzeit stumm ins
+  // Leere zu greifen (der Host liest den Wert nur ueber getControlValue).
   getSettingDefinitions(): SettingDefinitionItem<keyof PluginSettings>[] {
     // Hilfe-Zeile (UI-STANDARD §8) zuerst: die Übersicht setzt sie vor alles andere.
     return settingsOverviewDefinitions({ help: { ...githubHelpUrls("3d-codeblocks"), texts: helpTexts() }, areas: this.areas(), lang: getLang() }) as SettingDefinitionItem<keyof PluginSettings>[];

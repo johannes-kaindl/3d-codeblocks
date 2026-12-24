@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/accept.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/accept.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Uebernehmen im Prompt-Panel (Spec Modell per Prompt § 6.3/§ 5). Seit K9 Etappe 3 schreibt der Kit-Rahmen (`buildPromptPanel`, Station 7) ueber `acceptPanel`
 // des Kits und setzt den Schnappschuss vor jedem Ueberschreiben selbst; hier steht nur die Beschreibung (`acceptSpecFor`): Zaun-Sprache, die Kette aus den
 // Runden (`acceptText`), Dateiname und Verweis einer neuen .shapes-Datei, Beschriftung eines neu eingefuegten Blocks, und die offene ShapesFileView,
@@ -13,6 +13,9 @@ import { acceptStrings } from "../ui-texts";
 import { t } from "../strings";
 import type { WritePorts } from "../../../kit/block-writer";
 import { readTargetText, type AcceptEnv, type AcceptOutcome, type AcceptSpec } from "../../../kit-obsidian/panel-accept";
+import { isGltfTarget } from "../core/gltf-prompt";
+import { vaultEditIo } from "./edit-mode";
+import { readGltfSource } from "./gltf-prompt-accept";
 import { ShapesFileView, VIEW_TYPE_SHAPES } from "./shapes-file-view";
 import { errorMessage } from "../../../kit/error-message";
 
@@ -37,6 +40,9 @@ function openShapesViews(app: App, path: string): ShapesFileView[] {
 
 /** Aktueller Text des Ziels fuers Panel (Kit `readTargetText`): eine Datei aus dem Puffer der offenen Ansicht, sonst von der Platte (Ungespeichertes Tippen steht nur im Puffer). */
 export function readShapesTarget(env: Pick<AcceptEnv, "app" | "ports">, target: PanelTarget): Promise<string | null> {
+  if (target.kind === "file" && isGltfTarget(target)) {
+    return readGltfSource(vaultEditIo(env.app), target.path).then((s) => s?.json ?? null, () => null);
+  }
   return readTargetText(env.app, target, SHAPES_LANG, { ports: env.ports, buffer: (path) => openShapesViews(env.app, path)[0]?.getViewData() });
 }
 
@@ -54,15 +60,24 @@ export function acceptSpecFor(state: PanelState): Omit<AcceptSpec, "beforeWrite"
     // Der Titel der Form, wie ihn der Block selbst nennt (`gltf-block.ts: label()`).
     blockLabel: (_path, _openLine, body) => parseShapes(body).header.title ?? t("view.shapesBlock"),
     compute: (current) => {
-      const r = acceptText(state.rounds, current);
-      return r.ok ? { ok: true, text: r.text } : { ok: false, problem: r.problems.join("; ") };
+      const r = acceptText(state, current);
+      if (!r.ok) return { ok: false, problem: r.problems.join("; ") };
+      // Alles abgelehnt: nicht als Erfolg melden, sonst leert der Halter die Sitzung samt Kommentaren.
+      return r.unchanged && allRejected(state) ? { ok: false, problem: t("core.rounds.nothing") } : { ok: true, text: r.text };
     },
   };
 }
 
+/** Es gab etwas zu entscheiden, und nichts davon wurde angenommen. Eine Änderung ohne Wirkung (keine Einträge) zählt nicht. */
+function allRejected(state: PanelState): boolean {
+  const decisions = chainOf(state.rounds).flatMap(({ body }) =>
+    body.form === "list" ? body.entries.map((_, i) => body.decisions[i]?.state) : body.form === "whole" ? [body.decision] : []);
+  return decisions.length > 0 && decisions.every((d) => d === "rejected");
+}
+
 /** `create`, wenn die Kette mit einem Erzeugen beginnt, sonst `refine`. */
 export function acceptKind(state: PanelState): "create" | "refine" {
-  return chainOf(state.rounds)[0]?.kind === "create" ? "create" : "refine";
+  return chainOf(state.rounds)[0]?.art === "create" ? "create" : "refine";
 }
 
 /** Ungespeichertes Tippen einer offenen Ansicht zuerst auf die Platte (Haken `prepare` des Schreibwegs, nur beim Ziel `file`): sonst wuerde die Kette auf den

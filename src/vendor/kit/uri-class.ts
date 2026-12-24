@@ -1,4 +1,4 @@
-// vendored from code-kit@0.131.0, src/ts/pure/uri-class.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.145.0, src/ts/pure/uri-class.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Sorts a reference that stands in somebody else's file (a `buffers[].uri` of a model, an image source in an imported
  *  document) before anything is loaded: embedded in the file, a path inside the vault, a network address, or refused.
  *

@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.160.0"
+      "ref": "0.167.0"
     },
     "code-kit": {
-      "ref": "0.131.0"
+      "ref": "0.145.0"
     }
   },
   "targets": [
@@ -90,7 +90,25 @@
         "string-list",
         "typed-emitter",
         "uri-class",
-        "validate-input"
+        "validate-input",
+        "review-rounds",
+        "round-protocol",
+        "chat-archive",
+        "chat-archive-store",
+        "chat-archive-strings",
+        "chat-history",
+        "crop",
+        "css-rules",
+        "freehand",
+        "history",
+        "json-value",
+        "local-stamp",
+        "render-marks",
+        "run-exclusive",
+        "sketch-svg",
+        "sketch-view",
+        "stroke",
+        "svg-size"
       ]
     },
     {
@@ -99,7 +117,18 @@
       "from": "src/ts/web",
       "modules": [
         "clipboard",
-        "gpu-probe"
+        "gpu-probe",
+        "gpu-fence",
+        "render-guard",
+        "render-mark-store",
+        "shader",
+        "svg-guard"
+      ],
+      "rewrite": [
+        [
+          "../pure/",
+          "./"
+        ]
       ]
     },
     {
@@ -123,7 +152,21 @@
         "link-sources",
         "endpoint-origin",
         "output-target",
-        "shared-settings"
+        "shared-settings",
+        "image-message",
+        "lf-edit",
+        "visible-path",
+        "describe-provider",
+        "drawpad-provider",
+        "html-scan",
+        "image-gen-provider",
+        "image-generation-api",
+        "ocr-provider",
+        "pseudonymizer-source",
+        "tasknotes-provider",
+        "tasknotes-source",
+        "tool-provider",
+        "vault-crews-source"
       ],
       "rewrite": [
         [
@@ -217,7 +260,36 @@
         "cli-export",
         "external-settings",
         "replace-file-safely",
-        "shared-settings"
+        "shared-settings",
+        "capability-apis",
+        "chat-archive-css",
+        "chat-archive-dialog",
+        "chat-archive-settings",
+        "claim-extensions",
+        "desktop-require",
+        "device-store",
+        "dropdown-measure",
+        "file-dialog",
+        "guarded-text-file-view",
+        "model-image",
+        "number-setting",
+        "prompt-history",
+        "prompt-history-types",
+        "prompt-images",
+        "prompt-images-types",
+        "raster-canvas",
+        "rasterize-svg",
+        "round-review",
+        "safe-redirect-request",
+        "setting-status",
+        "sketch-device",
+        "sketch-host",
+        "sketch-modal",
+        "sketch-request",
+        "sketch-strings",
+        "sketch-surface",
+        "sketch-types",
+        "source-preview-view"
       ],
       "rewrite": [
         [
@@ -288,7 +360,8 @@
         "refit-policy",
         "settings-types",
         "view-model",
-        "view-spec"
+        "view-spec",
+        "gltf-prompt"
       ],
       "rewrite": [
         [
@@ -320,14 +393,15 @@
         "export",
         "format",
         "geometry",
-        "layout",
         "panel-state",
         "parse",
         "protocol",
         "quality",
         "references",
         "to-gltf",
-        "types"
+        "types",
+        "floorplan",
+        "handles"
       ],
       "rewrite": [
         [
@@ -377,7 +451,16 @@
         "theme",
         "tracked-view",
         "viewer-host",
-        "viewport-toolbar"
+        "viewport-toolbar",
+        "embed-text",
+        "floorplan",
+        "gltf-prompt-accept",
+        "history",
+        "model-snapshots",
+        "review",
+        "shader-host",
+        "shader-views",
+        "shape-handles"
       ],
       "rewrite": [
         [
@@ -408,7 +491,8 @@
         "loaders",
         "orbit-config",
         "scene",
-        "viewport"
+        "viewport",
+        "animation"
       ],
       "rewrite": [
         [

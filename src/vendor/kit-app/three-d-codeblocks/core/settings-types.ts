@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/core/settings-types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/core/settings-types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Settings-Typ, Defaults und der validierende Merge. Pure.
 //
 // `validateSettings` prueft jedes Feld einzeln statt `{...DEFAULTS, ...loaded}` —
@@ -53,6 +53,9 @@ export interface PluginSettings {
   /** Sampling-Einstellungen der LLM-Anbindung. */
   request: RequestSettings;
   acceptAs: AcceptAs;
+  /** Auftrags-Verlauf: Ordner im Vault (leer = Vorgabe) und wie viele Einträge bleiben (0 = aus). */
+  historyFolder: string;
+  historyKeep: number;
   /** Eintrag des Prompt-Panels in der Statusleiste (Lauf ohne Fenster, Ergebnis wartet). */
   showStatusBar: boolean;
 }
@@ -78,6 +81,8 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   // Codeblock, nicht Datei (svg-studio: umgekehrt, bewusst; Einstellungs-Spec E9): ein 3D-Modell zeigt Obsidian ohne dieses Plugin nicht an, erst der Codeblock rendert es, also ist er der Hauptweg.
   acceptAs: "block",
   showStatusBar: true,
+  historyFolder: "",
+  historyKeep: 0,
 };
 
 export const MAX_CONTEXTS_LIMIT = 12;
@@ -118,6 +123,8 @@ const SETTINGS_SCHEMA: SettingsSchema<PluginSettings> = {
   // wer 0 oder 999 eintraegt, meint "so wenig/viel wie moeglich".
   maxContexts: clampContexts,
   // Ein gespeichertes "ask" (früher: Dialog bei jedem Übernehmen) gilt als Standard dieses Plugins; es wird ohne Meldung angenommen.
+  // Wie `clampPromptHistoryKeep` des Kits (dort mit `obsidian` verbunden, `core/` bleibt frei davon): 0 bis 500, alles andere ist aus.
+  historyKeep: (raw, fallback) => (typeof raw === "number" && Number.isFinite(raw) ? Math.min(500, Math.max(0, Math.floor(raw))) : fallback),
   acceptAs: (raw, fallback) => (raw === "file" ? "file" : raw === "block" || raw === "ask" ? "block" : fallback),
 };
 

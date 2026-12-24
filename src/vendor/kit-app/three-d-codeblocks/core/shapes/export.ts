@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/core/shapes/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/core/shapes/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // glTF-Export einer shapes-Quelle. Pure. Der Export ist eine Ableitung in EINE Richtung:
 // `asset.extras.generatedFrom` nennt die Quelle, damit niemand die Datei für sie hält.
 import { applyPolicy, DEFAULT_FILENAME_POLICY, type FilenamePolicy, type ReplaceableRule } from "../../../../kit/filename-policy";

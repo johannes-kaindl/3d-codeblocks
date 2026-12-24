@@ -1,9 +1,10 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/core/shapes/protocol.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/core/shapes/protocol.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Prompts und Antwortleser für shapes. Pure. Der System-Prompt fürs Erzeugen ist WÖRTLICH
 // der aus Spike A (2026-10-01) — er trägt die gemessenen 9/10. Jede Änderung (auch Whitespace)
 // braucht einen neuen Messlauf; der Test pinnt ihn per SHA-256.
 import { extractJsonCandidates } from "../../../../kit/llm-json";
 import { parseShapes } from "./parse";
+import { feedbackBlock, type Feedback } from "../../../../kit/round-protocol";
 import { t } from "../../strings";
 import { isPlainObject as isRecord } from "../../../../kit/settings_schema";
 
@@ -24,6 +25,9 @@ Du bekommst die Teile als JSON und einen Änderungswunsch. Antworte NUR mit JSON
 {"changes":[{"op":"change","name":"<vorhandener Name>","shape":"box|cylinder|sphere|cone","position":[x,y,z],"size":[...],"rotation_deg":[rx,ry,rz],"color":"#rrggbb"},{"op":"add","name":"...","shape":"box|cylinder|sphere|cone","position":[x,y,z],"size":[...],"color":"#rrggbb"},{"op":"remove","name":"<vorhandener Name>"}]}
 Bei "change" lässt du Felder weg, die gleich bleiben. Wechselst du die Form ("shape"), gib "size" für die neue Form mit.`;
 
+/** Der Auftrag, wenn nur ein Bild (Foto oder Skizze) da ist. */
+export const IMAGE_ONLY_PROMPT = "Baue ein 3D-Modell von dem, was das Bild zeigt.";
+
 export function buildCreateMessages(prompt: string): PromptMessage[] {
   return [
     { role: "system", content: CREATE_SYSTEM },
@@ -33,7 +37,7 @@ export function buildCreateMessages(prompt: string): PromptMessage[] {
 
 // ACHTUNG: Die Nutzer-Nachricht unten ist Teil des gemessenen Prompts (Vorlage `Teile:\n…\n\nÄnderung: …`).
 // Eine Änderung braucht einen neuen Messlauf und eine neue Tabellenzeile (siehe REFINE_SYSTEM).
-export function buildRefineMessages(currentText: string, instruction: string): PromptMessage[] {
+export function buildRefineMessages(currentText: string, instruction: string, feedback: readonly Feedback[] = []): PromptMessage[] {
   const parts = parseShapes(currentText).parts.map((p) => ({
     name: p.name,
     shape: p.kind,
@@ -44,7 +48,7 @@ export function buildRefineMessages(currentText: string, instruction: string): P
   }));
   return [
     { role: "system", content: REFINE_SYSTEM },
-    { role: "user", content: `Teile:\n${JSON.stringify({ parts })}\n\nÄnderung: ${instruction}` },
+    { role: "user", content: `Teile:\n${JSON.stringify({ parts })}\n\nÄnderung: ${instruction}${feedbackBlock(feedback)}` },
   ];
 }
 

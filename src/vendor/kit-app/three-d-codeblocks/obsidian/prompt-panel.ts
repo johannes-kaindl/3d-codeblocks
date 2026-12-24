@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Prompt-Panel (Spec Modell per Prompt § 6). Seit K9 Etappe 3 (Welle 36) eine dünne Ansicht über dem Kit-Rahmen `buildPromptPanel`:
 // der Rahmen zeichnet die acht Stationen (Ziel, Modellzeile, Auftrag, Lauf, Ergebnis, Runden, Übernehmen, Schließen), der Halter
 // (`createPromptPanelHost`, in `main.ts` gebaut) hält Lauf, Sitzung und Entwurf über das Schließen hinaus. Hier steht nur, was `shapes` ist:
@@ -8,19 +8,32 @@
 import { ItemView, type App, type MarkdownView, type WorkspaceLeaf } from "obsidian";
 import { PANEL_TEXTS } from "../ui-texts";
 import { getLang } from "../strings";
+import { buildGltfMessages, gltfEntries, gltfInventory, isGltfTarget, readEditsAnswer } from "../core/gltf-prompt";
+import { withGlbJson } from "../core/gltf-patch";
+import { parseLockedPrefixes } from "../core/settings-types";
+import { acceptGltfEdits, readGltfSource } from "./gltf-prompt-accept";
+import { createResourceResolver } from "./gltf-resources";
+import type { EditIo } from "./edit-mode";
+import { changeFeedbackText, createChangeReviewHook } from "../../../kit-obsidian/change-review";
+import { resolveAcceptStrings } from "../../../kit-obsidian/panel-accept-strings";
+import { buildSnapshotBrowserButton } from "../../../kit-obsidian/snapshot-browser";
+import { editTargetPath } from "../core/edit-target";
+import { modelBrowserOptions, snapshotModel } from "./model-snapshots";
+import type { ChangeFeedback, ChangeReviewHook } from "../../../kit/change-review";
 import { applyChanges } from "../core/shapes/changes";
 import { convertShapesText } from "../core/shapes/convert";
-import { diffParts, formatDiff } from "../core/shapes/diff";
 import { formatShapes, partsFromLlm } from "../core/shapes/format";
-import { baseTextForRefine, type PanelState, type PanelTarget, type ShapesRound } from "../core/shapes/panel-state";
-import { buildCreateMessages, buildRefineMessages, readChangesAnswer, readPartsAnswer } from "../core/shapes/protocol";
+import { baseTextForRefine, entriesOf, entryLabel, shapesEngine, problemLines, type PanelState, type PanelTarget, type ShapesArt, type ShapesEntry, type ShapesRound } from "../core/shapes/panel-state";
+import { buildCreateMessages, buildRefineMessages, IMAGE_ONLY_PROMPT, readChangesAnswer, readPartsAnswer, type PromptMessage } from "../core/shapes/protocol";
+import { imageMessage, type ImageMessage } from "../../../kit/image-message";
 import { failureHint, qualityLine } from "../core/shapes/quality";
 import type { HostRunCall, HostRunResult } from "../../../kit/panel-host";
 import { taskKind } from "../../../kit/panel-session";
-import { pushRound } from "../../../kit/rounds";
+import { activeRound } from "../../../kit/rounds";
+import { addRound, feedbackOf, type RoundBody } from "../../../kit/review-rounds";
 import type { LlmConnection } from "../../../kit-obsidian/llm-connection";
 import { sourceViewOf, type AcceptEnv } from "../../../kit-obsidian/panel-accept";
-import { buildPromptPanel, type PromptPanel, type PromptPanelSlots, type PromptPanelWay } from "../../../kit-obsidian/prompt-panel";
+import { buildPromptPanel, type PromptPanel, type PromptPanelDeps as PromptPanelKitDeps, type PromptPanelAnyWay, type PromptPanelSlots, type PromptPanelWay } from "../../../kit-obsidian/prompt-panel";
 import type { PromptPanelHost } from "../../../kit-obsidian/prompt-panel-host";
 import type { PromptPanelStrings } from "../../../kit-obsidian/prompt-panel-strings";
 import { readLlmResult } from "../../../kit-obsidian/llm-ask";
@@ -29,6 +42,9 @@ import { acceptKind, acceptSpecFor, saveOpenShapesViews } from "./accept";
 import { VIEW_TYPE_PROMPT } from "./prompt-panel-id";
 import { buildBox } from "./render-box";
 import { ViewerHost, type HostBaseDeps } from "./viewer-host";
+import { commentDialog, renderChangeList } from "./review";
+import { CHANGE_REVIEW_DEFAULT } from "../../../kit-obsidian/change-review";
+import { changeReviewStep } from "../../../kit-obsidian/change-review";
 
 export { VIEW_TYPE_PROMPT };
 
@@ -48,9 +64,15 @@ export interface ShapesRunDeps {
   llm: LlmConnection;
   /** Aktueller Text des Ziels; `null` = das Modell ist weg (oder Ziel `new`/`other`). */
   readTargetText(t: PanelTarget): Promise<string | null>;
+  /** Die Bildwahl des Fensters: liegt ein Bild an, geht die Anfrage mit ihm an die Verbindung für Bildmodelle. */
+  image?: { llm: LlmConnection; dataUrls(): string[] };
+  /** Gesperrte Knoten-Präfixe aus den Einstellungen (nur glTF/GLB). */
+  lockedPrefixes?: () => string[];
 }
 
-function readCreate(content: string): { ok: true; kind: "create"; text: string } | { ok: false; reason: string } {
+type Answer = { ok: true; body: RoundBody<ShapesEntry> } | { ok: false; reason: string };
+
+function readCreate(content: string): Answer {
   const answer = readPartsAnswer(content);
   if (!answer.ok) return { ok: false, reason: `${answer.reason}.` };
   const { parts } = partsFromLlm(answer.parts);
@@ -58,19 +80,31 @@ function readCreate(content: string): { ok: true; kind: "create"; text: string }
   const text = formatShapes({}, parts);
   const conv = convertShapesText(text);
   if (!conv.ok) return { ok: false, reason: conv.messages.join(" ") };
-  return { ok: true, kind: "create", text };
+  return { ok: true, body: { form: "whole", text, decision: "accepted" } };
 }
 
-function readRefine(
-  content: string,
-  base: string,
-): { ok: true; kind: "refine"; text: string; changes: Extract<ShapesRound, { kind: "refine" }>["changes"]; diff: string[] } | { ok: false; reason: string } {
+function readRefine(content: string, base: string): Answer {
   const answer = readChangesAnswer(content);
   if (!answer.ok) return { ok: false, reason: `${answer.reason}.` };
   const applied = applyChanges(base, answer.changes);
   if (!applied.ok) return { ok: false, reason: `${applied.problems.join("; ")}.` };
-  if (applied.text === base) return { ok: false, reason: PANEL_TEXTS.answerChangesNothing };
-  return { ok: true, kind: "refine", text: applied.text, changes: answer.changes, diff: diffParts(applied.before, applied.after).map(formatDiff) };
+  const entries = entriesOf(answer.changes, applied.before, applied.after);
+  if (applied.text === base || entries.length === 0) return { ok: false, reason: PANEL_TEXTS.answerChangesNothing };
+  return { ok: true, body: { form: "list", entries, decisions: [] } };
+}
+
+function readEdits(content: string, base: string, locked: string[]): Answer {
+  const answer = readEditsAnswer(content);
+  if (!answer.ok) return { ok: false, reason: `${answer.reason}.` };
+  const made = gltfEntries(base, answer.edits, locked);
+  if (!made.ok) return { ok: false, reason: `${made.problems.join("; ")}.` };
+  if (made.entries.length === 0) return { ok: false, reason: PANEL_TEXTS.answerChangesNothing };
+  return { ok: true, body: { form: "list", entries: made.entries, decisions: [] } };
+}
+
+/** Die Bilder hängen an der letzten Nutzer-Nachricht. Ohne Auftrag bei „neu“ sagt ein fester Satz, was mit dem Bild geschehen soll. */
+function withImages(messages: readonly PromptMessage[], urls: readonly string[]): (PromptMessage | ImageMessage)[] {
+  return messages.map((m, i) => (i === messages.length - 1 ? imageMessage(m.content === "" ? IMAGE_ONLY_PROMPT : m.content, urls) : m));
 }
 
 /** Ein Lauf: Senden → Anfrage → Ergebnis. Der Halter besorgt den Handvergleich (ein spätes Ergebnis eines abgebrochenen Laufs ändert nichts),
@@ -89,10 +123,25 @@ export function createShapesRun(d: ShapesRunDeps): (call: HostRunCall<PanelState
       base = baseTextForRefine(session, await d.readTargetText(target));
       if (signal.aborted) return { ok: false, kind: "aborted" };
       if (base === null) return { ok: false, kind: "error", message: target.kind === "block" ? PANEL_TEXTS.blockGone : PANEL_TEXTS.modelGone };
-      messages = buildRefineMessages(base, instruction);
+      // Ablehnungen und Kommentare der aktiven Runde gehen mit; ohne sie bleibt die gemessene Vorlage unangetastet.
+      const last = activeRound(session.rounds);
+      const feedback = last === null ? [] : feedbackOf(last, entryLabel);
+      if (isGltfTarget(target)) {
+        let parts;
+        try {
+          parts = gltfInventory(base, d.lockedPrefixes?.() ?? []);
+        } catch {
+          return { ok: false, kind: "error", message: PANEL_TEXTS.gltfNoParts };
+        }
+        if (parts.length === 0) return { ok: false, kind: "error", message: PANEL_TEXTS.gltfNoParts };
+        messages = buildGltfMessages(parts, instruction, feedback);
+      } else messages = buildRefineMessages(base, instruction, feedback);
     } else {
       messages = buildCreateMessages(instruction);
     }
+    const urls = d.image?.dataUrls() ?? [];
+    const llm = urls.length > 0 && d.image !== undefined ? d.image.llm : d.llm;
+    const sent = urls.length > 0 ? withImages(messages, urls) : messages;
 
     io.start();
     let raw = "";
@@ -101,10 +150,10 @@ export function createShapesRun(d: ShapesRunDeps): (call: HostRunCall<PanelState
     // Gemma 4 schreibt sein Denken ohne Öffner in den Inhalt; der Kit-Client erkennt es am Kanalende und meldet, dass der bisherige Inhalt Denken war.
     const onContentReset = (): void => { raw = ""; io.onContentReset(); };
 
-    const r = await d.llm.complete({ messages }, { onToken, onReasoning: (t) => { io.onReasoning(t); }, onContentReset, signal });
+    const r = await llm.complete({ messages: sent }, { onToken, onReasoning: (t) => { io.onReasoning(t); }, onContentReset, signal });
     // Abgebrochen heißt abgebrochen, auch wenn das Ergebnis noch „ok“ ankam; ein abgeschnittenes JSON ist nie eine Teilantwort.
     const read = readLlmResult(r, { signal, streamed: raw, truncated: "error" });
-    const hint = (): string => failureHint(model, kind, undefined, { family: d.llm.source().family });
+    const hint = (): string => failureHint(model, kind, isGltfTarget(target) ? [] : undefined, { family: llm.source().family });
 
     if (!read.ok) {
       if (read.kind === "aborted") return { ok: false, kind: "aborted" };
@@ -113,20 +162,17 @@ export function createShapesRun(d: ShapesRunDeps): (call: HostRunCall<PanelState
       return { ok: false, kind: "error", message: read.detail };
     }
     const content = read.content;
-    const made = kind === "create" ? readCreate(content) : readRefine(content, base ?? "");
+    const made = kind === "create" ? readCreate(content)
+      : isGltfTarget(target) ? readEdits(content, base ?? "", d.lockedPrefixes?.() ?? [])
+      : readRefine(content, base ?? "");
     // Der Rohtext bleibt im Antwortbereich stehen; keine Runde.
     if (!made.ok) return { ok: false, kind: "error", message: `${made.reason} ${hint()}` };
 
-    const at = Date.now();
-    const round: ShapesRound =
-      made.kind === "create"
-        ? { kind: "create", instruction, text: made.text, model, at }
-        : { kind: "refine", instruction, changes: made.changes, basedOn, text: made.text, diff: made.diff, model, at };
-    return {
-      ok: true,
-      session: { ...session, rounds: pushRound(session.rounds, round) },
-      message: made.kind === "create" ? PANEL_TEXTS.doneCreate : PANEL_TEXTS.done,
-    };
+    const start = kind === "refine" && session.rounds.rounds.length === 0 ? { ...session, startText: base } : session;
+    const art: ShapesArt = kind === "create" ? "create" : "prompt";
+    const added = addRound(shapesEngine, start, { art, instruction, basedOn: kind === "create" ? null : basedOn, body: made.body });
+    if ("problem" in added) return { ok: false, kind: "error", message: problemLines(added.problem).join("; ") };
+    return { ok: true, session: added, message: kind === "create" ? PANEL_TEXTS.doneCreate : PANEL_TEXTS.done };
   };
 }
 
@@ -166,6 +212,11 @@ export function shapesWays(
   return d.primary === "file" ? [file, block] : [block, file];
 }
 
+/** glTF/GLB: ein eigener Weg, der nur `name.edit.*` schreibt (`gltf-prompt-accept.ts`), nie über den Textschreiber des Rahmens. */
+export function gltfWays(apply: () => Promise<void>): PromptPanelAnyWay<PanelState>[] {
+  return [{ id: "apply", label: PANEL_TEXTS.accept, apply }];
+}
+
 // ---- Die Ansicht ------------------------------------------------------------------------------
 
 export interface PromptPanelDeps extends HostBaseDeps {
@@ -176,17 +227,26 @@ export interface PromptPanelDeps extends HostBaseDeps {
   /** Aktueller Text des Ziels; `null` = das Modell ist weg (oder Ziel `new`/`other`). */
   readTargetText(t: PanelTarget): Promise<string | null>;
   openSettings(): void;
+  /** Der Auftrags-Verlauf (`createShapesHistory(…).step`). */
+  history?: PromptPanelKitDeps["history"];
+  /** Die Bildwahl (`createPromptImages(…).step`). */
+  images?: PromptPanelKitDeps["images"];
   /** Der Kit-`AcceptEnv` ohne Einstellung und Wahl (der Rahmen fragt nicht, beide Wege sind Knöpfe). */
   accept: Omit<AcceptEnv, "settings" | "choose">;
   /** Welcher Weg beim neuen Ziel der Hauptknopf ist (Einstellung `acceptAs`; ein gespeichertes `"ask"` gilt als `"block"`). */
   primaryWay: () => "block" | "file";
   /** Kennung des Plugins für den Schnappschuss (`file-snapshot`). */
   pluginId: string;
+  /** Lesen und Schreiben der glTF-Dateien (derselbe wie im Bearbeitungsmodus). */
+  editIo?: EditIo;
+  /** `false` nach dem Entladen des Plugins. */
+  alive?: () => boolean;
 }
 
 export class PromptPanelView extends ItemView {
   private panel: PromptPanel | null = null;
   private previewHost: ViewerHost | null = null;
+  private gltfReview: ChangeReviewHook | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -230,6 +290,11 @@ export class PromptPanelView extends ItemView {
     this.panel?.refreshAccept();
   }
 
+  /** Öffnet die vergangenen Aufträge (`false`: der Verlauf ist aus oder das Fenster steht noch nicht). */
+  openHistory(): boolean {
+    return this.panel?.openHistory() ?? false;
+  }
+
   async onOpen(): Promise<void> {
     this.panel?.destroy();
     this.panel = buildPromptPanel<ShapesRound, PanelState>(
@@ -244,6 +309,10 @@ export class PromptPanelView extends ItemView {
         openSettings: () => { this.deps.openSettings(); },
         pluginId: this.deps.pluginId,
         accept: this.deps.accept,
+        ...(this.deps.history === undefined ? {} : { history: this.deps.history }),
+        ...(this.deps.images === undefined ? {} : { images: this.deps.images }),
+        // Jeder Vorschlag wird geprüft, bevor er etwas überschreibt. Keine Wahl „in der Notiz“: überschrieben werden nur Codeblöcke und Dateien.
+        changeReview: changeReviewStep({ mode: () => CHANGE_REVIEW_DEFAULT }),
         strings: promptPanelStrings(),
       },
       this.slots(),
@@ -259,6 +328,37 @@ export class PromptPanelView extends ItemView {
       panel.destroy();
     }
     this.disposePreview();
+  }
+
+  /** Übernehmen für glTF/GLB über den Halter: sperrt wie jeder Weg und leert die Runden nur nach Erfolg. */
+  private async applyGltf(): Promise<void> {
+    const io = this.deps.editIo;
+    if (io === undefined) return;
+    const kit = resolveAcceptStrings({ lang: getLang() === "de" ? "de" : "en" });
+    // Ein Haken je Fenster: er merkt sich die Entscheidungen, wenn derselbe Vorschlag erneut geprüft wird.
+    this.gltfReview ??= createChangeReviewHook(this.app, { mode: () => CHANGE_REVIEW_DEFAULT, strings: { lang: getLang() } });
+    const review = this.gltfReview;
+    await this.deps.host.accept((s) => acceptGltfEdits({
+      io,
+      lockedPrefixes: () => parseLockedPrefixes(this.deps.settings().lockedNodePrefixes),
+      snapshot: (path, content) => snapshotModel(this.app, this.deps.pluginId, path, content),
+      alive: this.deps.alive,
+      review,
+      strings: { reviewCancelled: kit.reviewCancelled ?? "", reviewRevise: kit.reviewRevise ?? "" },
+      onFeedback: (feedback, action) => { this.keepFeedback(feedback, action); },
+    }, s));
+  }
+
+  /** Kommentare aus dem Prüf-Dialog gehen ins Auftragsfeld (die nächste Runde), wie bei den Wegen des Kit-Rahmens. */
+  private keepFeedback(feedback: ChangeFeedback[], action: "cancel" | "revise"): void {
+    if (feedback.length === 0 || (action === "cancel" && !feedback.some((f) => f.comment !== undefined))) return;
+    const block = changeFeedbackText(feedback, { lang: getLang() });
+    const draft = this.deps.host.live().draft.trimEnd();
+    if (draft.endsWith(block)) return;
+    const next = draft === "" ? block : `${draft}\n\n${block}`;
+    this.deps.host.setDraft(next);
+    const input = this.contentEl.querySelector?.<HTMLTextAreaElement>("textarea.okit-prompt-panel-input");
+    if (input) input.value = next;
   }
 
   private disposePreview(): void {
@@ -278,21 +378,38 @@ export class PromptPanelView extends ItemView {
         const parts = buildBox(host, { height: 260 });
         const viewer = new ViewerHost(parts.stage, parts.message, { ...this.deps, managed: false });
         this.previewHost = viewer;
-        await viewer.render({ provideBytes: async () => encode(text), format: "shapes", inspectContainer: false, label: "preview" });
+        const target = this.deps.host.session().target;
+        if (target.kind === "file" && isGltfTarget(target)) {
+          await viewer.render({
+            // Bei GLB steckt die Geometrie neben dem JSON: die Vorschau nimmt den Container der Grundlage mit dem JSON der Runde.
+            provideBytes: async () => {
+              const source = this.deps.editIo === undefined ? null : await readGltfSource(this.deps.editIo, target.path);
+              return source?.bytes ? withGlbJson(source.bytes, text) : encode(text);
+            },
+            format: "gltf", inspectContainer: false, label: "preview",
+            resources: createResourceResolver(this.app, target.path, () => this.deps.settings().allowExternalResources),
+          });
+        } else await viewer.render({ provideBytes: async () => encode(text), format: "shapes", inspectContainer: false, label: "preview" });
         // Eine neuere Vorschau hat inzwischen übernommen und diese schon abgebaut; ist das Fenster zu, gibt dieses Zeichnen den Viewport zurück.
         if (!ctx.current() && this.previewHost === viewer) this.disposePreview();
       },
-      renderChanges: (host, round) => {
-        if (round === null || round.kind !== "refine" || round.diff.length === 0) return;
-        host.createDiv({ cls: "tdcb-prompt-diff-heading", text: PANEL_TEXTS.diffHeading });
-        const list = host.createEl("ul", { cls: "tdcb-prompt-diff" });
-        for (const line of round.diff) list.createEl("li", { text: line });
+      renderChanges: (host, round, session, ctx) => { renderChangeList(host, round, session, ctx, commentDialog(this.app)); },
+      // Die Fußzeile des Rahmens zeigt die Stände des Originals; geschrieben wird `name.edit.*`, dessen Stände hier erreichbar sind.
+      renderControls: (host) => {
+        const target = this.deps.host.session().target;
+        const edit = target.kind === "file" && isGltfTarget(target) ? editTargetPath(target.path) : null;
+        if (!edit) return;
+        const { path, ...options } = modelBrowserOptions(this.deps.pluginId, edit.path);
+        buildSnapshotBrowserButton(host, this.app, { ...options, path: () => path });
       },
-      roundLabel: (round, index) => `${index + 1}. ${round.instruction}`,
-      roundMeta: (round) => (round.kind === "refine" ? PANEL_TEXTS.roundChanges(round.diff.length) : PANEL_TEXTS.roundNew),
-      roundText: (round) => round.text,
-      quality: (model, task) => qualityLine(model, task, undefined, { family: family() }),
-      acceptWays: (session) => shapesWays(session, { primary: this.deps.primaryWay(), lastEditor: this.deps.accept.lastEditor, app: this.app }),
+      roundLabel: (round) => round.instruction,
+      roundMeta: (round) => (round.body.form === "list" ? PANEL_TEXTS.roundChanges(round.body.entries.length) : PANEL_TEXTS.roundNew),
+      roundText: (round) => round.result,
+      // Für den glTF-Prompt gibt es keine Messung: keine Zeile, statt der Zahlen des `shapes`-Verfeinerns.
+      quality: (model, task) => (isGltfTarget(this.deps.host.session().target) ? { measured: false, text: "" } : qualityLine(model, task, undefined, { family: family() })),
+      acceptWays: (session) => isGltfTarget(session.target)
+        ? gltfWays(() => this.applyGltf())
+        : shapesWays(session, { primary: this.deps.primaryWay(), lastEditor: this.deps.accept.lastEditor, app: this.app }),
       dispose: () => { this.disposePreview(); },
     };
   }

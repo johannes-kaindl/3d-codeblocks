@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/core/gltf-cameras.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/core/gltf-cameras.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { t } from "../strings";
 // Kameras, die in der Datei selbst stehen, ueber ihren Namen ansprechbar machen.
 // Pure: kein obsidian-, kein three-Import.

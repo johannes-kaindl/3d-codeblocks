@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/three-d-codeblocks/obsidian/viewer-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/viewer-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Gemeinsamer Render-Kern aller vier Wege (Codeblock, gltf-Block, Embed, FileView).
 //
 // Aus einer Byte-Quelle + Format wird in `stage` ein Viewport — mit Fehlerbehandlung,
@@ -8,6 +8,7 @@
 //
 // `loadModel`/`readColors`/`factory` kommen als Dependency herein, damit der Kern ohne
 // echtes three.js/WebGL testbar bleibt.
+import { setIcon } from "obsidian";
 import type { ActiveViewport, ViewportController } from "../core/active-viewport";
 import type { EditRigLike } from "../core/edit-session";
 import { detectFormat, type ModelFormat } from "../core/format";
@@ -30,7 +31,12 @@ import { errorMessage } from "../../../kit/error-message";
 import { makeActivatable } from "../../../kit-obsidian/activatable";
 
 export interface ViewportLike {
-  setModel(object: unknown): void;
+  setModel(object: unknown, animations?: readonly unknown[]): void;
+  /** Animationen (optional wie `createEditRig`): abgespielt wird nur auf Befehl. */
+  animationNames?(): string[];
+  isAnimationPlaying?(): boolean;
+  setAnimationPlaying?(on: boolean): void;
+  selectAnimation?(index: number): void;
   setView(spec: ViewSpec | null): void;
   /** Eine in der Datei definierte Kamera exakt anfahren. `unknown` wie `setModel`:
       diese Schicht kennt three nicht. */
@@ -60,6 +66,7 @@ export interface ViewportCreateOptions {
   modelLights: ModelLightsMode;
   onContextLost: () => void;
   onInteract: () => void;
+  onAnimating?: () => void;
 }
 
 export interface ViewportFactory {
@@ -71,6 +78,8 @@ export interface ContextBudget {
   register(id: string, release: () => void): void;
   touch(id: string): void;
   unregister(id: string): void;
+  /** Wie `touch`, ohne den Weg aktiv zu setzen (eine laufende Animation darf die Sidebar nicht an sich ziehen). */
+  keepAlive?(id: string): void;
 }
 
 /** Budget-Wrapper, den alle vier Wege (Block, gltf-Block, Embed, FileView) brauchen:
@@ -87,6 +96,7 @@ export function wrapBudgetWithActive(
   return {
     register: (id, release) => budget.register(id, release),
     unregister: (id) => budget.unregister(id),
+    keepAlive: (id) => budget.touch(id),
     touch: (id) => {
       active.set(controller);
       budget.touch(id);
@@ -104,8 +114,10 @@ export interface HostBaseDeps {
     format: ModelFormat,
     materialColor: string,
     resolveUrl?: (uri: string) => string,
-  ): Promise<{ object: unknown; cameras: readonly FileCameraInfo[] }>;
+  ): Promise<{ object: unknown; cameras: readonly FileCameraInfo[]; animations?: readonly unknown[] }>;
   readColors(el: HTMLElement): SceneColors;
+  /** Ein neuer Viewport ersetzt den bisherigen (neuer Stand, Neuladen nach Kontextverlust): Rigs am alten sind tot. */
+  onRemount?: () => void;
 }
 
 export interface ViewerHostDeps extends HostBaseDeps {
@@ -135,6 +147,8 @@ export class ViewerHost {
   private posterUrl: string | null = null;
   private source: RenderSource | null = null;
   private disposed = false;
+  /** Laufnummer je `render`: ein späteres Ende eines früheren Laufs ändert nichts mehr. */
+  private run = 0;
   // Hat der Nutzer dieses Modell per Klick aufs Standbild angefordert? `mount` sieht
   // sonst nicht, WARUM es rendert, und schickt den Klick im `on-click`-Modus sofort
   // wieder ins Standbild zurueck — dadurch war der Modus seit v0.1.0 unbenutzbar.
@@ -142,6 +156,7 @@ export class ViewerHost {
   // Edit-Modus laeuft: Poster-Degradierung aussetzen (weder LRU-Eviction noch
   // on-click-Erststart duerfen das Modell unter dem Editor wegziehen).
   private pinned = false;
+  private animationBar: HTMLElement | null = null;
 
   constructor(
     private readonly stage: HTMLElement,
@@ -158,6 +173,7 @@ export class ViewerHost {
   async render(source: RenderSource): Promise<void> {
     if (this.disposed) return;
     this.source = source;
+    const run = ++this.run;
 
     if (!this.deps.factory.isWebGLAvailable()) {
       this.show({ kind: "no-webgl" });
@@ -173,7 +189,7 @@ export class ViewerHost {
       this.failBeforeMount({ kind: "load-failed", detail: errorMessage(error) });
       return;
     }
-    if (this.disposed) return;
+    if (this.disposed || run !== this.run) return;
 
     // shapes ist Text: hier, an EINER Stelle, in glTF wandeln — so gilt es fuer Block,
     // Datei-Verweis, Embed und Dateiansicht gleich. `this.source` bleibt die Original-
@@ -245,6 +261,10 @@ export class ViewerHost {
   /** Im Edit-Modus: Poster-Degradierung aussetzen (LRU-Eviction UND on-click-Erststart). */
   pin(on: boolean): void {
     this.pinned = on;
+    // Im Edit-Modus keine Wiedergabe: Leiste weg, Animation aus.
+    if (on) this.viewport?.setAnimationPlaying?.(false);
+    this.animationBar?.toggleClass("tdcb-hidden", on);
+    if (!on) this.syncAnimationButton();
   }
 
   createEditRig(cb: EditRigCallbacks): EditRigLike | null {
@@ -269,7 +289,9 @@ export class ViewerHost {
     // im Edit-Modus per `pin(true)` genau ausgeschaltet, also ausgerechnet im
     // Regenerierungs-Loop, der am haeufigsten neu mountet. Fuer alle Aufrufer sicher:
     // `releaseViewport()` ist ein No-op ohne lebenden Viewport.
+    this.deps.onRemount?.();
     this.releaseViewport();
+    const run = this.run;
 
     const colors = this.deps.readColors(this.stage);
     const settings = this.deps.settings();
@@ -283,6 +305,7 @@ export class ViewerHost {
       modelLights: settings.modelLights,
       onContextLost: () => this.show({ kind: "context-lost" }),
       onInteract: () => this.deps.budget.touch(this.id),
+      onAnimating: () => this.deps.budget.keepAlive?.(this.id),
     });
     this.viewport = viewport;
     let cameraNotes: string[] = [];
@@ -295,13 +318,15 @@ export class ViewerHost {
         colors.material,
         source.resources?.resolve,
       );
-      if (this.disposed) {
-        this.releaseViewport();
+      // Überholt: der neuere Lauf hat diesen Viewport schon freigegeben oder zeigt seinen Fehler.
+      if (this.disposed || run !== this.run) {
+        if (this.viewport === viewport) this.releaseViewport();
         return;
       }
-      viewport.setModel(model.object);
+      viewport.setModel(model.object, model.animations);
       cameraNotes = applyView(viewport, source, model.cameras);
     } catch (error) {
+      if (run !== this.run) return;
       this.releaseViewport();
       this.show({ kind: "load-failed", detail: errorMessage(error) });
       return;
@@ -312,6 +337,7 @@ export class ViewerHost {
     // FileView (unmanaged): ein Modell im Pane, immer voll interaktiv.
     if (!this.deps.managed) {
       this.show({ kind: "ready", notes });
+      this.buildAnimationBar();
       return;
     }
 
@@ -325,6 +351,53 @@ export class ViewerHost {
 
     this.deps.budget.register(this.id, () => this.degradeToPoster());
     this.show({ kind: "ready", notes });
+    this.buildAnimationBar();
+  }
+
+  private playButton: HTMLElement | null = null;
+
+  /** Abspielen/Pause (und bei mehreren Spuren die Auswahl), unten links in der Bühne — alle vier Wege teilen den Host, die Toolbar
+   *  gibt es nicht überall. `stage.empty()` (Standbild, Neuladen) nimmt die Leiste mit, der nächste Mount baut sie neu. */
+  private buildAnimationBar(): void {
+    this.animationBar = null;
+    this.playButton = null;
+    const names = this.viewport?.animationNames?.() ?? [];
+    if (names.length === 0) return;
+    const bar = this.stage.createDiv({ cls: "tdcb-anim" });
+    this.animationBar = bar;
+    bar.toggleClass("tdcb-hidden", this.pinned);
+    const button = bar.createEl("button", { cls: "tdcb-toolbar-button" });
+    this.playButton = button;
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const viewport = this.viewport;
+      if (!viewport) return;
+      viewport.setAnimationPlaying?.(!(viewport.isAnimationPlaying?.() ?? false));
+      this.syncAnimationButton();
+      this.deps.budget.touch(this.id);
+    });
+    if (names.length > 1) {
+      const select = bar.createEl("select", { cls: "dropdown tdcb-anim-select" });
+      select.setAttribute("aria-label", t("act.animation"));
+      names.forEach((name, i) => select.createEl("option", { text: name, attr: { value: String(i) } }));
+      select.addEventListener("click", (event) => event.stopPropagation());
+      select.addEventListener("change", () => {
+        this.viewport?.selectAnimation?.(Number(select.value));
+        this.syncAnimationButton();
+      });
+    }
+    this.syncAnimationButton();
+  }
+
+  private syncAnimationButton(): void {
+    const button = this.playButton;
+    if (!button) return;
+    const playing = this.viewport?.isAnimationPlaying?.() ?? false;
+    const label = playing ? t("act.pauseAnimation") : t("act.playAnimation");
+    button.empty();
+    setIcon(button, playing ? "pause" : "play");
+    button.setAttribute("aria-label", label);
+    button.title = label;
   }
 
   private degradeToPoster(): void {
@@ -377,6 +450,9 @@ export class ViewerHost {
   }
 
   private releaseViewport(): void {
+    this.animationBar?.remove();
+    this.animationBar = null;
+    this.playButton = null;
     this.viewport?.dispose();
     this.viewport = null;
   }
