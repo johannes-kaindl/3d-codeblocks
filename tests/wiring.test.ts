@@ -22,10 +22,9 @@ describe("styles.css", () => {
     expect(css).toBe(buildStyles());
   });
   it("trägt jede *_CSS-Konstante der vendorten Bausteine wortgleich, ohne Einsetzungs-Rest", () => {
-    for (const dir of ["src/vendor/kit-obsidian", "src/vendor/kit-app/three-d-codeblocks"]) {
-      expect(findVendoredCss(dir).length).toBeGreaterThan(0);
-      expect(missingKitCss(dir, css)).toEqual([]);
-    }
+    // Ein Aufruf über ganz src/vendor: die App verkettet Konstanten der Kit-Bausteine, die Namen liegen im Nachbarordner.
+    expect(findVendoredCss("src/vendor").length).toBeGreaterThan(0);
+    expect(missingKitCss("src/vendor", css)).toEqual([]);
     expect(css).not.toContain("${");
   });
   it("die Knopfzeile der Seitenleiste bricht um (deutsche Beschriftungen laufen sonst rechts aus der Leiste)", () => {

@@ -78,13 +78,13 @@ describe("text and split view have a visible end", () => {
     expect(declarations(".tdcb-shapes-text .cm-editor")).not.toMatch(/(^|;)\s*height:\s*100%/);
   });
   it("the whole body ends in a line and clips its children", () => {
-    expect(has(".tdcb-shapes-body", /border-bottom:\s*var\(--divider-width\)/)).toBe(true);
-    expect(has(".tdcb-shapes-body", /overflow:\s*hidden/)).toBe(true);
+    expect(has(".tdcb-shapes-view .okit-sp-body", /border-bottom:\s*var\(--divider-width\)/)).toBe(true);
+    expect(has(".tdcb-shapes-view .okit-sp-body", /overflow:\s*hidden/)).toBe(true);
   });
   it("split: a divider line between editor and model, both halves bounded by the body height", () => {
-    expect(has(".tdcb-shapes-body.is-split .tdcb-shapes-text", /border-right:\s*var\(--divider-width\)\s+solid\s+var\(--divider-color\)/)).toBe(true);
-    expect(has(".tdcb-shapes-body.is-split .tdcb-shapes-text", /max-height:\s*100%/)).toBe(true);
-    expect(has(".tdcb-shapes-body.is-split .tdcb-shapes-model", /max-height:\s*100%/)).toBe(true);
+    expect(has('.tdcb-shapes-view .okit-sp-body[data-mode="split"] > .tdcb-shapes-text', /border-right:\s*var\(--divider-width\)\s+solid\s+var\(--divider-color\)/)).toBe(true);
+    expect(has(".okit-sp-source", /min-height:\s*0/)).toBe(true);
+    expect(has(".okit-sp-preview", /min-height:\s*0/)).toBe(true);
   });
 });
 

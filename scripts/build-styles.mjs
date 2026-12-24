@@ -30,15 +30,43 @@ const SOURCES = [
   ["src/vendor/kit-obsidian/request-section.ts", "REQUEST_SECTION_CSS"],
   ["src/vendor/kit-obsidian/thinking-control.ts", "THINKING_CONTROL_CSS"],
   ["src/vendor/kit-obsidian/model-bar.ts", "MODEL_BAR_CSS"],
+  ["src/vendor/kit-obsidian/confirm.ts", "MODAL_TITLE_CSS"],
+  ["src/vendor/kit-obsidian/setting-status.ts", "SETTING_STATUS_CSS"],
+  ["src/vendor/kit-obsidian/chat-archive-css.ts", "CHAT_ARCHIVE_CSS"],
+  ["src/vendor/kit-obsidian/prompt-history.ts", "PROMPT_HISTORY_CSS"],
+  ["src/vendor/kit-obsidian/prompt-images.ts", "PROMPT_IMAGES_CSS"],
+  ["src/vendor/kit-obsidian/sketch-modal.ts", "SKETCH_MODAL_CSS"],
+  ["src/vendor/kit-obsidian/sketch-surface.ts", "SKETCH_SURFACE_CSS"],
   ["src/vendor/kit-obsidian/setting-body-host.ts", "SETTING_BODY_HOST_CSS"],
 ];
 
+/** Wert einer CSS-Konstante samt Verkettung (`A + B + \`…\` + C`): Namen werden über die Importe der Datei aufgelöst. */
+function resolve(file, name, used) {
+  const src = readFileSync(join(ROOT, file), "utf8");
+  const head = new RegExp(`export const ${name}(?::\\s*string)? = `).exec(src);
+  if (!head) throw new Error(`${name} fehlt in ${file}`);
+  const part = /\s*(?:`([^`]*)`|([A-Z][A-Z0-9_]*))\s*(\+)?/y;
+  part.lastIndex = head.index + head[0].length;
+  let out = "";
+  for (;;) {
+    const m = part.exec(src);
+    if (!m) throw new Error(`${name} in ${file} ist nicht lesbar`);
+    if (m[1] !== undefined) out += m[1];
+    else {
+      const from = new RegExp(`import \\{[^}]*\\b${m[2]}\\b[^}]*\\} from "([^"]+)"`).exec(src);
+      if (!from) throw new Error(`Import von ${m[2]} fehlt in ${file}`);
+      used.add(m[2]);
+      out += resolve(join(dirname(file), `${from[1]}.ts`), m[2], used);
+    }
+    if (!m[3]) return out;
+  }
+}
+
 export function buildStyles() {
-  const blocks = SOURCES.map(([file, name]) => {
-    const m = new RegExp(`export const ${name}(?::\\s*string)? = (?:[A-Z_]+ \\+ )*\`([^\`]*)\``).exec(readFileSync(join(ROOT, file), "utf8"));
-    if (!m) throw new Error(`${name} fehlt in ${file}`);
-    return `/* ── ${name} (${file}) ── */\n${m[1].trim()}`;
-  });
+  const inlined = new Set();
+  const resolved = SOURCES.map(([file, name]) => ({ file, name, css: resolve(file, name, inlined) }));
+  // Was schon in einer Verkettung steckt, steht nicht ein zweites Mal als eigener Block da.
+  const blocks = resolved.filter(({ name }) => !inlined.has(name)).map(({ file, name, css }) => `/* ── ${name} (${file}) ── */\n${css.trim()}`);
   return `/* Erzeugt von scripts/build-styles.mjs aus den vendorten CSS-Konstanten — nicht hier ändern, die Quelle liegt in obsidian-kit. Nur Theme-Variablen (UI-STANDARD §3). */\n\n${blocks.join("\n\n")}\n`;
 }
 
