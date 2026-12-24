@@ -4,6 +4,29 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Play the animations of glTF/GLB models with a button; nothing plays by itself.
+- GLSL shaders from a `shader` block or a `.glsl`/`.frag` file. They run only after a click, and a shader that is too expensive for the graphics card is shown as a still image with a notice.
+- Prompt panel: ask for a change to a glTF/GLB model (written to `<name>.edit.*`, never to the original), add an image or a sketch, accept, reject or comment on each part of a change, and reopen earlier requests.
+- Drag and scale the parts of a shapes model with handles.
+- A command turns a floor plan (an SVG block or `.svg` file) into a shapes model.
+- “Versions of this file” for `.shapes` files, and an embed can show the model, its text or both.
+- Command “Open sidebar”.
+
+### Changed
+
+- Suggestions from the prompt panel are shown for review before they overwrite a file.
+
+### Fixed
+
+- The file view saves when it closes, never writes into the file opened next, and keeps a byte order mark.
+
+### Security
+
+- Requests to a model server no longer follow a redirect to another address. Before, your text and the API key could be sent on to that address. A server entered as `http://` that redirects to `https://` is now refused: enter the `https://` address.
+- On phones and tablets, a server that needs an API key must now allow CORS. Without a key nothing changes there.
+
 ## [0.21.2] — 2026-12-23
 
 ### Fixed
