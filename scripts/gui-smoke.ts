@@ -1329,7 +1329,7 @@ async function sectionBasics(cdp: Cdp, model: string): Promise<void> {
     ${SAMPLER}
     ${waitFor(
       `
-      const canvas = document.querySelector(".tdcb-block canvas");
+      const canvas = [...document.querySelectorAll(".tdcb-block canvas")].find((x) => x.getClientRects().length);
       if (!canvas || canvas.clientWidth === 0) return 0;
       const stats = sample(canvas);
       if (!stats || stats.colors < 3) return 0;
@@ -1371,7 +1371,7 @@ async function sectionBasics(cdp: Cdp, model: string): Promise<void> {
     const wake = ${dragCanvas(`document.querySelector(".tdcb-block canvas")`, 0, 0)};
     ${SETTLE_VIEW}
     const controller = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].active.get();
-    const canvas = document.querySelector(".tdcb-block canvas");
+    const canvas = [...document.querySelectorAll(".tdcb-block canvas")].find((x) => x.getClientRects().length);
     if (!controller || !canvas || !canvas.parentElement) return { error: "kein Controller/Canvas" };
     const stage = canvas.parentElement;
     // Erst das Layout beruhigen lassen: nach B6 (Split schliessen) waechst der Viewport noch; ein Zwang, der gegen eine wachsende
@@ -1464,7 +1464,7 @@ async function sectionBasics(cdp: Cdp, model: string): Promise<void> {
     error: string | null;
   }>(`
     const controller = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].active.get();
-    const canvas = document.querySelector(".tdcb-block canvas");
+    const canvas = [...document.querySelectorAll(".tdcb-block canvas")].find((x) => x.getClientRects().length);
     if (!controller || !canvas) return { before: null, after: null, error: "kein Controller/Canvas" };
     const before = controller.getView();
     const rect = canvas.getBoundingClientRect();
@@ -1497,7 +1497,7 @@ async function sectionBasics(cdp: Cdp, model: string): Promise<void> {
   }>(`
     ${SAMPLER}
     const controller = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].active.get();
-    const canvas = document.querySelector(".tdcb-block canvas");
+    const canvas = [...document.querySelectorAll(".tdcb-block canvas")].find((x) => x.getClientRects().length);
     if (!controller || !canvas) return { changed: false, view: "", error: "kein Controller/Canvas" };
     const beforeView = JSON.stringify(controller.getView());
     const before = sample(canvas);
@@ -1524,7 +1524,7 @@ async function sectionBasics(cdp: Cdp, model: string): Promise<void> {
   const reset = await cdp.evaluate<{ after: ViewValues | null; error: string | null }>(`
     ${SETTLE_VIEW}
     const controller = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].active.get();
-    const canvas = document.querySelector(".tdcb-block canvas");
+    const canvas = [...document.querySelectorAll(".tdcb-block canvas")].find((x) => x.getClientRects().length);
     if (!controller || !canvas) return { after: null, error: "kein Controller/Canvas" };
     const rect = canvas.getBoundingClientRect();
     canvas.dispatchEvent(new MouseEvent("dblclick", {
@@ -1565,7 +1565,7 @@ async function sectionBasics(cdp: Cdp, model: string): Promise<void> {
     afterCss: number;
     afterBuffer: number;
   }>(`
-    const canvas = document.querySelector(".tdcb-block canvas");
+    const canvas = [...document.querySelectorAll(".tdcb-block canvas")].find((x) => x.getClientRects().length);
     const beforeCss = canvas.clientWidth;
     const beforeBuffer = canvas.width;
     const file = app.vault.getAbstractFileByPath(${JSON.stringify(SMOKE_NOTE_BASIS)});
@@ -1635,7 +1635,7 @@ async function sectionBasics(cdp: Cdp, model: string): Promise<void> {
     light: [number, number, number] | null;
   }>(`
     ${SAMPLER}
-    const canvas = document.querySelector(".tdcb-block canvas");
+    const canvas = [...document.querySelectorAll(".tdcb-block canvas")].find((x) => x.getClientRects().length);
     const body = document.body;
     const wasDark = body.classList.contains("theme-dark");
     const apply = async (dark) => {
@@ -1937,7 +1937,7 @@ async function sectionBasics(cdp: Cdp, model: string): Promise<void> {
       cdp,
       `
         ${SAMPLER}
-        const canvas = document.querySelector(".tdcb-block canvas");
+        const canvas = [...document.querySelectorAll(".tdcb-block canvas")].find((x) => x.getClientRects().length);
         const stats = canvas ? sample(canvas) : null;
         // Schwelle 2 % statt 5 %: das Oktaeder fuellt nur einen Teil des Bildes, und der Anteil
         // sinkt mit der Canvas-Breite (Fenster 1024 px: 7 %, 1500 px: 4 %). Bei 5 % meldete B16
@@ -2868,7 +2868,7 @@ const SELECTION_SWEEP = `
    *  Renderer — 'position.clone()' liefert einen Vector3, 'localToWorld' und 'project'
    *  sind Methoden auf vorhandenen Objekten. */
   const clickNodeNamed = async (wanted) => {
-    const canvas = document.querySelector(".tdcb-block canvas");
+    const canvas = [...document.querySelectorAll(".tdcb-block canvas")].find((x) => x.getClientRects().length);
     const controller = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].active.get();
     // Den Viewport STRUKTURELL suchen, nicht ueber einen festen Pfad: 'active.get()'
     // liefert je nach Kontext einen anderen Controller (Block, Datei-Ansicht, Embed),
@@ -2910,7 +2910,7 @@ const SELECTION_SWEEP = `
   };
 
   const sweepSelection = async () => {
-    const canvas = document.querySelector(".tdcb-block canvas");
+    const canvas = [...document.querySelectorAll(".tdcb-block canvas")].find((x) => x.getClientRects().length);
     if (!canvas) return { names: [], clicks: 0 };
     await spreadForSweep();
     const rect = canvas.getBoundingClientRect();
@@ -2937,7 +2937,7 @@ const SELECTION_SWEEP = `
    *  natuerlich Zahlen stehen — gemessen 2026-08-14: der Wiedereinstieg meldete
    *  [5,2,-10] fuer einen Knoten, der nie bewegt worden war. */
   const selectNodeNamed = async (wanted) => {
-    const canvas = document.querySelector(".tdcb-block canvas");
+    const canvas = [...document.querySelectorAll(".tdcb-block canvas")].find((x) => x.getClientRects().length);
     if (!canvas) return null;
     await spreadForSweep();
     const rect = canvas.getBoundingClientRect();
@@ -2955,7 +2955,7 @@ const SELECTION_SWEEP = `
   };
 
   const selectAnyNode = async () => {
-    const canvas = document.querySelector(".tdcb-block canvas");
+    const canvas = [...document.querySelectorAll(".tdcb-block canvas")].find((x) => x.getClientRects().length);
     if (!canvas) return null;
     await spreadForSweep();
     const rect = canvas.getBoundingClientRect();
@@ -3061,7 +3061,7 @@ async function sectionEditMode(cdp: Cdp, model: string): Promise<void> {
   const awake = await pollUntil(
     cdp,
     `
-      const canvas = document.querySelector(".tdcb-block canvas");
+      const canvas = [...document.querySelectorAll(".tdcb-block canvas")].find((x) => x.getClientRects().length);
       if (!canvas) return 0;
       const rect = canvas.getBoundingClientRect();
       const opts = {
@@ -7046,6 +7046,193 @@ async function sectionClaude(cdp: Cdp, _model: string): Promise<void> {
   }
 }
 
+// --- Abschnitt: Welle 50 — teurer Shader, .shapes-Embed, Grundriss (`--section w50extra`) -----------------
+const X_IDS = ["X1", "X2", "X3", "X4", "X5", "X6", "X7"] as const;
+const X_TITEL: Record<(typeof X_IDS)[number], string> = {
+  X1: "Teurer Shader (Software-GPU): Standbild mit Hinweis (EN), kein Abspielen",
+  X2: "Leichter Shader spielt: Canvas mit Steuerleiste, kein Hinweis",
+  X3: "Teurer Shader: Hinweis auf Deutsch",
+  X4: ".shapes-Embed: Modell, Text, Geteilt und Knopf zum Öffnen der Datei",
+  X5: "Grundriss als 3D-Modell aus einer .svg-Datei: neue .shapes-Datei",
+  X6: "Grundriss als 3D-Modell aus einem svg-Block unter dem Cursor",
+  X7: "Zweiter Lauf legt eine zweite Datei an, die erste bleibt",
+};
+
+async function sectionW50Extra(cdp: Cdp, _model: string): Promise<void> {
+  const rec = (id: (typeof X_IDS)[number], passed: boolean, detail: string): void => record(`${id}. ${X_TITEL[id]}`, passed, detail);
+  const nothing = (id: (typeof X_IDS)[number], reason: string): void => nothingMeasured(`${id}. ${X_TITEL[id]}`, reason);
+  const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+  const shotDir = process.env.SMOKE_SHOT_DIR;
+  const bild = async (name: string): Promise<void> => {
+    if (!shotDir) return;
+    const { capture } = await import("../../../tools/obsidian-cdp/shot.js");
+    writeFileSync(join(shotDir, `${name}.png`), await capture(cdp));
+  };
+  const P = `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]`;
+  await closeExtraLeaves(cdp);
+
+  const open = async (path: string, body: string, mode: "preview" | "source"): Promise<void> => {
+    createdNotes.add(path);
+    await cdp.evaluate(`
+      const path = ${JSON.stringify(path)}, body = ${JSON.stringify(body)};
+      const f = app.vault.getAbstractFileByPath(path);
+      if (f) await app.vault.modify(f, body); else await app.vault.create(path, body);
+      const old = app.workspace.getLeavesOfType("markdown");
+      const leaf = app.workspace.getLeaf("tab");
+      await leaf.openFile(app.vault.getAbstractFileByPath(path), { state: { mode: ${JSON.stringify(mode)} } });
+      for (const l of old) l.detach();
+      app.workspace.setActiveLeaf(leaf, { focus: true });
+      return true;
+    `);
+    await pause(1500);
+  };
+
+  // --- X1–X3. Shader. Die teure Last läuft NUR auf SwiftShader: auf echter GPU kann sie alle Fenster mitreißen. ---
+  const renderer = await cdp.evaluate<string>(`
+    const gl = document.createElement("canvas").getContext("webgl2");
+    if (!gl) return "";
+    const e = gl.getExtension("WEBGL_debug_renderer_info");
+    const r = String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return r;
+  `);
+  const software = /swiftshader|llvmpipe/i.test(renderer);
+  const fence = (code: string): string => ["```shader", code, "```", ""].join("\n");
+  const schwer = (k: number): string => `void mainImage(out vec4 c, in vec2 p) { float a = p.x * 0.001 + float(${k}); for (int i = 0; i < 20000; i++) { a = sin(a * 1.7 + p.y) + cos(a); } c = vec4(0.9, 0.3 + 0.0001 * a, 0.1, 1.0); }`;
+  const starte = async (): Promise<boolean> => cdp.evaluate<boolean>(`
+    const b = [...document.querySelectorAll(".markdown-preview-view .tdcb-message button, .markdown-preview-view .tdcb-block button")].find((x) => /Run shader|Shader ausführen/.test(x.textContent || ""));
+    if (b) b.click();
+    return !!b;
+  `);
+  interface SZ { hint: string | null; poster: boolean; canvas: boolean; leiste: boolean; text: string }
+  const zustand = (): Promise<SZ> => cdp.evaluate<SZ>(`
+    const r = document.querySelector(".workspace-leaf-content[data-type='markdown'] .markdown-preview-view");
+    const h = r?.querySelector(".tdcb-hint");
+    return { hint: h ? h.textContent.trim() : null, poster: !!r?.querySelector("img.tdcb-poster"), canvas: !!r?.querySelector(".tdcb-shader-canvas"), leiste: !!r?.querySelector(".tdcb-anim"), text: (r?.querySelector(".tdcb-message")?.textContent ?? "").trim().slice(0, 120) };
+  `);
+  const laufeShader = async (name: string, code: string, warte: number): Promise<SZ & { geklickt: boolean }> => {
+    await open(name, fence(code), "preview");
+    const geklickt = await starte();
+    await pause(warte);
+    return { ...(await zustand()), geklickt };
+  };
+
+  const leicht = await laufeShader("_tdcb-w50x-leicht.md", "void mainImage(out vec4 c, in vec2 p) { c = vec4(p / iResolution.xy, 0.5 + 0.5 * sin(iTime), 1.0); }", 2500);
+  await bild("w50x-shader-leicht");
+  rec("X2", leicht.geklickt && leicht.canvas && leicht.leiste && !leicht.hint, `${JSON.stringify(leicht)} · Renderer ${renderer}`);
+
+  if (!software) {
+    nothing("X1", `kein Software-Renderer (${renderer || "kein WebGL 2"}): die teure Last wird nicht gefahren`);
+    nothing("X3", `kein Software-Renderer (${renderer || "kein WebGL 2"}): die teure Last wird nicht gefahren`);
+  } else {
+    const en = await laufeShader("_tdcb-w50x-schwer.md", schwer(1), 12_000);
+    await bild("w50x-shader-teuer-en");
+    rec("X1", en.geklickt && /Not played/.test(en.hint ?? "") && !en.canvas && !en.leiste && en.poster, JSON.stringify(en));
+    const sprache0 = await cdp.evaluate<string | null>(`return window.localStorage.getItem("language");`);
+    const neuLaden = (lang: string | null): Promise<boolean> => cdp.evaluate<boolean>(`
+      ${lang === null ? `window.localStorage.removeItem("language");` : `window.localStorage.setItem("language", ${JSON.stringify(lang)});`}
+      await app.plugins.disablePlugin(${JSON.stringify(PLUGIN_ID)}); await app.plugins.enablePlugin(${JSON.stringify(PLUGIN_ID)});
+      return true;
+    `);
+    await closeExtraLeaves(cdp);
+    await neuLaden("de");
+    const de = await laufeShader("_tdcb-w50x-schwer-de.md", schwer(2), 12_000);
+    await bild("w50x-shader-teuer-de");
+    rec("X3", /Nicht abgespielt/.test(de.hint ?? ""), JSON.stringify(de));
+    await neuLaden(sprache0);
+  }
+
+  // --- X4. .shapes-Embed -------------------------------------------------------------------------------
+  const shapes = `${SHAPES_TABLE}\n`;
+  await cdp.evaluate(`
+    const p = "_tdcb-w50x.shapes"; const f = app.vault.getAbstractFileByPath(p);
+    if (f) await app.vault.modify(f, ${JSON.stringify(shapes)}); else await app.vault.create(p, ${JSON.stringify(shapes)});
+    return true;
+  `);
+  createdNotes.add("_tdcb-w50x.shapes");
+  await open("_tdcb-w50x-embed.md", "![[_tdcb-w50x.shapes]]\n", "preview");
+  await pause(2000);
+  interface EZ { knoepfe: string[]; modell: boolean; text: boolean; split: boolean; inhalt: string; h: number[] }
+  const embed = (): Promise<EZ> => cdp.evaluate<EZ>(`
+    const bar = document.querySelector(".markdown-preview-view .tdcb-embed-bar"); const root = bar?.parentElement;
+    const sichtbar = (e) => !!e && e.getClientRects().length > 0 && e.getBoundingClientRect().height > 0;
+    const v = root?.querySelector(".tdcb-viewport"); const t = root?.querySelector(".tdcb-embed-text");
+    return { knoepfe: bar ? [...bar.querySelectorAll("button")].map((b) => b.textContent.trim()) : [], modell: sichtbar(v), text: sichtbar(t), split: !!root?.classList.contains("tdcb-split"), inhalt: (t?.textContent ?? "").slice(0, 60), h: [v?.getBoundingClientRect().height ?? 0, t?.getBoundingClientRect().height ?? 0].map(Math.round) };
+  `);
+  const waehle = async (label: string): Promise<EZ> => {
+    await cdp.evaluate(`const b = [...document.querySelectorAll(".markdown-preview-view .tdcb-embed-bar button")].find((x) => x.textContent.trim() === ${JSON.stringify(label)}); b?.click(); return !!b;`);
+    await pause(800);
+    await bild(`w50x-embed-${label.replace(/\W+/g, "-")}`);
+    return embed();
+  };
+  const start = await embed();
+  const alsText = await waehle("Text");
+  const geteilt = await waehle("Split");
+  const modell = await waehle("Model");
+  const oeffnen = start.knoepfe.filter((k) => !["Model", "Text", "Split"].includes(k));
+  const knopf = oeffnen.at(-1) ?? "";
+  await cdp.evaluate(`const b = [...document.querySelectorAll(".markdown-preview-view .tdcb-embed-bar button")].find((x) => x.textContent.trim() === ${JSON.stringify(knopf)}); b?.click(); return true;`);
+  await pause(1500);
+  const aktiv = await cdp.evaluate<string>(`return app.workspace.getActiveFile()?.path ?? "";`);
+  await bild("w50x-embed-bearbeiten");
+  rec("X4", start.knoepfe.length === 5 && start.modell && !start.text && !alsText.modell && alsText.text && alsText.inhalt.includes("box ") && geteilt.modell && geteilt.text && geteilt.split && modell.modell && !modell.text && aktiv === "_tdcb-w50x.shapes",
+    `Start ${JSON.stringify(start.knoepfe)} m${start.modell}/t${start.text} · Text m${alsText.modell}/t${alsText.text} „${alsText.inhalt.slice(0, 25)}“ · Geteilt m${geteilt.modell}/t${geteilt.text} Höhen ${geteilt.h.join("/")} · Modell t${modell.text} · „${knopf}“ → ${aktiv}`);
+
+  // --- X5–X7. Grundriss --------------------------------------------------------------------------------
+  await closeExtraLeaves(cdp);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+  <line id="wand-nord" x1="0" y1="0" x2="400" y2="0" stroke="black" stroke-width="12"/>
+  <line id="wand-ost" x1="400" y1="0" x2="400" y2="300" stroke="black" stroke-width="12"/>
+  <rect id="wand-sued" x="0" y="290" width="400" height="12"/>
+</svg>`;
+  await cdp.evaluate(`
+    const p = "_tdcb-w50x-plan.svg"; const f = app.vault.getAbstractFileByPath(p);
+    if (f) await app.vault.modify(f, ${JSON.stringify(svg)}); else await app.vault.create(p, ${JSON.stringify(svg)});
+    return true;
+  `);
+  createdNotes.add("_tdcb-w50x-plan.svg");
+  const shapeFiles = (): Promise<string[]> => cdp.evaluate<string[]>(`return app.vault.getFiles().filter((f) => f.extension === "shapes").map((f) => f.path).sort();`);
+  const befehl = (): Promise<boolean> => cdp.evaluate<boolean>(`return app.commands.executeCommandById(${JSON.stringify(PLUGIN_ID + ":floorplan-to-model")}) !== false;`);
+  const lies = (p: string): Promise<string> => cdp.evaluate<string>(`return await app.vault.adapter.read(${JSON.stringify(p)});`);
+  const vor = await shapeFiles();
+  await cdp.evaluate(`const l = app.workspace.getLeaf("tab"); await l.openFile(app.vault.getAbstractFileByPath("_tdcb-w50x-plan.svg")); app.workspace.setActiveLeaf(l, { focus: true }); return true;`);
+  await pause(1000);
+  const ran5 = await befehl();
+  await pause(2500);
+  const nach5 = await shapeFiles();
+  const neu5 = nach5.filter((p) => !vor.includes(p));
+  neu5.forEach((p) => createdNotes.add(p));
+  await bild("w50x-grundriss-datei");
+  const t5 = neu5[0] ? await lies(neu5[0]) : "";
+  rec("X5", ran5 && neu5.length === 1 && t5.split("\n").filter((l) => /^box/.test(l)).length === 3, `Befehl ${ran5} · neu ${JSON.stringify(neu5)} · ${JSON.stringify(t5.slice(0, 200))}`);
+
+  await closeExtraLeaves(cdp);
+  const note = ["Plan", "", "```svg", svg, "```", ""].join("\n");
+  await open("_tdcb-w50x-plan.md", note, "source");
+  const cursor = `const l = app.workspace.getLeavesOfType("markdown").find((x) => x.view.file?.path === "_tdcb-w50x-plan.md"); app.workspace.setActiveLeaf(l, { focus: true }); l.view.editor.setCursor({ line: 4, ch: 2 }); return true;`;
+  await cdp.evaluate(cursor);
+  await pause(500);
+  const vor6 = await shapeFiles();
+  const ran6 = await befehl();
+  await pause(2500);
+  const neu6 = (await shapeFiles()).filter((p) => !vor6.includes(p));
+  neu6.forEach((p) => createdNotes.add(p));
+  const t6 = neu6[0] ? await lies(neu6[0]) : "";
+  const noteNach = await lies("_tdcb-w50x-plan.md");
+  rec("X6", ran6 && neu6.length === 1 && t6.split("\n").filter((l) => /^box/.test(l)).length === 3 && noteNach === note, `neu ${JSON.stringify(neu6)} · Notiz unverändert ${noteNach === note}`);
+
+  await cdp.evaluate(cursor);
+  await pause(500);
+  const vor7 = await shapeFiles();
+  await befehl();
+  await pause(2500);
+  const nach7 = await shapeFiles();
+  const neu7 = nach7.filter((p) => !vor7.includes(p));
+  neu7.forEach((p) => createdNotes.add(p));
+  const erste = neu6[0] ? await lies(neu6[0]) : "";
+  rec("X7", neu7.length === 1 && neu7[0] !== neu6[0] && erste === t6, `zweite ${JSON.stringify(neu7)} · erste unverändert ${erste === t6}`);
+}
+
 // --- Abschnitt: Welle 50 — Anfasser für shapes und glTF per Prompt (`--section w50neu`) ----------
 // Braucht einen Plugin-Stand mit obsidian-kit >= 0.164.4 (Anfasser, glTF per Prompt). Ein älterer Stand zeigt weder den
 // Knopf noch den Weg und wird dann rot, nicht grün. glTF gegen den Ersatz-Endpunkt: er prüft die Verdrahtung, nicht das LLM.
@@ -7076,21 +7263,72 @@ async function w50Detach(cdp: Cdp): Promise<void> {
   await cdp.evaluate(`app.workspace.detachLeavesOfType(${JSON.stringify(CONTROLS_VIEW)}); await new Promise((r) => setTimeout(r, 400)); return true;`);
 }
 
+/** Alle Blätter der Hauptfläche schließen: eine offen gebliebene .shapes-Ansicht oder Notiz stünde im DOM vorn, und Knopf, Canvas und Bearbeitungsmodus würden an ihr gemessen. */
+async function w50Leer(cdp: Cdp): Promise<void> {
+  await w50Detach(cdp);
+  await cdp.evaluate(`const l = []; app.workspace.iterateRootLeaves((x) => l.push(x)); for (const x of l) x.detach(); await new Promise((r) => setTimeout(r, 500)); return true;`);
+}
+
 /** Knopf der Hover-Leiste am lebenden Viewport über sein `aria-label` klicken. */
 async function w50Tool(cdp: Cdp, label: string): Promise<boolean> {
+  // Nur sichtbare Elemente: die Editor-Ansicht desselben Blatts hält eine verborgene Kopie des Blocks im DOM.
+  await cdp.evaluate(`const p = [...document.querySelectorAll(".tdcb-play")].find((x) => x.getClientRects().length); if (p) { p.click(); await new Promise((r) => setTimeout(r, 1500)); } return !!p;`);
   return (await pollUntil<boolean>(cdp, `
-    const b = document.querySelector(".tdcb-block .tdcb-toolbar [aria-label=" + ${JSON.stringify(JSON.stringify(label))} + "]");
+    const b = [...document.querySelectorAll(".tdcb-block .tdcb-toolbar [aria-label=" + ${JSON.stringify(JSON.stringify(label))} + "]")].find((x) => x.closest(".tdcb-block").getClientRects().length);
     if (!b || b.disabled || b.getAttribute("aria-disabled") === "true") return null;
     b.click();
     return true;
   `, 15_000, 300)) === true;
 }
 
+/** Raster mit echter Maus (`Input.dispatchMouseEvent`) über die sichtbare Zeichenfläche. */
+async function w50RealSweep(cdp: Cdp): Promise<string | null> {
+  const r = await cdp.evaluate<{ x: number; y: number; w: number; h: number; oben: string } | null>(`
+    const c = [...document.querySelectorAll(".tdcb-block canvas")].find((x) => x.getClientRects().length);
+    if (!c) return null;
+    c.scrollIntoView({ block: "center" });
+    const r = c.getBoundingClientRect();
+    return { x: r.left, y: r.top, w: r.width, h: r.height, oben: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.className ?? "" };
+  `);
+  if (!r) return null;
+  console.log(`  (echte Maus: Fläche ${Math.round(r.w)}×${Math.round(r.h)} bei ${Math.round(r.x)},${Math.round(r.y)}; oberstes Element in der Mitte: ${String(r.oben)})`);
+  for (let ix = 2; ix <= 8; ix++) {
+    for (let iy = 2; iy <= 6; iy++) {
+      const at = { x: Math.round(r.x + (r.w * ix) / 10), y: Math.round(r.y + (r.h * iy) / 8), button: "left" as const, clickCount: 1 };
+      await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", ...at });
+      await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...at });
+      await new Promise((x) => setTimeout(x, 130));
+      const label = await cdp.evaluate<string>(`return document.querySelector(".tdcb-panel-edit-label")?.textContent?.trim() ?? "";`);
+      if (label) return label;
+    }
+  }
+  return null;
+}
+
 /** Sidebar öffnen, ein Teil anklicken, die erste Zahl (Lage X) um 0,5 erhöhen und speichern. */
 async function w50MoveAndSave(cdp: Cdp): Promise<{ name: string | null; saved: boolean; notice: string; grund: string }> {
   await cdp.evaluate(`await app.commands.executeCommandById(${JSON.stringify(`${PLUGIN_ID}:open-controls`)}); await new Promise((r) => setTimeout(r, 700)); return true;`);
-  const name = await cdp.evaluate<string | null>(`${SELECTION_SWEEP} return await selectAnyNode();`);
-  if (!name) return { name: null, saved: false, notice: "", grund: "kein Teil auswählbar" };
+  // Die Seitenleiste folgt dem zuletzt bedienten Modell: einmal in die Vorschau klicken.
+  await cdp.evaluate(`
+    const canvas = [...document.querySelectorAll(".tdcb-block canvas")].find((x) => x.getClientRects().length);
+    if (!canvas) return false;
+    const r = canvas.getBoundingClientRect();
+    const o = { clientX: r.left + 2, clientY: r.top + 2, bubbles: true, cancelable: true, pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, buttons: 1 };
+    canvas.dispatchEvent(new PointerEvent("pointerdown", o)); canvas.dispatchEvent(new PointerEvent("pointerup", { ...o, buttons: 0 }));
+    await new Promise((x) => setTimeout(x, 400));
+    return true;
+  `);
+  let name = await cdp.evaluate<string | null>(`${SELECTION_SWEEP} return await selectAnyNode();`);
+  if (!name) {
+    name = await w50RealSweep(cdp);
+    if (name) console.log("  (Auswahl erst mit echter Maus: " + name + ")");
+  }
+  if (!name && process.env.SMOKE_SHOT_DIR) {
+    const { capture } = await import("../../../tools/obsidian-cdp/shot.js");
+    writeFileSync(join(process.env.SMOKE_SHOT_DIR, "w50-keine-auswahl.png"), await capture(cdp));
+    console.log("  Zeichenfläche: " + await cdp.evaluate<string>(`return JSON.stringify([...document.querySelectorAll(".tdcb-block canvas")].map((c) => { const r = c.getBoundingClientRect(); return { r: [r.x, r.y, r.width, r.height].map(Math.round), rects: c.getClientRects().length, view: c.closest(".workspace-leaf-content")?.getAttribute("data-type"), mode: c.closest(".markdown-source-view") ? "editor" : c.closest(".markdown-preview-view") ? "lesen" : "?" }; }));`));
+  }
+  if (!name) return { name: null, saved: false, notice: "", grund: `kein Teil auswählbar · ${await cdp.evaluate<string>(`return JSON.stringify({ canvas: document.querySelectorAll(".tdcb-block canvas").length, editing: document.querySelectorAll(".tdcb-editing").length, zeilen: document.querySelectorAll(".tdcb-panel-edit-row").length, leiste: [...document.querySelectorAll(".tdcb-toolbar [aria-label]")].map((b) => b.getAttribute("aria-label")), panel: (document.querySelector(".workspace-leaf-content[data-type*='control']")?.textContent ?? "").slice(0, 200) });`)}` };
   await clearNotices(cdp);
   await cdp.evaluate(`
     const input = document.querySelector(".tdcb-panel-edit-row input");
@@ -7135,10 +7373,12 @@ async function sectionW50(cdp: Cdp, model: string): Promise<void> {
   await setSetting(cdp, "lockedNodePrefixes", "env__");
   await closeExtraLeaves(cdp);
   const editLabel = sprache("Edit model", "Modell bearbeiten");
+  // Neue Blätter öffnen gleich als Lesemodus: sonst rendert zuerst der Editor, sein verborgener Block steht im DOM vorn, und Knopf, Auswahl und Bearbeitungsmodus treffen ihn statt den sichtbaren.
+  const viewModeWar = await cdp.evaluate<string>(`const v = app.vault.getConfig("defaultViewMode") ?? "source"; app.vault.setConfig("defaultViewMode", "preview"); return v;`);
 
   try {
     // --- W1. Codeblock ------------------------------------------------------
-    await w50Detach(cdp);
+    await w50Leer(cdp);
     const blockBody = ppBlockNote("GUI-Smoke W50 Codeblock");
     if ((await ppOpenBlockNote(cdp, W50_NOTE_BLOCK, blockBody)) === null) nothing("W1", "Block-Notiz rendert nicht");
     else if (!(await w50Tool(cdp, editLabel))) rec("W1", false, `kein bedienbarer Knopf „${editLabel}“ am Block`);
@@ -7149,7 +7389,7 @@ async function sectionW50(cdp: Cdp, model: string): Promise<void> {
     }
 
     // --- W2. .shapes-Datei --------------------------------------------------
-    await w50Detach(cdp);
+    await w50Leer(cdp);
     createdNotes.add(W50_SHAPES);
     await cdp.evaluate(`
       const path = ${JSON.stringify(W50_SHAPES)};
@@ -7163,7 +7403,7 @@ async function sectionW50(cdp: Cdp, model: string): Promise<void> {
     else {
       // Die Seitenleiste folgt dem zuletzt bedienten Modell: einmal in die Vorschau klicken.
       await cdp.evaluate(`
-        const canvas = document.querySelector(".tdcb-block canvas");
+        const canvas = [...document.querySelectorAll(".tdcb-block canvas")].find((x) => x.getClientRects().length);
         if (!canvas) return false;
         const rect = canvas.getBoundingClientRect();
         const opts = { clientX: rect.left + 2, clientY: rect.top + 2, bubbles: true, cancelable: true, pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, buttons: 1 };
@@ -7186,7 +7426,7 @@ async function sectionW50(cdp: Cdp, model: string): Promise<void> {
     ];
     const meldung = sprache("quote, callout or list", "Zitat, Callout oder einer Liste");
     for (const [id, path, body] of faelle) {
-      await w50Detach(cdp);
+      await w50Leer(cdp);
       if ((await ppOpenBlockNote(cdp, path, body)) === null) { nothing(id, "Block rendert nicht"); continue; }
       await clearNotices(cdp);
       const geklickt = await w50Tool(cdp, editLabel);
@@ -7194,6 +7434,11 @@ async function sectionW50(cdp: Cdp, model: string): Promise<void> {
       const notice = await notices(cdp);
       const after = await lies(path);
       const editing = await cdp.evaluate<number>(`return document.querySelectorAll(".tdcb-editing").length;`);
+      // Steht der Bearbeitungsmodus trotzdem, zählt, was „Save edits“ dann schreibt.
+      if (editing > 0) {
+        const r = await w50MoveAndSave(cdp);
+        console.log(`  ${id} Diagnose: bewegt ${r.name ?? r.grund} · gespeichert ${r.saved} · Notice ${r.notice} · Notiz danach ${JSON.stringify(await lies(path))} · vorher ${JSON.stringify(body)}`);
+      }
       rec(id, geklickt && notice.includes(meldung) && editing === 0 && after === body,
         `${geklickt ? "Knopf geklickt" : `kein Knopf „${editLabel}“`} · Notice: ${notice || "keine"} · Bearbeitungsmodus ${editing} · Notiz ${after === body ? "unverändert" : "GEÄNDERT"}`);
     }
@@ -7313,6 +7558,7 @@ async function sectionW50(cdp: Cdp, model: string): Promise<void> {
     rec("W8", mitHand.geklickt && nachHand === hand && gemeldet && gleich(lage(nachGegenprobe, a.name), zielA(2)),
       `mit Handänderung: Datei ${nachHand === hand ? "unverändert" : "ÜBERSCHRIEBEN"}, Meldung ${gemeldet ? "da" : "FEHLT"} · Gegenprobe: ${a.name} ${JSON.stringify(lage(nachGegenprobe, a.name))} (soll ${JSON.stringify(zielA(2))}, Übernehmen ${ohneHand.geklickt})`);
   } finally {
+    await cdp.evaluate(`app.vault.setConfig("defaultViewMode", ${JSON.stringify(viewModeWar)}); return true;`);
     // Dialog-Reste schließen, Ersatz-Endpunkt und Panel abbauen.
     await cdp.evaluate(`for (const b of document.querySelectorAll(".modal .modal-header-button")) b.click(); return true;`).catch(() => undefined);
     await ppCleanup(cdp);
@@ -7464,6 +7710,7 @@ const PUNKTE_JE_SECTION: Record<string, readonly string[]> = {
   promptpanel: PP_IDS.map((id) => `${id}. ${PP_TITEL[id]}`),
   claude: CL_IDS.map((id) => `${id}. ${CL_TITEL[id]}`),
   w50neu: W50_IDS.map((id) => `${id}. ${W50_TITEL[id]}`),
+  w50extra: X_IDS.map((id) => `${id}. ${X_TITEL[id]}`),
 };
 
 const SECTIONS: { key: string; title: string; run: (cdp: Cdp, model: string) => Promise<void> }[] = [
@@ -7476,6 +7723,7 @@ const SECTIONS: { key: string; title: string; run: (cdp: Cdp, model: string) => 
   { key: "claude", title: "Claude über den LLM Endpoint Manager (SMOKE.md 2026-10-25)", run: sectionClaude },
   { key: "edit", title: "Edit mode (SMOKE.md 2026-07-26)", run: sectionEditMode },
   { key: "w50neu", title: "Anfasser und glTF per Prompt (Welle 50)", run: sectionW50 },
+  { key: "w50extra", title: "Shader-GPU-Grenze, .shapes-Embed, Grundriss (Welle 50)", run: sectionW50Extra },
   { key: "cameras", title: "Kameras aus der Datei (SMOKE.md 2026-09-02)", run: sectionCameras },
   { key: "clickrace", title: "Klick-Sturm-Probe (Task 'clickReal misst am ersetzten DOM womoeglich vorbei')", run: sectionClickRace },
 ];
