@@ -7046,6 +7046,288 @@ async function sectionClaude(cdp: Cdp, _model: string): Promise<void> {
   }
 }
 
+// --- Abschnitt: Welle 50 — Anfasser für shapes und glTF per Prompt (`--section w50neu`) ----------
+// Braucht einen Plugin-Stand mit obsidian-kit >= 0.164.4 (Anfasser, glTF per Prompt). Ein älterer Stand zeigt weder den
+// Knopf noch den Weg und wird dann rot, nicht grün. glTF gegen den Ersatz-Endpunkt: er prüft die Verdrahtung, nicht das LLM.
+
+const W50_NOTE_BLOCK = "_tdcb-gui-smoke-w50-block.md";
+const W50_NOTE_CALLOUT = "_tdcb-gui-smoke-w50-callout.md";
+const W50_NOTE_QUOTE = "_tdcb-gui-smoke-w50-quote.md";
+const W50_NOTE_LIST = "_tdcb-gui-smoke-w50-list.md";
+const W50_NOTE_GLTF = "_tdcb-gui-smoke-w50-gltf.md";
+const W50_SHAPES = "_tdcb-smoke-w50.shapes";
+const W50_GLTF = "_tdcb-smoke-w50.gltf";
+const W50_GLTF_EDIT = "_tdcb-smoke-w50.edit.gltf";
+const W50_GLTF_TITLE = "W50-glTF";
+
+const W50_IDS = ["W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8"] as const;
+const W50_TITEL: Record<(typeof W50_IDS)[number], string> = {
+  W1: "Anfasser im Codeblock: Save edits schreibt nur die Zeile des bewegten Teils, mit neuer Lage",
+  W2: "Anfasser in der .shapes-Datei: Save edits schreibt nur die Zeile des bewegten Teils in die Datei",
+  W3: "Anfasser im Callout: Meldung, Notiz unverändert",
+  W4: "Anfasser im Zitat: Meldung, Notiz unverändert",
+  W5: "Anfasser in der Liste: Meldung, Notiz unverändert",
+  W6: "glTF per Prompt: ein Teil abgelehnt, eines angenommen; name.edit.gltf trägt nur die angenommene Änderung",
+  W7: "glTF per Prompt: das Original bleibt byte-gleich",
+  W8: "glTF per Prompt: eine Handänderung wird nicht still überschrieben (Gegenprobe: ohne sie wird übernommen)",
+};
+
+async function w50Detach(cdp: Cdp): Promise<void> {
+  await cdp.evaluate(`app.workspace.detachLeavesOfType(${JSON.stringify(CONTROLS_VIEW)}); await new Promise((r) => setTimeout(r, 400)); return true;`);
+}
+
+/** Knopf der Hover-Leiste am lebenden Viewport über sein `aria-label` klicken. */
+async function w50Tool(cdp: Cdp, label: string): Promise<boolean> {
+  return (await pollUntil<boolean>(cdp, `
+    const b = document.querySelector(".tdcb-block .tdcb-toolbar [aria-label=" + ${JSON.stringify(JSON.stringify(label))} + "]");
+    if (!b || b.disabled || b.getAttribute("aria-disabled") === "true") return null;
+    b.click();
+    return true;
+  `, 15_000, 300)) === true;
+}
+
+/** Sidebar öffnen, ein Teil anklicken, die erste Zahl (Lage X) um 0,5 erhöhen und speichern. */
+async function w50MoveAndSave(cdp: Cdp): Promise<{ name: string | null; saved: boolean; notice: string; grund: string }> {
+  await cdp.evaluate(`await app.commands.executeCommandById(${JSON.stringify(`${PLUGIN_ID}:open-controls`)}); await new Promise((r) => setTimeout(r, 700)); return true;`);
+  const name = await cdp.evaluate<string | null>(`${SELECTION_SWEEP} return await selectAnyNode();`);
+  if (!name) return { name: null, saved: false, notice: "", grund: "kein Teil auswählbar" };
+  await clearNotices(cdp);
+  await cdp.evaluate(`
+    const input = document.querySelector(".tdcb-panel-edit-row input");
+    if (!input) return false;
+    input.value = String(Number(input.value) + 0.5);
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 500));
+    return true;
+  `);
+  const saved = await clickEditButton(cdp, sprache("Save edits", "Änderungen speichern"));
+  await new Promise((r) => setTimeout(r, 1500));
+  return { name, saved, notice: await notices(cdp), grund: saved ? "" : "Save edits fehlt oder ist gesperrt" };
+}
+
+/** Genau eine Zeile anders: die des bewegten Teils, mit X-Lage um 0,5 größer. */
+function w50Moved(before: string, after: string, name: string): { ok: boolean; detail: string } {
+  const a = before.split("\n");
+  const b = after.split("\n");
+  if (a.length !== b.length) return { ok: false, detail: `Zeilenzahl ${a.length} → ${b.length}` };
+  const diff = a.map((line, i) => [line, b[i]!] as const).filter(([x, y]) => x !== y);
+  if (diff.length !== 1) return { ok: false, detail: `${diff.length} Zeilen anders (soll 1): ${diff.map((d) => d.join(" → ")).join(" | ")}` };
+  const [alt, neu] = diff[0]!;
+  const lageX = (line: string): number => Number(/ at (-?[\d.]+)/.exec(line)?.[1] ?? NaN);
+  const ok = neu.split(/\s+/)[1] === name && Math.abs(lageX(neu) - lageX(alt) - 0.5) < 1e-6;
+  return { ok, detail: `${name}: „${alt}“ → „${neu}“` };
+}
+
+async function sectionW50(cdp: Cdp, model: string): Promise<void> {
+  const done = new Set<string>();
+  const rec = (id: (typeof W50_IDS)[number], passed: boolean, detail: string): void => {
+    done.add(id);
+    record(`${id}. ${W50_TITEL[id]}`, passed, detail);
+  };
+  const nothing = (id: (typeof W50_IDS)[number], reason: string): void => {
+    done.add(id);
+    nothingMeasured(`${id}. ${W50_TITEL[id]}`, reason);
+  };
+  const lies = (path: string): Promise<string> => cdp.evaluate<string>(`return (await app.vault.adapter.exists(${JSON.stringify(path)})) ? await app.vault.adapter.read(${JSON.stringify(path)}) : "";`);
+  await setSetting(cdp, "viewMode", "on-click");
+  await setSetting(cdp, "autoRotate", false);
+  await setSetting(cdp, "maxContexts", 6);
+  await setSetting(cdp, "lockedNodePrefixes", "env__");
+  await closeExtraLeaves(cdp);
+  const editLabel = sprache("Edit model", "Modell bearbeiten");
+
+  try {
+    // --- W1. Codeblock ------------------------------------------------------
+    await w50Detach(cdp);
+    const blockBody = ppBlockNote("GUI-Smoke W50 Codeblock");
+    if ((await ppOpenBlockNote(cdp, W50_NOTE_BLOCK, blockBody)) === null) nothing("W1", "Block-Notiz rendert nicht");
+    else if (!(await w50Tool(cdp, editLabel))) rec("W1", false, `kein bedienbarer Knopf „${editLabel}“ am Block`);
+    else {
+      const r = await w50MoveAndSave(cdp);
+      const m = r.name ? w50Moved(blockBody, await lies(W50_NOTE_BLOCK), r.name) : { ok: false, detail: r.grund };
+      rec("W1", r.saved && m.ok, `${m.detail} · Notice: ${r.notice || "keine"} ${r.grund}`);
+    }
+
+    // --- W2. .shapes-Datei --------------------------------------------------
+    await w50Detach(cdp);
+    createdNotes.add(W50_SHAPES);
+    await cdp.evaluate(`
+      const path = ${JSON.stringify(W50_SHAPES)};
+      const old = app.vault.getAbstractFileByPath(path);
+      if (old) await app.vault.modify(old, ${JSON.stringify(SHAPES_TABLE)});
+      else await app.vault.create(path, ${JSON.stringify(SHAPES_TABLE)});
+      return true;
+    `);
+    await openFileInLeaf(cdp, W50_SHAPES);
+    if (!(await w50Tool(cdp, editLabel))) rec("W2", false, `kein bedienbarer Knopf „${editLabel}“ in der Dateiansicht — ${await describeScene(cdp)}`);
+    else {
+      // Die Seitenleiste folgt dem zuletzt bedienten Modell: einmal in die Vorschau klicken.
+      await cdp.evaluate(`
+        const canvas = document.querySelector(".tdcb-block canvas");
+        if (!canvas) return false;
+        const rect = canvas.getBoundingClientRect();
+        const opts = { clientX: rect.left + 2, clientY: rect.top + 2, bubbles: true, cancelable: true, pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, buttons: 1 };
+        canvas.dispatchEvent(new PointerEvent("pointerdown", opts));
+        canvas.dispatchEvent(new PointerEvent("pointerup", { ...opts, buttons: 0 }));
+        return true;
+      `);
+      const r = await w50MoveAndSave(cdp);
+      await pollUntil<boolean>(cdp, `return (await app.vault.adapter.read(${JSON.stringify(W50_SHAPES)})) !== ${JSON.stringify(SHAPES_TABLE)} ? true : null;`, 8_000, 300);
+      const m = r.name ? w50Moved(SHAPES_TABLE, await lies(W50_SHAPES), r.name) : { ok: false, detail: r.grund };
+      rec("W2", r.saved && m.ok, `${m.detail} · Notice: ${r.notice || "keine"} ${r.grund}`);
+    }
+
+    // --- W3–W5. Callout, Zitat, Liste --------------------------------------
+    const zaun = [`${fence}shapes`, ...SHAPES_TABLE.split("\n"), fence];
+    const faelle: [(typeof W50_IDS)[number], string, string][] = [
+      ["W3", W50_NOTE_CALLOUT, ["> [!note] Callout", ...zaun.map((l) => `> ${l}`), ""].join("\n")],
+      ["W4", W50_NOTE_QUOTE, [...zaun.map((l) => `> ${l}`), ""].join("\n")],
+      ["W5", W50_NOTE_LIST, ["- Punkt", "", ...zaun.map((l) => `  ${l}`), ""].join("\n")],
+    ];
+    const meldung = sprache("quote, callout or list", "Zitat, Callout oder einer Liste");
+    for (const [id, path, body] of faelle) {
+      await w50Detach(cdp);
+      if ((await ppOpenBlockNote(cdp, path, body)) === null) { nothing(id, "Block rendert nicht"); continue; }
+      await clearNotices(cdp);
+      const geklickt = await w50Tool(cdp, editLabel);
+      await new Promise((r) => setTimeout(r, 1500));
+      const notice = await notices(cdp);
+      const after = await lies(path);
+      const editing = await cdp.evaluate<number>(`return document.querySelectorAll(".tdcb-editing").length;`);
+      rec(id, geklickt && notice.includes(meldung) && editing === 0 && after === body,
+        `${geklickt ? "Knopf geklickt" : `kein Knopf „${editLabel}“`} · Notice: ${notice || "keine"} · Bearbeitungsmodus ${editing} · Notiz ${after === body ? "unverändert" : "GEÄNDERT"}`);
+    }
+
+    // --- W6–W8. glTF per Prompt ----------------------------------------------
+    const gltfIds = ["W6", "W7", "W8"] as const;
+    if (!model.endsWith(".gltf")) { for (const id of gltfIds) nothing(id, `Prüfmodell ${model} ist kein Text-glTF`); return; }
+    if (await cdp.evaluate<boolean>(`return app.plugins.plugins["llm-endpoint-manager"] !== undefined;`)) {
+      for (const id of gltfIds) nothing(id, "das Plugin llm-endpoint-manager ist im Vault aktiv — der Ersatz-Endpunkt wäre wirkungslos");
+      return;
+    }
+    createdNotes.add(W50_GLTF);
+    createdNotes.add(W50_GLTF_EDIT);
+    type Node = { name: string; t: number[] };
+    const probe = await cdp.evaluate<{ a: Node; b: Node } | null>(`
+      const source = app.vault.getAbstractFileByPath(${JSON.stringify(model)});
+      const text = await app.vault.read(source);
+      for (const path of [${JSON.stringify(W50_GLTF_EDIT)}]) { const f = app.vault.getAbstractFileByPath(path); if (f) await app.vault.delete(f); }
+      const old = app.vault.getAbstractFileByPath(${JSON.stringify(W50_GLTF)});
+      if (old) await app.vault.modify(old, text);
+      else await app.vault.create(${JSON.stringify(W50_GLTF)}, text);
+      const doc = JSON.parse(text);
+      const top = (doc.scenes?.[doc.scene ?? 0]?.nodes ?? []).map((i) => doc.nodes[i]);
+      const frei = top.filter((n) => n.name && !n.matrix && !n.name.startsWith("env__") && top.filter((m) => m.name === n.name).length === 1);
+      if (frei.length < 2) return null;
+      const node = (n) => ({ name: n.name, t: n.translation ?? [0, 0, 0] });
+      return { a: node(frei[0]), b: node(frei[1]) };
+    `);
+    if (!probe) { for (const id of gltfIds) nothing(id, "Prüfmodell hat keine zwei freien, eindeutig benannten Top-Level-Knoten"); return; }
+    const { a, b } = probe;
+    const original = await lies(W50_GLTF);
+    const lage = (text: string, name: string): number[] | null => {
+      if (text === "") return null;
+      const doc = JSON.parse(text) as { nodes: { name?: string; translation?: number[] }[] };
+      const n = doc.nodes.find((x) => x.name === name);
+      return n ? (n.translation ?? [0, 0, 0]) : null;
+    };
+    const gleich = (x: number[] | null, y: number[]): boolean => x !== null && x.every((v, i) => Math.abs(v - y[i]!) < 1e-6);
+    const zielA = (dx: number): number[] => [a.t[0]! + dx, a.t[1]!, a.t[2]!];
+
+    const sub = await startSubstitute({ create: "", refine: "" });
+    ppSubstitute = sub;
+    await cdp.evaluate(`
+      const plugin = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+      plugin.settings.endpoints = [{ id: ${JSON.stringify(PP_ENDPOINT_ID)}, url: ${JSON.stringify(sub.url)}, model: ${JSON.stringify(PP_MODEL)} }];
+      await plugin.saveSettings();
+      plugin.llm.invalidate();
+      return true;
+    `);
+    await w50Detach(cdp);
+    await cdp.evaluate(`${PP_CLOSE_DISCARDING} const h = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]?.promptHost; h?.startNew?.(); h?.setDraft?.(""); return true;`);
+    const note = ["# GUI-Smoke W50 glTF (automatisch erzeugt)", "", `${fence}3d`, `file: ${W50_GLTF}`, `title: ${W50_GLTF_TITLE}`, fence, ""].join("\n");
+    if ((await ppOpenBlockNote(cdp, W50_NOTE_GLTF, note)) === null) { for (const id of gltfIds) nothing(id, "3d-Block rendert nicht"); return; }
+    await cdp.evaluate(`await app.commands.executeCommandById(${JSON.stringify(`${PLUGIN_ID}:edit-in-prompt-panel`)}); await new Promise((r) => setTimeout(r, 1000)); return true;`);
+    await ppWaitPanelInside(cdp);
+    await ppWaitSettled(cdp);
+
+    const runde = async (edits: object[], name: string): Promise<boolean> => {
+      sub.queue({ text: JSON.stringify({ edits }) });
+      const vorher = await cdp.evaluate<number>(`return app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].promptHost?.session?.()?.rounds?.rounds?.length ?? 0;`);
+      await ppType(cdp, "Bitte verschieben.");
+      await ppWaitSettled(cdp);
+      await ppClick(cdp, ".okit-prompt-panel-send");
+      return (await pollUntil<boolean>(cdp, `
+        const n = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].promptHost?.session?.()?.rounds?.rounds?.length ?? 0;
+        const card = [...document.querySelectorAll(".tdcb-review .okit-review-card")].some((c) => c.textContent.includes(${JSON.stringify(`${name}: `)}));
+        return n > ${vorher} && card ? true : null;
+      `, 20_000, 300)) === true;
+    };
+    /** Apply im Fenster, dann den Prüf-Dialog (falls er kommt) mit seinem Hauptknopf bestätigen. */
+    const anwenden = async (): Promise<{ geklickt: boolean; dialog: boolean; text: string }> => {
+      await clearNotices(cdp);
+      const geklickt = await ppClickWay(cdp, sprache("Apply", "Übernehmen"));
+      const dialog = (await pollUntil<boolean>(cdp, `return document.querySelector(".okit-change-review-modal .modal-button-container button.mod-cta") ? true : null;`, 5_000, 250)) === true;
+      if (dialog) await cdp.evaluate(`document.querySelector(".okit-change-review-modal .modal-button-container button.mod-cta").click(); return true;`);
+      await new Promise((r) => setTimeout(r, 2500));
+      const panel = await cdp.evaluate<string>(`return document.querySelector(".okit-prompt-panel-host")?.textContent ?? "";`);
+      return { geklickt, dialog, text: `${await notices(cdp)} ${panel}` };
+    };
+
+    const zielB = [b.t[0]!, b.t[1]!, b.t[2]! + 1];
+    if (!(await runde([{ name: a.name, translation: zielA(1) }, { name: b.name, translation: zielB }], b.name))) {
+      for (const id of gltfIds) nothing(id, "nach dem Senden keine Änderungskarten für beide Teile");
+      return;
+    }
+    const abgelehnt = await cdp.evaluate<boolean>(`
+      const card = [...document.querySelectorAll(".tdcb-review .okit-review-card")].find((c) => c.textContent.includes(${JSON.stringify(`${b.name}: `)}));
+      const button = card?.querySelector("button.okit-review-reject");
+      if (!button) return false;
+      button.click();
+      await new Promise((r) => setTimeout(r, 500));
+      return true;
+    `);
+    const erste = await anwenden();
+    const geschrieben = await lies(W50_GLTF_EDIT);
+    rec("W6", abgelehnt && erste.geklickt && gleich(lage(geschrieben, a.name), zielA(1)) && gleich(lage(geschrieben, b.name), b.t),
+      `Ablehnen ${abgelehnt}, Übernehmen ${erste.geklickt}, Dialog ${erste.dialog} · ${a.name} ${JSON.stringify(lage(geschrieben, a.name))} (soll ${JSON.stringify(zielA(1))}), ${b.name} ${JSON.stringify(lage(geschrieben, b.name))} (soll ${JSON.stringify(b.t)})`);
+    const originalDanach = await lies(W50_GLTF);
+    rec("W7", originalDanach === original && geschrieben !== "", `Original ${originalDanach === original ? "byte-gleich" : "GEÄNDERT"} (${original.length} Zeichen), Edit-Datei ${geschrieben.length} Zeichen`);
+
+    if (geschrieben === "" || !(await runde([{ name: a.name, translation: zielA(2) }], a.name))) {
+      nothing("W8", geschrieben === "" ? "keine Edit-Datei aus W6" : "zweite Runde ohne Änderungskarte");
+      return;
+    }
+    const vorHand = await lies(W50_GLTF_EDIT);
+    const handDoc = JSON.parse(vorHand) as { nodes: { name?: string; translation?: number[] }[] };
+    handDoc.nodes.find((n) => n.name === a.name)!.translation = zielA(7);
+    const hand = JSON.stringify(handDoc);
+    await cdp.evaluate(`await app.vault.adapter.write(${JSON.stringify(W50_GLTF_EDIT)}, ${JSON.stringify(hand)}); return true;`);
+    const mitHand = await anwenden();
+    const nachHand = await lies(W50_GLTF_EDIT);
+    const gemeldet = /by hand|von Hand|in the meantime|inzwischen/.test(mitHand.text);
+    // Gegenprobe: ohne die Handänderung nimmt derselbe Eintrag an — sonst käme die Ablehnung von etwas anderem.
+    await cdp.evaluate(`await app.vault.adapter.write(${JSON.stringify(W50_GLTF_EDIT)}, ${JSON.stringify(vorHand)}); return true;`);
+    const ohneHand = await anwenden();
+    const nachGegenprobe = await lies(W50_GLTF_EDIT);
+    rec("W8", mitHand.geklickt && nachHand === hand && gemeldet && gleich(lage(nachGegenprobe, a.name), zielA(2)),
+      `mit Handänderung: Datei ${nachHand === hand ? "unverändert" : "ÜBERSCHRIEBEN"}, Meldung ${gemeldet ? "da" : "FEHLT"} · Gegenprobe: ${a.name} ${JSON.stringify(lage(nachGegenprobe, a.name))} (soll ${JSON.stringify(zielA(2))}, Übernehmen ${ohneHand.geklickt})`);
+  } finally {
+    // Dialog-Reste schließen, Ersatz-Endpunkt und Panel abbauen.
+    await cdp.evaluate(`for (const b of document.querySelectorAll(".modal .modal-header-button")) b.click(); return true;`).catch(() => undefined);
+    await ppCleanup(cdp);
+    await w50Detach(cdp).catch(() => undefined);
+    for (const id of W50_IDS) if (!done.has(id)) nothing(id, "der Abschnitt endete, bevor dieser Punkt lief");
+  }
+}
+
+/** Den Übernehmen-Knopf des Prompt-Panels über seine Beschriftung klicken. */
+const ppClickWay = (cdp: Cdp, label: string): Promise<boolean> =>
+  clickReal(
+    cdp,
+    `[...document.querySelectorAll(".okit-prompt-panel-host .okit-prompt-panel-ways button")].find((b) => b.textContent.trim() === ${JSON.stringify(label)} && !b.disabled && b.getBoundingClientRect().width > 0)`,
+  );
+
 /** Soll-Liste (Nenner der Bilanz): jeder Punktname, den ein Abschnitt aufzeichnen kann, nach Abschnitt. Bei `--section` ist die
  *  Teilmenge das Soll; ein Name ausserhalb wirft in `createBilanz`. Jeder Punkt hat GENAU EINEN Namen (Erfolg, Fehlschlag und
  *  Uebersprungen zeichnen dieselbe Zeile auf) — Sammelnamen wie „B2-B12“ gibt es nicht, `skipIds` verbucht jede Kennung einzeln. */
@@ -7181,6 +7463,7 @@ const PUNKTE_JE_SECTION: Record<string, readonly string[]> = {
   ],
   promptpanel: PP_IDS.map((id) => `${id}. ${PP_TITEL[id]}`),
   claude: CL_IDS.map((id) => `${id}. ${CL_TITEL[id]}`),
+  w50neu: W50_IDS.map((id) => `${id}. ${W50_TITEL[id]}`),
 };
 
 const SECTIONS: { key: string; title: string; run: (cdp: Cdp, model: string) => Promise<void> }[] = [
@@ -7192,6 +7475,7 @@ const SECTIONS: { key: string; title: string; run: (cdp: Cdp, model: string) => 
   { key: "promptpanel", title: "Prompt-Panel gegen Ersatz-Endpunkt (SMOKE.md 2026-10-03)", run: sectionPromptPanel },
   { key: "claude", title: "Claude über den LLM Endpoint Manager (SMOKE.md 2026-10-25)", run: sectionClaude },
   { key: "edit", title: "Edit mode (SMOKE.md 2026-07-26)", run: sectionEditMode },
+  { key: "w50neu", title: "Anfasser und glTF per Prompt (Welle 50)", run: sectionW50 },
   { key: "cameras", title: "Kameras aus der Datei (SMOKE.md 2026-09-02)", run: sectionCameras },
   { key: "clickrace", title: "Klick-Sturm-Probe (Task 'clickReal misst am ersetzten DOM womoeglich vorbei')", run: sectionClickRace },
 ];
