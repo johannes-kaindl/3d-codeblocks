@@ -36,12 +36,12 @@ You should now see the model rendered in the note, with the title above it.
 
 ## 4. Save a camera angle
 
-Turn the model to the angle you want. Open the sidebar with the command **Open 3D view controls**, then press **Save view**, or use the pin button that appears when you hover the model.
+Turn the model to the angle you want. Open the sidebar with the command **Open 3D view**, then press **Save view**, or use the pin button that appears when you hover the model.
 
 The angle is written into the block as a `view:` line, so it travels with your note. The model file itself is never modified. **Clear view** removes the line again; **Fit** resets the camera.
 
 ## Where to go next
 
 - [Writing a 3D model by hand](guide/writing-gltf-by-hand.md) — a `gltf` code block takes glTF JSON directly.
-- The [README](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/README.md) lists all block keys, the lighting setting and edit mode.
+- The [README](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/README.md) is the overview; the [Reference](guide/reference.md) lists all block keys, settings and commands.
 - Something off? [Troubleshooting](troubleshooting.md).

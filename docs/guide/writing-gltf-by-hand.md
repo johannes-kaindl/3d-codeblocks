@@ -8,7 +8,7 @@ summary: "Write a 3D model as glTF text by hand, paste it into a note and unders
 
 Most 3D files are exported, never read. This guide takes the other route: you will write a model as text, paste it into a note, and watch it appear. By the end you will be able to open any `.gltf` file and understand what it says.
 
-You need nothing but Obsidian and this plugin. No Blender, no build step.
+You need nothing but Obsidian and this plugin. No Blender, no build step. Auch auf [Deutsch](writing-gltf-by-hand.de.md).
 
 > Every example on this page is checked on every commit — a test extracts each block and loads it through the same code the plugin uses. If one stopped working, the build would fail before you ever saw it.
 
@@ -280,6 +280,6 @@ For a model with several slices, concatenate them in the order your `bufferViews
 
 ## Where to go next
 
-- Save a camera angle into the block with `view:`, or aim one the file carries itself with `view: camera:<name>` — see the main [README](../../README.md).
+- Save a camera angle into the block with `view:`, or aim one the file carries itself with `view: camera:<name>` — see the [Reference](reference.md#block-keys-3d).
 - Open a real exported model and read it with what you now know. Blender writes `scene.gltf` plus `scene.bin`; the JSON is the same shape as above, just longer.
 - The full specification is [glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) — surprisingly readable now that the vocabulary is familiar.

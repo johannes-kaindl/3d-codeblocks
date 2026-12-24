@@ -8,7 +8,7 @@ summary: "Write a model as plain text, one part per line, and see it in the note
 
 Write a model as plain text, one part per line, and see it in the note. No Blender, no JSON, no model file to export first: boxes, cylinders, spheres and cones are enough for a table, a shelf, a floor plan or a sketch of an idea.
 
-This guide starts with a tutorial (your first model), then lists every rule as a reference.
+This guide starts with a tutorial (your first model), then lists every rule of the language. Block keys, settings and commands of the whole plugin are in the [Reference](reference.md). Auch auf [Deutsch](modelling-with-shapes.de.md).
 
 You do not have to write the lines yourself: with a language model you can describe a model in words and change it with further requests, see [Modelling with a prompt](#modelling-with-a-prompt).
 
@@ -102,6 +102,8 @@ file: table.shapes
 
 Edit the file and the views update. The header keys do not apply to files (see above).
 
+In a `shapes` block and in a `.shapes` file you can also move and scale parts with handles, see [Move and scale parts with handles](how-to.md#move-and-scale-parts-with-handles).
+
 ## Editing a .shapes file
 
 A `.shapes` file opens in its own view, not in the plain 3D viewer. At the top is a row of buttons that choose what you see: **Model**, **Text** and **Split**.
@@ -111,7 +113,7 @@ A `.shapes` file opens in its own view, not in the plain 3D viewer. At the top i
 - The button that is on is marked as pressed, so the state is not carried by colour alone.
 - The editor is as tall as its text (at least about three lines, so an empty file is still a field) and grows and shrinks as you type; once it reaches the height of the pane it scrolls inside. In **Split** the text column follows the same rule and the model beside it stays as tall as the pane.
 - The editor is a framed field and the whole area ends in a visible line; in **Split** a divider line separates the text from the model, and neither half is taller than the area.
-- The camera frames the whole model with its middle in the middle of the pane when the file opens and whenever the pane changes size (for example when a sidebar opens or you switch between **Split** and **Model**). Once you have moved the view yourself, a resize leaves it where you put it; double-click the model, or use **Fit** in the 3D view controls, to frame it again.
+- The camera frames the whole model with its middle in the middle of the pane when the file opens and whenever the pane changes size (for example when a sidebar opens or you switch between **Split** and **Model**). Once you have moved the view yourself, a resize leaves it where you put it; double-click the model, or use **Fit** in the 3D view, to frame it again.
 - Moving the view: drag to orbit, scroll or pinch to zoom, right-drag or Shift-drag to pan. This works the same in code blocks and in files.
 - Because two-finger scrolling on a trackpad zooms, there is one more way to pan: click the model (it gets a focus ring), then use the arrow keys. Shift, Ctrl or Cmd with an arrow key rotates the view instead.
 - Press Escape on the focused model to give the focus back to the note.
@@ -167,15 +169,15 @@ Only the endpoint that is used receives your request: your description and, for 
 
 ### Open the panel
 
-- Run the command **Open prompt panel**. The panel opens in the right sidebar.
+- Run the command **Open sidebar**. The panel opens in the right sidebar with a new model as target.
 - Or click the sparkles button **Edit in prompt panel** in the toolbar at the top right of a ```` ```shapes ```` block (it shows when you hover over the block) or of a `.shapes` file's model. The panel then targets that model.
-- The command **Edit shapes model in prompt panel** does the same for the model you used last. It is only offered when that model is a shapes model.
+- The command **Edit shapes model in prompt panel** does the same for the model you used last. It is offered for a `shapes` model and for a glTF or GLB model.
 
-The first line of the panel shows what a request will work on: `New model`, or `Edit:` followed by the title of the block (the name of the file for a `.shapes` file). The panel follows the model you used last. For a model it cannot change, for example a glTF file, it says that the model can't be changed by prompt. While a request is running or rounds are waiting to be applied, the panel keeps its target even when you move on to another model, and says `Target kept: …` with a reminder to discard to switch.
+The first line of the panel shows what a request will work on: `New model`, or `Edit:` followed by the title of the block (the name of the file for a `.shapes` file). The panel follows the model you used last. A glTF or GLB model can be changed by prompt too: only the position and size of its movable objects, written to `<name>.edit.gltf` (or `.edit.glb`). The original view does not show that change. For a model it cannot change, for example an STL file, it says that the model can't be changed by prompt. While a request is running or rounds are waiting to be applied, the panel keeps its target even when you move on to another model, and says `Target kept: …` with a reminder to discard to switch.
 
 ### Choose a model and read the quality line
 
-The model row (labelled **Prompt**) lists the models of your endpoint, plus **Automatic**, which leaves the choice to the server. The button next to the drop-down reloads the list and says how many models it found; a warning sign appears when the endpoint does not answer. A model you chose that is no longer listed stays chosen and is marked "(saved)". With the LLM Endpoint Manager installed, the last entry **Other endpoint …** opens the manager's settings. The **Thinking** button in the same row sets how much the model may think before it answers; the row is locked while a request or **Apply** is running. Your choice is stored with the endpoint row that is in use (with the LLM Endpoint Manager installed, in its endpoint choice); there is no separate global model setting. Under the row, one line says what is known about the chosen model:
+The model row (labelled **Prompt**) lists the models of your endpoint, plus **Automatic**, which leaves the choice to the server. The button next to the drop-down reloads the list and says how many models it found; a warning sign appears when the endpoint does not answer. A model you chose that is no longer listed stays chosen and is marked "(saved)". With the LLM Endpoint Manager installed, the last entry **Manage endpoints …** opens the manager's settings. The **Thinking** button in the same row sets how much the model may think before it answers; the row is locked while a request or **Apply** is running. Your choice is stored with the endpoint row that is in use (with the LLM Endpoint Manager installed, in its endpoint choice); there is no separate global model setting. Under the row, one line says what is known about the chosen model:
 
 - `Measured: N of M test prompts gave a plausible 3D model (…, n=1 per prompt).` For a change it reads `N of M test change requests were applied correctly`. These numbers come from the plugin's own test runs, one attempt per test case, and exist only for the models that were tested.
 - `Not measured for this model — the one small model tested (…) got N of M …` means nobody has measured your model. Take it as a rough reference only: small models manage less, and a larger model may do better.
@@ -202,20 +204,22 @@ Parts are found by their name, so the names in your model matter. Under the prev
 
 Every successful request adds a round to the **Rounds** list, with your words and either `new` or the number of changes. A request that fails adds nothing. Click a round to look at it: the preview and the list of changes switch to it. The next request builds on the round that is selected, and **Apply** applies the selected round together with the rounds it builds on.
 
+### Check the changes
+
+For a change, every part that the answer touches gets a card under **Changes in this round** with **Accept**, **Reject** and **Comment**, plus **Accept all** and **Reject all**. All start as accepted, and the preview shows the state without the rejected entries. A new model has no cards. Rejections and comments go to the model with your next request.
+
 ### Apply
 
-**Apply** writes the selected round into your notes. What happens depends on the target:
+**Apply** writes the selected round. What happens depends on the target:
 
-- **A new model** goes where the setting **Apply new models as** (Settings → 3D Codeblocks → Model by prompt) says:
-  - *Code block at the cursor* inserts a ```` ```shapes ```` block at the cursor of the note you used last, without overwriting anything: if text is selected, the block goes after the selection; if the cursor is inside a code block, it goes after that code block. The note has to be in an editing view; in Reading view the panel tells you to switch, and without an open note it tells you to open one.
-  - *File in the attachment folder* creates a `.shapes` file named `model.shapes` (numbered if the name is taken) and inserts a ```` ```3d ```` block that points at it (placed by the same rules as above). An existing file is never overwritten. If no note is open for editing, or the open note is in Reading view, the file is still created and the panel says that no reference was inserted; if only the reference cannot be inserted, the message says so and the file exists.
-  - *Ask each time* opens a small dialog with the two choices. Closing it applies nothing.
-- **A model you changed** is changed where it is. Creating a model from scratch never replaces an existing one: if that would happen, **Apply** refuses and tells you to use **New**.
-  - For a `.shapes` file the changes are applied to the current text of the file (an open view of the file is saved first), so edits you made by hand between the request and **Apply** are kept. If the file was deleted or renamed, **Apply** says so and writes nothing.
-  - For a code block the block must still be exactly the text you clicked. If you edited it, or it moved, in the meantime, **Apply** refuses with `The block changed — nothing was applied.` (or `The block moved — nothing was applied.`) and writes nothing. Click **Discard**, then click the block's **Edit in prompt panel** button again to build on the new text. When you click the block again while rounds are open, the panel keeps its target and says `Target kept: …`; **Discard** then switches to the block as it is now.
-  - After a successful **Apply** to a block the panel stays on that block, so you can change it again right away. If the block can no longer be found as clicked, a change request says `The block changed or moved — click it again (toolbar button).`
+- **A new model** has two buttons, **As block** and **As file**; the setting **Main button for new models** decides which one is the main button.
+  - *As block* inserts a ```` ```shapes ```` block at the cursor of the note you used last, without overwriting anything: if text is selected, the block goes after the selection; if the cursor is inside a code block, it goes after that code block. The note has to be in an editing view; without an open note or in Reading view the button says why it is blocked.
+  - *As file* creates a `.shapes` file named after the title (or `model.shapes`) in the attachment folder and inserts a ```` ```3d ```` block that points at it. An existing file is never overwritten.
+- **A model you changed** is changed where it is, after a review of the changes. Creating a model from scratch never replaces an existing one.
+  - For a `.shapes` file the changes are applied to the current text of the file (an open view of the file is saved first), so edits you made by hand between the request and **Apply** are kept.
+  - For a code block the block must still be the one you clicked. If you edited it or it moved in the meantime, nothing is written. Click **Discard**, then click the block's **Edit in prompt panel** button again.
 
-After a successful **Apply** the rounds are cleared. **Discard** and **New** throw away unapplied rounds; when there are any, they ask first. Every refusal comes with a message, and nothing is written when anything is unclear.
+After a successful **Apply** the rounds are cleared. **Discard** and **New** throw away unapplied rounds; when there are any, they ask first. A version of what gets overwritten is saved first (command **Versions of this file**). Nothing is written when anything is unclear.
 
 ### Time and stopping
 
@@ -227,7 +231,7 @@ If you click **Create** or **Change** and no language model is set up, the panel
 
 ## Setting up a language model
 
-Open Settings → 3D Codeblocks. In the group **Model by prompt**, the **Language model** section lists your endpoints: the address of an OpenAI-compatible server (a local one such as LM Studio, or a hosted provider), an optional API key and the model to use. The first reachable endpoint in the list is used. Keys are kept in Obsidian's secret storage, not in the plugin's data file. A collapsed **Request** section shows which model family and backend were recognised and which parameters are sent.
+Open Settings → 3D Codeblocks. In the group **Connection**, the **Language model** section lists your endpoints: the address of an OpenAI-compatible server (a local one such as LM Studio, or a hosted provider), an optional API key and the model to use. The first reachable endpoint in the list is used. Keys are kept in Obsidian's secret storage, not in the plugin's data file. A collapsed **Request** section shows which model family and backend were recognised and which parameters are sent.
 
 The central setup guide explains how to run a local model and which one to pick: [LLM setup guide](https://jkaindl.de/uplink/llm-setup/).
 

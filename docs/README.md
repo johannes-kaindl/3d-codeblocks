@@ -8,12 +8,13 @@ Organised after [Diátaxis](https://diataxis.fr/): learning, doing, looking up a
 
 | | |
 |---|---|
-| **[Getting started](getting-started.md)** | Learning-oriented. Install the plugin, embed a model, save a camera angle. |
-| **[Troubleshooting](troubleshooting.md)** | Task-oriented. "WebGL is unavailable", "Draco-compressed glTF is not supported", "File not found". |
-| **[Modelling with shapes](guide/modelling-with-shapes.md)** | Learning-oriented, then reference. Describe a model as one part per line and export it as glTF. |
-| **[Writing a 3D model by hand](guide/writing-gltf-by-hand.md)** | Learning-oriented. Build a model as text inside a note and learn to read any `.gltf` file. |
-
-The [README](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/README.md) covers every block key, setting and edit-mode detail.
+| **[Getting started](getting-started.md)** | Learning. Install the plugin, embed a model, save a camera angle. |
+| **[Modelling with shapes](guide/modelling-with-shapes.md)** ([Deutsch](guide/modelling-with-shapes.de.md)) | Learning. Describe a model as one part per line, export it, change it by prompt. |
+| **[Writing a 3D model by hand](guide/writing-gltf-by-hand.md)** ([Deutsch](guide/writing-gltf-by-hand.de.md)) | Learning. Build a model as text inside a note and learn to read any `.gltf` file. |
+| **[How-to guides](guide/how-to.md)** ([Deutsch](guide/how-to.de.md)) | Doing. Camera views, editing, many models, compression, animations, shaders, prompts, handles. |
+| **[Reference](guide/reference.md)** ([Deutsch](guide/reference.de.md)) | Looking up. Block keys, formats and their limits, settings, commands. |
+| **[Explanation](guide/explanation.md)** ([Deutsch](guide/explanation.de.md)) | Understanding. Why edit files, no Draco, no permanent drawing. |
+| **[Troubleshooting](troubleshooting.md)** | Doing. The exact message, what it means, what to do. |
 
 ---
 
