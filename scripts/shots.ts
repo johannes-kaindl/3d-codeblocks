@@ -24,7 +24,7 @@
  * #   ... den Aufnahme-Vault oeffnen und einmalig als vertrauenswuerdig markieren
  *
  * npm run shots -- --port <port>                   # alles aufnehmen
- * npm run shots -- --only hero.png                  # ein Bild nachziehen
+ * npm run shots -- --only edit-mode.png             # ein Bild nachziehen
  * npm run shots -- --list                           # Vertrag anzeigen
  * ```
  *
@@ -256,15 +256,6 @@ async function blickwinkel(cdp: Cdp, azimut: number, elevation: number): Promise
  *  Ganz am Ende beschaedigen sie nur noch sich selbst. */
 const SHOTS: Shot[] = [
   {
-    name: "hero.png",
-    klasse: "hero",
-    async run(cdp) {
-      if (!(await blockBereit(cdp, "Ground-floor.md"))) return null;
-      await blickwinkel(cdp, 320, 46);
-      return boxOf(cdp, ".tdcb-block", PADDING);
-    },
-  },
-  {
     name: "hover-toolbar.png",
     klasse: "feature",
     async run(cdp) {
@@ -312,7 +303,7 @@ const SHOTS: Shot[] = [
       if (!block) return box;
       // Volle Blockbreite, obere Haelfte: die Leiste sitzt rechts oben, das Modell
       // darunter. Ein enger Ausschnitt um die Leiste allein zeigt sie kontextlos, und
-      // der ganze Block waere dasselbe Bild wie hero.png.
+      // der ganze Block waere fast dasselbe Bild wie orbit.gif.
       return {
         x: block.x,
         y: block.y,

@@ -6,7 +6,9 @@
 
 > **Hinweis:** Diese Übersetzung folgt der englischen [`README.md`](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/README.md). Bei Abweichungen gilt die englische Fassung.
 
-<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/3d-codeblocks/main/docs/images/hero.png" width="820" alt="Ein Grundriss-Modell in einer Obsidian-Notiz, Waende und Raeume von oben sichtbar"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/3d-codeblocks/main/docs/images/hero-clip.webp" width="800" alt="Im Prompt-Fenster wird „A small round table“ getippt, ein Tisch erscheint als 3D-Vorschau, kommt als Codeblock in die Notiz und wird durch Ziehen gedreht."></p>
+
+<p align="center">Zusammengesetzt aus einzelnen Aufnahmen von Obsidian 1.16.2. Das Modell ist <code>qwen/qwen3.8-27b</code> in LM Studio; die Wartezeit auf die Antwort (24,4 s) ist gekürzt, der Mauszeiger ist eingezeichnet.</p>
 
 ## Features
 

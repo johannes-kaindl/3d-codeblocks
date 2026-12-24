@@ -367,7 +367,7 @@ export function cameraFloorGltf() {
  *  `tests/fixture-models.test.ts`) und duerfen sich nicht fuer ein huebscheres
  *  Screenshot-Framing verschieben.
  *
- *  Position/Rotation folgen demselben Schema wie `hero.png` (`blickwinkel()` in
+ *  Position/Rotation folgen demselben Schema wie die uebrigen Aufnahmen (`blickwinkel()` in
  *  `scripts/shots.ts`: Auto-Einpassung mit 50°-FOV, dann auf 0.82x der Distanz
  *  heranzoomen) — nur mit Azimut 140° statt 320°, damit das Bild sichtbar eine
  *  ANDERE Ecke des Hauses zeigt als der Standard-Blick. Koordinaten einmalig mit

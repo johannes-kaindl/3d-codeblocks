@@ -6,7 +6,9 @@ View 3D artifacts (GLB, glTF, STL) inside Obsidian — orbit, zoom and pan witho
 
 *Auch auf Deutsch verfügbar: [`README.de.md`](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/README.de.md).*
 
-<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/3d-codeblocks/main/docs/images/hero.png" width="820" alt="A ground-floor model rendered inside an Obsidian note, walls and rooms visible from above"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/3d-codeblocks/main/docs/images/hero-clip.webp" width="800" alt="“A small round table” is typed into the prompt panel, a 3D table appears as a preview, goes into the note as a code block, and is turned by dragging."></p>
+
+<p align="center">Assembled from single screenshots of Obsidian 1.16.2. The model is <code>qwen/qwen3.8-27b</code> running in LM Studio; the wait for its answer (24.4 s) is cut short, and the pointer is drawn in.</p>
 
 ## Features
 
