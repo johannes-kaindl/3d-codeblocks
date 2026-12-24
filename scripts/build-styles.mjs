@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 // Die Reihenfolge trägt die Kaskade: die Regeln der App zuerst, die Regeln der App zum Prompt-Fenster nach dem Fenster selbst.
 const SOURCES = [
+  ["src/vendor/kit-obsidian/dropdown-measure.ts", "DROPDOWN_MEASURE_CSS"],
+  ["src/vendor/kit-obsidian/source-preview-view.ts", "SOURCE_PREVIEW_CSS"],
   ["src/vendor/kit-app/three-d-codeblocks/styles.ts", "THREE_D_CODEBLOCKS_CSS"],
   ["src/vendor/kit-obsidian/stream-area.ts", "STREAM_AREA_CSS"],
   ["src/vendor/kit-obsidian/copy-button.ts", "COPY_BUTTON_CSS"],
@@ -33,7 +35,7 @@ const SOURCES = [
 
 export function buildStyles() {
   const blocks = SOURCES.map(([file, name]) => {
-    const m = new RegExp(`export const ${name}(?::\\s*string)? = \`([^\`]*)\``).exec(readFileSync(join(ROOT, file), "utf8"));
+    const m = new RegExp(`export const ${name}(?::\\s*string)? = (?:[A-Z_]+ \\+ )*\`([^\`]*)\``).exec(readFileSync(join(ROOT, file), "utf8"));
     if (!m) throw new Error(`${name} fehlt in ${file}`);
     return `/* ── ${name} (${file}) ── */\n${m[1].trim()}`;
   });
