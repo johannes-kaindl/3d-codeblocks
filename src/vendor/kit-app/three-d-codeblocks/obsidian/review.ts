@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/review.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/obsidian/review.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Prüfliste des Prompt-Fensters auf dem Kit-Baustein `round-review` (wie SVG Studio): je Teil eine Karte mit Annehmen, Ablehnen und Kommentar, dazu „Alle annehmen / Alle ablehnen“.
 // Vorgabe ist angenommen; jede Entscheidung läuft über `decide` und ersetzt die Sitzung, die Vorschau zeigt danach den Stand ohne den abgelehnten Eintrag. Ein neues Modell hat
 // kein „Vorher“: dort zeichnet der Baustein nichts.

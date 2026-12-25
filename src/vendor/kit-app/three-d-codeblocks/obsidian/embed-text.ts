@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/embed-text.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/obsidian/embed-text.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Umschalter „Modell | Text | Geteilt“ im Embed einer 3D-Datei. Der Text ist NUR LESEND (mit Kopieren und „Datei öffnen“/„Bearbeiten“): im Embed wird nie geschrieben.
 // Binärdateien (GLB, binäres STL/PLY) haben keinen Text, dort bleibt das Embed, wie es war.
 import type { BoxParts } from "./render-box";

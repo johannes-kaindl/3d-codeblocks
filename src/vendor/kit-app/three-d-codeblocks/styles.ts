@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { CHANGE_REVIEW_CSS } from "../../kit-obsidian/change-review";
 import { REDLINE_CSS } from "../../kit-obsidian/redline";
 import { REVIEW_LIST_CSS } from "../../kit-obsidian/review-list";

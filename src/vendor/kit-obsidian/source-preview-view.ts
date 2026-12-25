@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.0, src/obsidian/source-preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.1, src/obsidian/source-preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * Textdatei-Ansicht mit Quelle, Vorschau und geteilt. Speichern (BOM, Dateiwechsel): `guarded-text-file-view.ts`. `TextFileView`: Obsidian lädt, speichert verzögert (`requestSave`) und
  * meldet externe Änderungen (`setViewData(…, false)`). Herkunft: three-d-codeblocks `shapes-file-view.ts` (Modi nach

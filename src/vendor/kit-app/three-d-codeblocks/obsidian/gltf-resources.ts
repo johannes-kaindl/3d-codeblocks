@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/gltf-resources.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/obsidian/gltf-resources.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Nebendateien einer glTF-Datei (`.bin`, Texturen) aus dem Vault aufloesen.
 //
 // Das Urteil ueber eine URI faellt code-kit `pure/uri-class` — hier wird es nur ausgefuehrt und

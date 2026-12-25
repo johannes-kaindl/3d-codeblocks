@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/floorplan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/obsidian/floorplan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Befehl „Grundriss als 3D-Modell“: Quelle ist der ```svg-studio-/```svg-Block unter dem Cursor oder eine .svg-Datei. Ergebnis ist IMMER eine neue .shapes-Datei im
 // Anhangordner (die Quelle und die Notiz bleiben unberührt); eine vorhandene Datei wird nie überschrieben.
 import { Notice, TFile, type App } from "obsidian";

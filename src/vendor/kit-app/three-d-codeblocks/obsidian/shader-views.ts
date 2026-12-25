@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/shader-views.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/obsidian/shader-views.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die drei Wege eines Shaders: ```shader``` Block, `![[x.glsl]]` und die Dateiansicht (.glsl/.frag, Text und Bild). Der Block heißt bewusst nicht
 // `glsl`: reine Code-Beispiele sollen Code bleiben.
 import { MarkdownRenderChild, type App, type TFile, type WorkspaceLeaf } from "obsidian";

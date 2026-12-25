@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.167.0",
-  "sha": "71b0a9a",
+  "version": "0.167.1",
+  "sha": "60e6e31",
   "vendored": "active-viewport.ts, block-config.ts, block-edit.ts, camera-fit.ts, edit-badge.ts, edit-session.ts, edit-target.ts, embed-src.ts, format.ts, gltf-cameras.ts, gltf-inspect.ts, gltf-patch.ts, gltf-uri.ts, lighting.ts, panel-target.ts, refit-policy.ts, settings-types.ts, view-model.ts, view-spec.ts, gltf-prompt.ts",
   "license": "AGPL-3.0-or-later"
 }

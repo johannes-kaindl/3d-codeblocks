@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/obsidian/shapes-file-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/obsidian/shapes-file-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // `.shapes`-Datei als Text UND Modell (Spec Modell per Prompt § 5.1). Kit-`SourcePreviewView` (Unterklasse von `TextFileView`): Obsidian lädt, speichert verzögert und
 // meldet externe Änderungen; die Basis hält Zeilenenden und BOM, speichert beim Schließen und lässt Eingaben nicht in die nächste Datei wandern.
 // Die ModelFileView bleibt für glTF/GLB/STL zuständig; sie ist eine Lese-Ansicht mit Edit-Modus für Generator-Dateien, diese hier ist ein Editor für eine Quelle.

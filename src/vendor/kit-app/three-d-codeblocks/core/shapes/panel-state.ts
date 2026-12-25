@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/core/shapes/panel-state.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/core/shapes/panel-state.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Zustand des Prompt-Panels, pure (Spec § 6.3, § 4.1). Runden über den Runden-Kern des Kits (code-kit `review-rounds`, wie SVG Studio):
 // jede Verfeinerung ist eine Liste von Einträgen (ein Eintrag je betroffenem Teil), die einzeln angenommen oder abgelehnt werden; ein neues Modell ist eine Runde „ganz“.
 // Verfeinern baut auf der AKTIVEN Runde auf, Rückwahl verwirft nichts. Übernehmen wendet die angenommenen Einträge aller Runden bis zur aktiven auf den AKTUELLEN Text an:

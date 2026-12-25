@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/viewer/animation.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/viewer/animation.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Animationen eines geladenen Modells: eine Spur zur Zeit, nur auf Befehl. Kennt Obsidian nicht und braucht kein WebGL.
 import { AnimationMixer, type AnimationAction, type AnimationClip, type Object3D } from "three";
 

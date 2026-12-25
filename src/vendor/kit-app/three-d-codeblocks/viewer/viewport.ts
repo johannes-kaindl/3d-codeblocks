@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/viewer/viewport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/viewer/viewport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Renderer-Lebenszyklus, on-demand-Rendering, Poster. Kennt Obsidian nicht.
 //
 // Zwei Eigenheiten, die kein Detail sind:
@@ -156,7 +156,7 @@ export class Viewport {
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(options.container);
-    const Observer = (this.view as Window & typeof globalThis).IntersectionObserver;
+    const Observer = (this.view as Window & { IntersectionObserver?: typeof IntersectionObserver }).IntersectionObserver;
     if (Observer) {
       this.visibilityObserver = new Observer((entries) => this.setVisible(entries.some((e) => e.isIntersecting)));
       this.visibilityObserver.observe(options.container);

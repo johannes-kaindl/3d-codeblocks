@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.0, src/apps/three-d-codeblocks/core/shapes/handles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/core/shapes/handles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Anfasser für `shapes` (Spec Modell per Prompt § 6.5): Ziehen → `at`, Skalieren → `size`. Pure.
 // Knoten `i` des Modells ist Teil `i` (`shapesToGltf` legt die Knoten in Teil-Reihenfolge an). Jedes Loslassen ist ein `change`,
 // der durch `applyChanges` läuft; nicht berührte Zeilen bleiben byte-gleich. Geschrieben wird erst beim Speichern.
