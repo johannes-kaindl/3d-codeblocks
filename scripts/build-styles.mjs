@@ -10,6 +10,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCES = [
   ["src/vendor/kit-obsidian/dropdown-measure.ts", "DROPDOWN_MEASURE_CSS"],
   ["src/vendor/kit-obsidian/source-preview-view.ts", "SOURCE_PREVIEW_CSS"],
+  ["src/vendor/kit-obsidian/code-editor.ts", "CODE_EDITOR_CSS"],
   ["src/vendor/kit-app/three-d-codeblocks/styles.ts", "THREE_D_CODEBLOCKS_CSS"],
   ["src/vendor/kit-obsidian/stream-area.ts", "STREAM_AREA_CSS"],
   ["src/vendor/kit-obsidian/copy-button.ts", "COPY_BUTTON_CSS"],

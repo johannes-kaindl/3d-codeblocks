@@ -38,8 +38,8 @@ describe("prompt panel layout (stream collapsed, buttons cut off) — the rules 
 
 describe("editor focus frame", () => {
   it("the dotted CodeMirror focus outline is replaced by an accent border (outline none, border colour accent)", () => {
-    expect(has(".tdcb-shapes-text .cm-editor.cm-focused", /outline:\s*none/)).toBe(true);
-    expect(has(".tdcb-shapes-text .cm-editor.cm-focused", /border-color:\s*var\(--interactive-accent\)/)).toBe(true);
+    expect(has(".okit-code-editor.cm-editor.cm-focused", /outline:\s*none/)).toBe(true);
+    expect(has(".okit-code-editor.cm-editor.cm-focused", /border-color:\s*var\(--interactive-accent\)/)).toBe(true);
   });
 });
 
@@ -64,11 +64,11 @@ describe("file view geometry (model sat too low and was cut off)", () => {
 
 describe("text and split view have a visible end", () => {
   it("the editor is a bordered field with its own background", () => {
-    expect(has(".tdcb-shapes-text .cm-editor", /border:\s*var\(--border-width\)/)).toBe(true);
-    expect(has(".tdcb-shapes-text .cm-editor", /background:\s*var\(--background-primary\)/)).toBe(true);
+    expect(has(".okit-code-editor.cm-editor", /border:\s*var\(--border-width\)/)).toBe(true);
+    expect(has(".okit-code-editor.cm-editor", /background-color:\s*var\(--background-primary\)/)).toBe(true);
   });
   it("the editor's border is inside its height (border-box), so it never exceeds the area", () => {
-    expect(has(".tdcb-shapes-text .cm-editor", /box-sizing:\s*border-box/)).toBe(true);
+    expect(has(".okit-code-editor.cm-editor", /box-sizing:\s*border-box/)).toBe(true);
   });
   it("the editor is as tall as its text, capped by the pane (it scrolls inside), with a three-line minimum", () => {
     expect(has(".tdcb-shapes-text .cm-editor", /height:\s*auto/)).toBe(true);

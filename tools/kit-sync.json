@@ -199,6 +199,7 @@
         "cli-actions",
         "clipboard",
         "clock",
+        "code-editor",
         "collapsible",
         "confirm",
         "copy-button",

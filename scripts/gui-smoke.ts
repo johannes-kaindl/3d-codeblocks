@@ -76,6 +76,7 @@ import {
 import { type Bilanz, createBilanz, parseArgs, runDriver } from "../../../tools/obsidian-cdp/bilanz.js";
 import { messeFolge, zeichneFolge } from "../../../tools/obsidian-cdp/folge.js";
 import { gegenprobeErreichbarkeit, gegenprobeFokus, messeDenkblockKopierbar, messeErreichbarkeit, messeFokusErhalt, mitHoehe, zeichneDenkblock, zeichnePflicht, type PflichtTeilurteil } from "../../../tools/obsidian-cdp/pflichtpunkte.js";
+import { pruefeFarben, pruefeSuche } from "../../../tools/obsidian-cdp/texteditor.js";
 import { buildVault, stagingVaultDir } from "../../../tools/obsidian-cdp/vault.js";
 import { warteBisMitStand } from "../../../tools/obsidian-cdp/warten.js";
 import { startLlmStub, type Antwort, type StubAnfrage } from "../../../tools/obsidian-cdp/llm-stub.js";
@@ -3840,7 +3841,7 @@ async function sectionShapesFile(cdp: Cdp): Promise<void> {
   for (const path of reset.wiped) console.log(`  Aufgeräumt (Rest eines früheren Laufs): ${path}`);
   const remaining = reset.remaining;
   if (remaining.length > 0) {
-    skipIds(["SH6", "SH6b", "SH7", "SH8", "SH13", "SH14", "SH14b", "SH15", "SH15b", "SH16", "SH16b", "SH17", "SH18", "SH19", "SH20", "SH9", "SH10", "SH11", "SH12", "SH12b"],
+    skipIds(["SH6", "SH6b", "SH7", "SH8", "SH13", "SH14", "SH14b", "SH15", "SH15b", "SH16", "SH16b", "SH17", "SH21", "SH22", "SH18", "SH19", "SH20", "SH9", "SH10", "SH11", "SH12", "SH12b"],
       `${remaining.join(", ")} liegt nach dem Zurücksetzen noch im Vault — Besitz nicht bewiesen, nichts gemessen`,
     );
     return;
@@ -4423,6 +4424,14 @@ async function sectionShapesFile(cdp: Cdp): Promise<void> {
         f17.borderColor !== i17.borderColor,
       `ohne Fokus: Rand ${i17?.borderStyle ?? "?"} ${i17?.borderWidth ?? "?"} px ${i17?.borderColor ?? "?"}, Outline ${i17?.outlineStyle ?? "?"} ${i17?.outlineWidth ?? "?"} px (cm-focused: ${i17?.focused ?? "?"}) | Klick angekommen: ${clicked17} | im Fokus: Rand ${f17?.borderStyle ?? "?"} ${f17?.borderWidth ?? "?"} px ${f17?.borderColor ?? "?"}, Outline ${f17?.outlineStyle ?? "?"} ${f17?.outlineWidth ?? "?"} px (cm-focused: ${f17?.focused ?? "?"}) · Randfarbe wechselt: ${!!i17 && !!f17 && i17.borderColor !== f17.borderColor}`,
     );
+
+    // --- SH21/SH22. Suche und Farben des Texteditors --------------------------
+    // Bis 0.22.1 oeffnete Mod+F nichts (Obsidian nimmt die Taste vor CodeMirror), und im dunklen Design war die Schreibmarke schwarz.
+    const ansicht = `app.workspace.getLeavesOfType(${JSON.stringify(SHAPES_VIEW_TYPE)}).find((l) => l.view.file?.path === ${JSON.stringify(SMOKE_LINES_5)})?.view.containerEl`;
+    const suche = await pruefeSuche(cdp, ansicht, "T1", "T3");
+    record("SH21. Suche im Text der Datei: Mod+F führt ins Suchfeld, das Suchwort überschreibt nichts in der Datei, Escape führt zurück", suche.ok, suche.detail);
+    const farben = await pruefeFarben(cdp, ansicht, "T1");
+    record("SH22. Der Text der Datei ist in Hell und Dunkel lesbar: Schreibmarke, Zeilennummern, Suchleiste, Treffer", farben.ok, farben.detail);
 
     // --- SH18–SH20. Kein Text geht verloren -----------------------------------
     // Tippen und im selben Zug schliessen (SH18) bzw. die naechste Datei oeffnen (SH19): kein Warten dazwischen, sonst
@@ -7764,6 +7773,8 @@ const PUNKTE_JE_SECTION: Record<string, readonly string[]> = {
     "SH16. Die Höhe des Editors folgt dem Text: 5 Zeilen ≈ 5 Zeilenhöhen, 200 Zeilen = Textspalte und scrollen innen, leere Datei ≥ 3 Zeilenhöhen, Split dieselbe Regel",
     "SH16b. Split-Teil der Editor-Höhe",
     "SH17. Der Editor-Rahmen bleibt durchgezogen 1 px, im Fokus ohne gepunkteten Outline und mit anderer Randfarbe",
+    "SH21. Suche im Text der Datei: Mod+F führt ins Suchfeld, das Suchwort überschreibt nichts in der Datei, Escape führt zurück",
+    "SH22. Der Text der Datei ist in Hell und Dunkel lesbar: Schreibmarke, Zeilennummern, Suchleiste, Treffer",
     "SH18. Schließen direkt nach dem Tippen speichert die Eingabe",
     "SH19. Tippen während des Dateiwechsels überschreibt die nächste Datei nicht",
     "SH20. BOM und CRLF bleiben beim Speichern erhalten",
