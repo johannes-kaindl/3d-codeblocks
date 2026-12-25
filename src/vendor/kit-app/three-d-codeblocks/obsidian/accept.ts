@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/obsidian/accept.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/three-d-codeblocks/obsidian/accept.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Uebernehmen im Prompt-Panel (Spec Modell per Prompt § 6.3/§ 5). Seit K9 Etappe 3 schreibt der Kit-Rahmen (`buildPromptPanel`, Station 7) ueber `acceptPanel`
 // des Kits und setzt den Schnappschuss vor jedem Ueberschreiben selbst; hier steht nur die Beschreibung (`acceptSpecFor`): Zaun-Sprache, die Kette aus den
 // Runden (`acceptText`), Dateiname und Verweis einer neuen .shapes-Datei, Beschriftung eines neu eingefuegten Blocks, und die offene ShapesFileView,
@@ -12,6 +12,7 @@ import { referenceBlock, shapesBlock } from "../core/shapes/references";
 import { acceptStrings } from "../ui-texts";
 import { t } from "../strings";
 import type { WritePorts } from "../../../kit/block-writer";
+import { quietHashBlock } from "../../../kit/quiet-code";
 import { NoteNotUtf8Error } from "../../../kit/note-edit";
 import { noteNotUtf8Text } from "../../../kit-obsidian/write-ports";
 import { readTargetText, type AcceptEnv, type AcceptOutcome, type AcceptSpec } from "../../../kit-obsidian/panel-accept";
@@ -74,10 +75,15 @@ export function acceptSpecFor(state: PanelState): Omit<AcceptSpec, "beforeWrite"
       const r = acceptText(state, current);
       if (!r.ok) return { ok: false, problem: r.problems.join("; ") };
       // Alles abgelehnt: nicht als Erfolg melden, sonst leert der Halter die Sitzung samt Kommentaren.
-      return r.unchanged && allRejected(state) ? { ok: false, problem: t("core.rounds.nothing") } : { ok: true, text: r.text };
+      if (r.unchanged) return allRejected(state) ? { ok: false, problem: t("core.rounds.nothing") } : { ok: true, text: r.text };
+      return { ok: true, text: inBlock(state, r.text) };
     },
+    settle: (text) => inBlock(state, text),
   };
 }
+
+/** Ein bestehender Block bekommt nur einen neuen Rumpf, ohne `shapesBlock`: der Anfang wird hier zu Text. Zeilenenden zuerst, wie sie der Rahmen schreibt. */
+const inBlock = (state: PanelState, text: string): string => (state.target.kind === "block" ? quietHashBlock(text.replace(/\r\n?/g, "\n")) : text);
 
 /** Es gab etwas zu entscheiden, und nichts davon wurde angenommen. Eine Änderung ohne Wirkung (keine Einträge) zählt nicht. */
 function allRejected(state: PanelState): boolean {

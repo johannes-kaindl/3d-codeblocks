@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/core/shapes/references.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/three-d-codeblocks/core/shapes/references.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Wer verwendet eine Modell-Datei? Pure. Gebraucht vor dem Umwandeln Datei → Block: nur
 // bei genau EINEM Verweis ist es ein Umzug; bei mehr entstünde eine zweite Wahrheit oder
 // ein toter Verweis (Spec § 5.2). Obsidian indiziert Codeblock-Inhalte nicht als Links —
@@ -6,6 +6,7 @@
 // von außen, damit beide Wege dieselbe Wikilink-Semantik haben.
 // Ein übersehener Verweis lässt Datei → Block eine noch benutzte Datei löschen: im Zweifel zählen.
 import { baseName } from "../../../../kit/rel-path";
+import { quietHashBlock } from "../../../../kit/quiet-code";
 import { parseBlockConfig } from "../block-config";
 import { listAllFences, wrapInFence } from "../../../../kit/fences";
 
@@ -273,5 +274,6 @@ export function referenceBlock(linktext: string): string {
  */
 export function shapesBlock(text: string): string {
   // Dieselbe Regel wie der Kit-Baustein (BOM, CRLF, Schlusszeilen, Zaunlänge): die eigene Kopie ist entfallen (Angleichen); Ausgabe unverändert.
-  return wrapInFence("shapes", text);
+  // Beginnt der Text mit `=` oder `$=`, steht eine leere Kommentarzeile davor (`quietHashBlock`).
+  return wrapInFence("shapes", quietHashBlock(text.replace(/^\uFEFF/, "")));
 }

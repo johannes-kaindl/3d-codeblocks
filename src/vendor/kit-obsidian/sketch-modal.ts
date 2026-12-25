@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/obsidian/sketch-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/obsidian/sketch-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** sketch-modal — der Wirt der Zeichenfläche: `openSketch(app, opts)` öffnet ein bildschirmfüllendes `Modal` mit der Leiste OBEN (Spec § 4.4; der Wirt ist nach der iPad-Messung vom 2026-12-10 das Modal, nicht der
  *  Tab: „gleich gut“) und der Fläche aus `sketch-surface`. Es erfüllt den Typ `OpenSketch` aus `sketch-types`; `requestSketch` ruft es als Rückfall (`host.openSketch`).
  *
@@ -6,6 +6,10 @@
  *  `aria-label`, Umschalter mit `aria-pressed`. Farben tragen den Namen als Text. **Kompakte Form** (Fensterbreite unter `SKETCH_COMPACT_MAX_WIDTH`, ein `ResizeObserver` setzt die Klasse `is-compact`, keine gesetzten
  *  Stile): Stift, Radierer, Rückgängig und Wiederholen als Symbolknöpfe (Tooltip und `aria-label` tragen den Namen), Farbe und Strichbreite als je EIN Knopf mit dem Namen der jetzigen Wahl als Text, der ein
  *  `Menu` mit den drei Möglichkeiten öffnet; so belegt die Leiste am Telefon zwei Zeilen statt fünf. Am iPad und Desktop bleibt sie wie sie ist; die Pfeiltasten überspringen, was die jetzige Form ausblendet.
+ *
+ *  **Sicherheitsrand.** Am Telefon füllt das Fenster den ganzen Bildschirm. Leiste und Kreuz beginnen deshalb unter `--safe-area-inset-top`, die Fläche endet über dem Balken zum Wischen, im Querformat hält beides
+ *  links und rechts Abstand zur Insel. Gemessen am iPhone 2026-12-25 (Obsidian 1.16.2, Rand oben 62 px): ohne Abstand lagen die Knöpfe bei 4 bis 48 px unter Uhr und Dynamic Island und waren mit dem Finger nicht
+ *  zu treffen. Am Tablet gilt die Regel nicht, dort ist die Lage ungemessen.
  *
  *  **Speichern** (bei `save` ungleich `false`). Eine neue Skizze bekommt ihre Datei erst beim ersten Zwischenspeichern oder bei „Fertig“ (ohne Striche entsteht nichts): `Skizze JJJJ-MM-TT HHmm.svg`, englisch
  *  `Sketch …` (Sprache von Obsidian), über `safeFileName` und `createAttachmentFile` (Anhangordner der Notiz). Zwischenspeichern 10 s nach der letzten Änderung (entprellt), nie je Strich, weil jeder Schreibvorgang
@@ -527,6 +531,9 @@ class SketchModal extends Modal {
 export const SKETCH_MODAL_CSS = `
 .modal.okit-sketch-modal { width: 96vw; max-width: 96vw; height: 92vh; max-height: 92vh; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
 .is-mobile .modal.okit-sketch-modal { width: 100%; max-width: 100%; height: 100%; max-height: 100%; border-radius: 0; }
+.is-phone .modal.okit-sketch-modal { padding: 0 var(--safe-area-inset-right, 0px) var(--safe-area-inset-bottom, 0px) var(--safe-area-inset-left, 0px); }
+.is-phone .modal.okit-sketch-modal .okit-sketch-toolbar { padding-top: calc(var(--safe-area-inset-top, 0px) + var(--size-4-1)); }
+.is-phone .modal.okit-sketch-modal .modal-header-button, .is-phone .modal.okit-sketch-modal .modal-close-button { top: calc(var(--safe-area-inset-top, 0px) + var(--size-4-1)); inset-inline-end: max(var(--page-side-padding, var(--size-4-4)), var(--safe-area-inset-right, 0px), var(--safe-area-inset-left, 0px)); }
 .okit-sketch-modal .modal-header, .okit-sketch-modal .modal-title { display: none; }
 .okit-sketch-modal .modal-content.okit-sketch-content { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; padding: 0; margin: 0; overflow: hidden; }
 .okit-sketch-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-1); padding: var(--size-4-1) calc(var(--size-4-12) + var(--size-4-3)) var(--size-4-1) var(--size-4-2); background: var(--background-primary); border-bottom: 1px solid var(--background-modifier-border); }

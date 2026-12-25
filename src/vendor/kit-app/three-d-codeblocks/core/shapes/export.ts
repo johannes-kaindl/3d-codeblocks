@@ -1,7 +1,8 @@
-// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/core/shapes/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/three-d-codeblocks/core/shapes/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // glTF-Export einer shapes-Quelle. Pure. Der Export ist eine Ableitung in EINE Richtung:
 // `asset.extras.generatedFrom` nennt die Quelle, damit niemand die Datei für sie hält.
 import { applyPolicy, DEFAULT_FILENAME_POLICY, type FilenamePolicy, type ReplaceableRule } from "../../../../kit/filename-policy";
+import { unquietMarks } from "../../../../kit/quiet-marks";
 import { convertShapesText } from "./convert";
 
 const MAX_NAME_LENGTH = 100;
@@ -20,7 +21,8 @@ const DASH_NAMES: FilenamePolicy = {
 // Ein Name darf nie versteckt (führender Punkt: Obsidian indiziert ihn nicht), leer oder nur
 // Ersatzstriche sein; sonst entsteht beim ersten Export eine unsichtbare Datei.
 function sanitize(raw: string): string {
-  const named = applyPolicy(raw, DASH_NAMES, "folder");
+  // Der Titel eines Blocks kann das Zeichen tragen, das ihn in der Notiz Text bleiben lässt (`quiet-marks`): in einen Dateinamen gehört es nicht.
+  const named = applyPolicy(unquietMarks(raw), DASH_NAMES, "folder");
   if (named.hits.some((hit) => hit.rule === "empty")) return "";
   const cleaned = named.name
     .trim()
@@ -38,7 +40,7 @@ export function buildGltfExport(
   text: string,
   generatedFrom: string,
 ): { ok: true; json: string; title?: string; notes: string[] } | { ok: false; messages: string[] } {
-  const result = convertShapesText(text, { generatedFrom });
+  const result = convertShapesText(unquietMarks(text), { generatedFrom });
   if (!result.ok) return { ok: false, messages: result.messages };
   return { ok: true, json: JSON.stringify(result.gltf), title: result.parsed.header.title, notes: result.notes };
 }

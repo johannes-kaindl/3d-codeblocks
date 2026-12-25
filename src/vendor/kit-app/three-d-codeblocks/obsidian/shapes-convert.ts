@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/obsidian/shapes-convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/three-d-codeblocks/obsidian/shapes-convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Umwandeln ```shapes-Block <-> .shapes-Datei (Spec Modell per Prompt § 5.2). Beide Richtungen sind
 // ein UMZUG, keine Kopie: hinterher gibt es den Text genau einmal. Datenschutz geht vor Komfort:
 // jede Unsicherheit ist eine Ablehnung MIT Meldung, nie ein stilles Nichts und nie ein Schreibversuch.
@@ -24,6 +24,7 @@ import {
 } from "../core/shapes/references";
 import { BlockChangedError, replaceLines, type WritePorts } from "../../../kit/block-writer";
 import { NoteAlteredError, NoteBusyError, readNoteText } from "../../../kit/note-edit";
+import { quietMarks, unquietMarks } from "../../../kit/quiet-marks";
 import { resolveModelPath } from "./file-source";
 import { ShapesFileView, VIEW_TYPE_SHAPES } from "./shapes-file-view";
 import { t } from "../strings";
@@ -134,7 +135,7 @@ export async function moveShapesFence(app: App, ports: WritePorts, file: TFile, 
     const name = shapesFileName(fence, file.basename);
     // Anhang über den Kit-Baustein (obsidian-kit `createAttachmentFile`): Pfad von Obsidian, nie überschreiben, auch nicht bei einer Schreibweise, die die
     // Pfadvergabe übersieht (der Adapter kennt Groß/Klein). Die Datei endet mit genau einem Zeilenumbruch, LF.
-    const r = await createAttachmentFile(app, { name, notePath: file.path, content: `${fence.body}\n` });
+    const r = await createAttachmentFile(app, { name, notePath: file.path, content: `${unquietMarks(fence.body)}\n` });
     path = r.path;
     if (!r.ok) {
       if (r.code === "exists") return { ok: false, step: "exists", path };
@@ -420,7 +421,8 @@ export async function unpackShapesFile(app: App, ports: WritePorts, file: TFile,
   // Unmittelbar vor dem Schreiben: hat sich die Datei seit dem Lesen geaendert, wuerde der Umzug
   // fremde Aenderungen verlieren.
   if ((await app.vault.read(file)) !== text) return { ok: false, message: () => t("conv.fileChanged", file.name) };
-  const block = shapesBlock(text);
+  // Woher die Datei kommt, weiß hier niemand: In der Notiz bleibt ihr Text Text, wie bei „Als Block“ im Fenster.
+  const block = shapesBlock(quietMarks(text.replace(/\r\n?/g, "\n")));
   try {
     await replaceLines(ports, ref.notePath, ref.from, ref.to, ref.text, block);
   } catch (error) {

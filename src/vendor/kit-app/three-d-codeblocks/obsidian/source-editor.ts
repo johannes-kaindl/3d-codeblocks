@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/obsidian/source-editor.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/three-d-codeblocks/obsidian/source-editor.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Texteditor der `.shapes`-Ansicht: der Editor des Kits, dazu die Zeilen mit Parser-Fehlern (Vorbild: neurovim-obsidian/src/diffHighlight.ts).
 import { StateEffect, StateField, type Range } from "@codemirror/state";
 import { Decoration, EditorView, type DecorationSet } from "@codemirror/view";
