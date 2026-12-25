@@ -409,6 +409,8 @@ Die Bilanz hat seit diesem Abschnitt vier Zustände (grün · rot · übersprung
 
 **Bilanz Welle 50, vor dem Release (2026-12-25, Zweitinstanz Port 9949, Obsidian 1.16.2, `--exclusive focus`, obsidian-kit 0.169.0 / code-kit 0.145.0, Stand `495ae65`):** Gesamtlauf 168 grün · 0 rot · 8 übersprungen (dieselben wie am 2026-12-24) · 2 nichts gemessen (X1, X3) von 178; neu sind SH21 und SH22. `--section w50extra` auf Software-Grafik war zuerst rot bei X1 und X3 (6 grün · 2 rot von 8): das Plugin braucht für sein Urteil zwei teure Bilder, auf dem belegten Rechner 10,6 bis 13,9 s, der Punkt sah nach festen 12 s nach. Seither wartet er bis zum Hinweis (höchstens 25 s) und die Last ist kleiner (5000 statt 20000 Durchläufe, rund 3 s bis zum Hinweis): 8 grün · 0 rot von 8. Gegenprobe mit unerreichbaren Zeitgrenzen im `main.js` (`GPU_LIMIT_MS` und `GIVE_UP_MS` auf 1e9): X1 und X3 rot, die übrigen sechs grün.
 
+**Abschnitt `w50modell` (Welle 50, braucht obsidian-kit ab 0.170.0; noch nicht gelaufen):** M1 öffnet über den Knopf „Edit in prompt panel“ der Hover-Leiste das Fenster für ein glTF, M2 ist die Gegenprobe an einer STL-Datei, M3 liest die Messzeile für glTF (15 von 18) und für ein neues Modell (9 von 10). M4 bis M6 lesen das `model` der ankommenden Anfrage am Ersatz-Endpunkt: mit Bild ohne eigene Wahl, mit eigener Wahl, an einem anderen Endpunkt und zurück. Den Dateidialog ersetzt der Treiber durch ein gezeichnetes PNG, alles danach ist der echte Weg.
+
 ## Claude über den LLM Endpoint Manager (2026-10-25)
 
 > [!info] Automatisiert — `npm run smoke:gui -- --section claude` (Punkte CL1–CL4, eigener Abschnitt)
