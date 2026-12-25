@@ -7298,7 +7298,6 @@ async function sectionW50Extra(cdp: Cdp, _model: string): Promise<void> {
   `);
   createdNotes.add("_tdcb-w50x.shapes");
   await open("_tdcb-w50x-embed.md", "![[_tdcb-w50x.shapes]]\n", "preview");
-  await pause(2000);
   interface EZ { knoepfe: string[]; modell: boolean; text: boolean; split: boolean; inhalt: string; h: number[] }
   const embed = (): Promise<EZ> => cdp.evaluate<EZ>(`
     const bar = document.querySelector(".markdown-preview-view .tdcb-embed-bar"); const root = bar?.parentElement;
@@ -7312,7 +7311,12 @@ async function sectionW50Extra(cdp: Cdp, _model: string): Promise<void> {
     await bild(`w50x-embed-${label.replace(/\W+/g, "-")}`);
     return embed();
   };
-  const start = await embed();
+  // Warten, bis Leiste und Modell stehen, statt eine feste Zeit: Auf Software-Grafik und belegtem Rechner reichten 2 s nicht, dann ging der erste Klick ins Leere und jeder Schritt hinkte einen hinterher.
+  const t0Embed = Date.now();
+  let start = await embed();
+  while (!(start.knoepfe.length > 0 && start.modell) && Date.now() - t0Embed < 20_000) { await pause(250); start = await embed(); }
+  const msEmbed = Date.now() - t0Embed;
+  await pause(500);
   const alsText = await waehle("Text");
   const geteilt = await waehle("Split");
   const modell = await waehle("Model");
@@ -7323,7 +7327,7 @@ async function sectionW50Extra(cdp: Cdp, _model: string): Promise<void> {
   const aktiv = await cdp.evaluate<string>(`return app.workspace.getActiveFile()?.path ?? "";`);
   await bild("w50x-embed-bearbeiten");
   rec("X4", start.knoepfe.length === 5 && start.modell && !start.text && !alsText.modell && alsText.text && alsText.inhalt.includes("box ") && geteilt.modell && geteilt.text && geteilt.split && modell.modell && !modell.text && aktiv === "_tdcb-w50x.shapes",
-    `Start ${JSON.stringify(start.knoepfe)} m${start.modell}/t${start.text} · Text m${alsText.modell}/t${alsText.text} „${alsText.inhalt.slice(0, 25)}“ · Geteilt m${geteilt.modell}/t${geteilt.text} Höhen ${geteilt.h.join("/")} · Modell t${modell.text} · „${knopf}“ → ${aktiv}`);
+    `Start nach ${msEmbed} ms ${JSON.stringify(start.knoepfe)} m${start.modell}/t${start.text} · Text m${alsText.modell}/t${alsText.text} „${alsText.inhalt.slice(0, 25)}“ · Geteilt m${geteilt.modell}/t${geteilt.text} Höhen ${geteilt.h.join("/")} · Modell t${modell.text} · „${knopf}“ → ${aktiv}`);
 
   // --- X5–X7. Grundriss --------------------------------------------------------------------------------
   await closeExtraLeaves(cdp);
