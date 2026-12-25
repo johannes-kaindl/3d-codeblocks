@@ -4,6 +4,32 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- “Edit in prompt panel” in the toolbar of a `3d` code block with a glTF or GLB file, as in the file view.
+- “Model for runs with an image” in the connection settings: a run with an image or a sketch can use a model that reads images while the panel keeps its text model.
+- The prompt panel names the model that answered each round, and the request history shows it next to the date.
+- For changes to a glTF model by prompt, the panel says how well the chosen model did in the test.
+
+### Changed
+
+- If `data.json` is there but cannot be read (damaged or half synced), the plugin does not start. Until now it started with default settings. The file stays as it is. A notice names it and offers “Start over with default settings”, which keeps the damaged file under another name. As soon as a readable version arrives, for example from Obsidian Sync, the plugin starts by itself.
+- For a glTF model, “Versions of this file” lists the versions of the edited copy (`name.edit.gltf` or `.glb`). The second button above it is gone.
+
+### Fixed
+
+- Files saved in another encoding, such as Latin-1, no longer lose their umlauts and other special characters. For a `.gltf`, `.glb`, `.shapes` or shader file and for a code block in such a note, editing, exporting, converting and the command line actions stop before anything is written, name the file and say why.
+- If a note contains the same block twice, saving a view, saving moved parts, accepting a change and “Move to a .shapes file” change the block you clicked, or nothing. Until now the change could go into the other block. The sidebar waits until you click a model again.
+- Turning a `.shapes` file into a code block no longer loses text when the note is open. The file goes to the trash only after Obsidian has saved the note.
+- A stopped shader has a “Try again” button, and a shader that becomes expensive only while you drag with the mouse is stopped as well.
+- If the version before your typing cannot be kept, a notice says so and the next keystrokes try again. Shader files get this version too.
+- After a change of the endpoint in the settings, a run with an image no longer goes to the old endpoint until the next start.
+- The 3D panel follows a changed history folder in the settings again.
+- While the LLM Endpoint Manager is turned on but cannot read its settings, nothing is sent to an older address stored in this plugin.
+- A model server that accepts the connection but never answers no longer holds up the first request for minutes.
+- If a settings change cannot be saved, for example on a full disk, a notice says so. Until now it was lost without a message when Obsidian closed.
+- Command line: a control character in an answer can no longer clear the terminal or cover earlier lines.
+
 ## [0.23.0] — 2026-12-25
 
 ### Added
