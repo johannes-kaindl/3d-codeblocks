@@ -7740,7 +7740,8 @@ async function sectionW50Modell(cdp: Cdp, model: string): Promise<void> {
     else {
       await w50Leer(cdp);
       await cdp.evaluate(`${PP_CLOSE_DISCARDING} ${P}.promptHost?.startNew?.(); return true;`);
-      const dateiname = model.split("/").pop() ?? model;
+      // Das Fenster nennt ein Modell ohne Endung (`TFile.basename`, wie bei `.shapes`).
+      const dateiname = (model.split("/").pop() ?? model).replace(/\.[^.]+$/, "");
       if ((await ppOpenBlockNote(cdp, M_NOTE_GLTF, ["# GUI-Smoke W50 Modell (automatisch erzeugt)", "", `${fence}3d`, `file: ${model}`, fence, ""].join("\n"))) === null) {
         for (const id of ["M1", "M3"] as const) nothing(id, "3d-Block rendert nicht");
       } else {
@@ -7748,7 +7749,7 @@ async function sectionW50Modell(cdp: Cdp, model: string): Promise<void> {
         const geklickt = await w50Tool(cdp, knopf);
         const offen = geklickt && await ppWaitPanelInside(cdp) && await ppWaitSettled(cdp);
         const z = await ziel();
-        rec("M1", vorher === 0 && geklickt && offen && z.includes(dateiname), `Fenster vorher ${vorher} · Knopf „${knopf}“ ${geklickt ? "geklickt" : `fehlt (Leiste: ${(await leiste()).join(", ") || "leer"})`} · Ziel „${z}“ (soll ${dateiname})`);
+        rec("M1", vorher === 0 && geklickt && offen && z.endsWith(`: ${dateiname}`), `Fenster vorher ${vorher} · Knopf „${knopf}“ ${geklickt ? "geklickt" : `fehlt (Leiste: ${(await leiste()).join(", ") || "leer"})`} · Ziel „${z}“ (soll ${dateiname})`);
         await bildUndBreite(cdp, "w50-gltf-im-fenster.png", ".okit-prompt-panel-host");
         // Die Messzeile hängt am Modell: mit dem gemessenen steht für dieses Ziel der glTF-Satz, für „neu“ der fürs Erzeugen.
         if (!offen) nothing("M3", "das Fenster öffnete nicht über den Knopf");
