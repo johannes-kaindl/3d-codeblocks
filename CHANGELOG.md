@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.22.1] — 2026-12-25
+
 ### Fixed
 
 - Two type annotations that the store's automated review reported as warnings are replaced. The plugin itself is unchanged: `main.js` is identical to 0.22.0.

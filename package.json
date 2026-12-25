@@ -1,6 +1,6 @@
 {
   "name": "three-d-codeblocks",
-  "version": "0.22.0",
+  "version": "0.22.1",
   "description": "Render 3D artifacts (GLB, glTF, STL) inline in your notes from a code block — orbit, zoom, pan, play animations, run shaders.",
   "type": "module",
   "scripts": {
