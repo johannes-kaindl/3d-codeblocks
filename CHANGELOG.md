@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Ctrl/Cmd+F searches the text of a `.shapes` file. Before, nothing happened.
+
+### Fixed
+
+- When a `.shapes` file becomes a code block, the file goes to the trash only after the block has been read back from the note on disk. Before, the file could end up in the trash without the block if you switched notes at that moment. If the block is missing, the file now stays and a notice says so.
+- Applying an answer from the panel as a new file or a new block writes only into the note that was open when you clicked. If you switch notes at that moment, a block stays in the panel and a new file is kept, and a notice says so. Before, the panel could report success without the block or link being in the note, or a note could lose its text.
+- In dark mode, the text cursor, the line numbers and the search bar of the text editor now follow the theme. Before, the cursor was black on a dark background and the line numbers stood on a white strip.
+- Several problems of one model stand on a line each instead of running together.
+- On phones, the view of a shader or `.shapes` file no longer runs under the floating navigation bar, which covered its last lines.
+
 ## [0.22.1] — 2026-12-25
 
 ### Fixed
