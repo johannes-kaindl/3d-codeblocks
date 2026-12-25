@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** App `three-d-codeblocks` (Plugin 3D Codeblocks): GLB, glTF, STL und weitere Formate in Notizen, die Shapes-Sprache und „Modell per Prompt“.
  *  Die CSS-Konstanten (`./styles`) laufen nicht über diesen Index, sonst landeten sie in `main.js`. */
 import type { Plugin } from "obsidian";
@@ -21,17 +21,18 @@ export async function mountThreeDCodeblocks(plugin: Plugin): Promise<ThreeDCodeb
   Object.defineProperties(plugin, {
     settings: forward("settings"),
     llm: forward("llm"),
+    llmVision: { get: () => app.llmVision, enumerable: true, configurable: true },
     promptHost: forward("promptHost"),
     active: { value: app.active, enumerable: true, configurable: true },
     saveSettings: { value: () => app.saveSettings(), writable: true, configurable: true },
     openPromptPanel: { value: (target?: PanelTarget) => app.openPromptPanel(target), writable: true, configurable: true },
     syncAllToolbars: { value: () => app.syncAllToolbars(), writable: true, configurable: true },
+    refreshPromptAccept: { value: () => app.refreshPromptAccept(), writable: true, configurable: true },
   });
   // Zuerst angemeldet, läuft deshalb beim Entladen nach allen späteren Registrierungen.
-  plugin.register(() => app.unload());
   // Vor dem ersten loadData: Sync vom anderen Gerät neu einlesen (Kit `external-settings`).
   const external = watchExternalSettings(plugin, () => app.settings, (data) => app.reloadSettings(data));
-  await app.load();
-  external.ready();
+  external.onUnload(() => app.unload());
+  await external.start(() => app.load());
   return app;
 }

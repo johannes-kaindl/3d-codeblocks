@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/texts-en.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/texts-en.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Englische Oberflächentexte (kanonisch, universeller Fallback). Schlüssel `bereich.name`; `{0}`, `{1}` … sind Platzhalter der Engine (code-kit `i18n`).
 // Die deutsche Fassung steht in `texts-de.ts`; tests/i18n.test.ts verlangt dieselben Schlüssel und Platzhalter.
 export const EN: Record<string, string> = {
@@ -18,7 +18,6 @@ export const EN: Record<string, string> = {
   "core.gltf.nodeGone": "{0} is not a movable object of this model",
   "edit.missingInEditFile": "Not saved: {1} is not in {0}. That file is older than the model; move or delete it and save again to start over.",
   "cmd.modelVersions": "Versions of the edited model file",
-  "act.modelVersions": "Versions of {0}",
   "panel.doneCreate": "Done — check the preview, then apply or change further, or press New to start another model.",
   "panel.unsupported": "{0} can't be changed by prompt.",
   "panel.acceptBlock": "As block",
@@ -107,6 +106,9 @@ export const EN: Record<string, string> = {
   "settings.acceptAs.block": "Code block at the cursor",
   "settings.acceptAs.file": "File in the attachment folder",
   "settings.llm": "Language model",
+  "settings.imageModel": "Model for runs with an image",
+  "settings.imageModel.desc": "Used when an image or a sketch goes to the model. It runs at the endpoint chosen above and applies only there: if another endpoint answers, the model from above is used. Choose again after you change the address of a row in the local list.",
+  "settings.imageModel.empty": "Same as above",
 
   // ── Befehle, Menü, Hinweise, Dialoge ──
   "cmd.editInPrompt": "Edit shapes model in prompt panel",
@@ -131,6 +133,7 @@ export const EN: Record<string, string> = {
   "notice.settingsDropped": "3D Codeblocks: some stored settings could not be read and were ignored ({0}).",
   "notice.shapesUnavailable": "3D Codeblocks: ```shapes code blocks unavailable — another plugin already uses that language.",
   "notice.embedsUnavailable": "3D Codeblocks: ![[…]] embeds unavailable (Obsidian embedRegistry missing).",
+  "notice.typingStandFailed": "The version of {0} before your typing could not be kept: {1}",
   "notice.shapesFilesUnavailable": "3D Codeblocks: .shapes files unavailable — another plugin already handles that extension.",
   "confirm.discardEdits": "Discard unsaved edits?",
   "confirm.discard": "Discard",
@@ -147,7 +150,8 @@ export const EN: Record<string, string> = {
   "shader.preview": "Image",
   "shader.empty": "This shader is empty. Write a mainImage(out vec4, in vec2) function.",
   "shader.noWebgl": "This device offers no WebGL 2, so the shader cannot be drawn.",
-  "shader.contextLost": "The graphics context was lost. Close and reopen the note.",
+  "shader.contextLost": "The graphics context was lost.",
+  "shader.retry": "Try again",
   "shader.blocked": "This shader blocked the app last time, so it does not start by itself.",
   "shader.showAnyway": "Show anyway",
   "shader.tooSlow": "Not played: one frame takes more than {0} ms on the GPU.",
@@ -171,6 +175,7 @@ export const EN: Record<string, string> = {
   "handles.noParts": "No parts to edit",
   "handles.locked": "This line has unrecognised words and is not rewritten",
   "handles.conflict": "Not saved: the text has changed in the meantime",
+  "handles.ambiguous": "Not saved: this block is in the note more than once, and the note has changed. It is not clear which one is meant.",
   "handles.sourceChanged": "Editing ended: the text changed, unsaved moves are discarded",
   "handles.discarded": "Unsaved moves were discarded",
   "handles.saved": "Model saved",
@@ -196,6 +201,7 @@ export const EN: Record<string, string> = {
   "block.upToDate": "View already up to date",
   "block.viewCleared": "View cleared",
   "block.viewSaved": "View saved",
+  "block.ambiguous": "Not saved: this model is in the note more than once, and the note has changed. Click the model in the view you can see, then save again.",
   "block.saveFailed": "Could not save view: {0}",
   "sv.model": "Model",
   "sv.text": "Text",
@@ -248,6 +254,7 @@ export const EN: Record<string, string> = {
   "conv.createFailedAnon": "Could not create the file: {0} — nothing was changed.",
   "conv.whyNoteChanged": "The note changed while converting",
   "conv.whyUpdateFailed": "Could not update the note ({0})",
+  "conv.altered": "{0} {1} was kept.",
   "conv.rolledBack": "{0} — nothing was changed (the new file was removed again).",
   "conv.rollbackFailed": "{0} — the note is unchanged, but the new file {1} could not be removed ({2}). Delete it by hand.",
   "conv.moved": "Moved the block to {0}.",
@@ -284,6 +291,7 @@ export const EN: Record<string, string> = {
   "conv.noteChangedKept": "{0} changed while converting — nothing was changed and {1} was kept.",
   "conv.blockNotInNote": "{0} does not contain the new code block, so {1} was kept. You may have switched notes while converting; run the command again.",
   "conv.doneFileChanged": "{0} is now a code block in {1}, but the file changed meanwhile, so it was left in place at {2}.",
+  "conv.noteBusy": "Obsidian is still saving it",
   "conv.doneNoteNotSaved": "{0} is now a code block in {1}, but the note could not be saved yet ({2}), so the file was left in place at {3}.",
   "conv.doneTrashFailed": "{0} is now a code block in {1}, but the file could not be moved to the trash ({2}). It is still at {3}.",
   "conv.done": "{0} is now a code block in {1}. {2}",
@@ -387,6 +395,7 @@ export const EN: Record<string, string> = {
   "quality.perRequest": "request",
   "quality.create.measured": "test prompts gave a plausible 3D model",
   "quality.refine.measured": "test change requests were applied correctly",
+  "quality.arrange.line": "Measured: {0} of {1} answers moved and scaled the right objects ({2}, {3}, {4} requests, {5} runs each).",
   "quality.failCreate": "The answer could not be turned into a model.",
   "quality.failRefine": "The change list could not be applied.",
 };

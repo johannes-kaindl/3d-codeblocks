@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/block-child.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/obsidian/block-child.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der ` ```3d file: `-Codeblock als MarkdownRenderChild — jetzt ein duenner Adapter
 // um `ViewerHost`. Der Block kuemmert sich nur um: Config parsen, Datei aufloesen,
 // `modify`-Abo, Sichtbarkeits-Observer. Alles Byte→Viewport→Poster→Fehler liegt im Host.
@@ -20,7 +20,7 @@ import type { EditUiModel } from "../core/edit-session";
 import type { ViewSpec } from "../core/view-spec";
 import { toViewModel } from "../core/view-model";
 import type { SceneColors } from "../viewer/scene";
-import { BlockChangedError, writeBlockBody, type WritePorts } from "../../../kit/block-writer";
+import { BlockAmbiguousError, BlockAnchor, BlockChangedError, writeBlockBody, type WritePorts } from "../../../kit/block-writer";
 import { EditCoordinator, type EditIo } from "./edit-mode";
 import { readModel, resolveModelPath } from "./file-source";
 import { buildBox, renderHint, renderMessage, syncBadge, type BoxParts } from "./render-box";
@@ -57,7 +57,7 @@ export interface BlockDeps {
   active: ActiveViewport;
   writePorts: WritePorts;
   /** Zeilen dieses Blocks — `null`, wenn Obsidian sie nicht kennt (Popover, Export). */
-  sectionInfo: () => { lineStart: number; lineEnd: number } | null;
+  sectionInfo: () => { lineStart: number; lineEnd: number; text?: string } | null;
   /** Ist die Sidebar (Task 10) gerade offen? Entscheidet mit, ob die Toolbar erscheint. */
   panelVisible: () => boolean;
   /** I/O fuer den Edit-Modus (Original lesen, Edit-Datei schreiben) — `vaultEditIo(app)`. */
@@ -70,6 +70,8 @@ export interface BlockDeps {
   alive?: () => boolean;
   /** Rueckfrage, bevor die gespeicherte Ansicht aus dem Block entfernt wird (UI-STANDARD: folgenreich, nicht rueckholbar ohne Undo). */
   confirmClearView: () => Promise<boolean>;
+  /** Öffnet das Prompt-Fenster für das Modell dieses Blocks; fehlt es, zeigt die Leiste den Knopf nicht. */
+  openInPanel?: (target: PanelTarget) => void;
 }
 
 export class ModelBlock extends MarkdownRenderChild implements ViewportController {
@@ -88,12 +90,15 @@ export class ModelBlock extends MarkdownRenderChild implements ViewportControlle
   private badge: HTMLElement | null = null;
   private unloaded = false;
   private edit: EditCoordinator | null = null;
+  /** Obsidian kann dieses Element an einen gleichen Block weiterreichen; geschrieben wird nur in den, den die Person angefasst hat. */
+  private readonly anchor: BlockAnchor;
 
   constructor(containerEl: HTMLElement, source: string, sourcePath: string, deps: BlockDeps) {
     super(containerEl);
     this.source = source;
     this.sourcePath = sourcePath;
     this.deps = deps;
+    this.anchor = new BlockAnchor(() => this.deps.sectionInfo());
   }
 
   onload(): void {
@@ -114,8 +119,10 @@ export class ModelBlock extends MarkdownRenderChild implements ViewportControlle
     this.host = new ViewerHost(this.parts.stage, this.parts.message, {
       ...this.deps,
       managed: true,
-      budget: wrapBudgetWithActive(this.deps.budget, this.deps.active, this),
+      budget: wrapBudgetWithActive(this.deps.budget, this.deps.active, this, () => this.anchor.touch()),
     });
+    // Die Knöpfe am Block meinen diesen Block. In der Fangphase, weil sie den Klick nicht weiterreichen.
+    this.containerEl.addEventListener("click", () => this.anchor.touch(), true);
 
     this.edit = new EditCoordinator({
       io: this.deps.editIo,
@@ -204,6 +211,10 @@ export class ModelBlock extends MarkdownRenderChild implements ViewportControlle
       new Notice(t("reason.noBlock"));
       return;
     }
+    if (!this.anchor.held()) {
+      new Notice(t("block.ambiguous"));
+      return;
+    }
 
     // Obsidian liefert `source` u. U. mit einem trailing "\n" (siehe `stripTrailingNewline`).
     // `bodyAt` in vendor/kit/block-writer.ts haengt nie einen Trenner an einen rekonstruierten Rumpf —
@@ -221,16 +232,18 @@ export class ModelBlock extends MarkdownRenderChild implements ViewportControlle
     try {
       await writeBlockBody(
         this.deps.writePorts,
-        { path: this.sourcePath, lineStart: info.lineStart, lineEnd: info.lineEnd, fence: "3d" },
+        { path: this.sourcePath, lineStart: info.lineStart, lineEnd: info.lineEnd, fence: "3d", seen: info.text },
         body,
         next,
       );
       new Notice(spec === null ? t("block.viewCleared") : t("block.viewSaved"));
+      // Das Element steht jetzt an einem gleichen Block: Die Seitenleiste wartet, bis jemand wieder ein Modell anfasst.
+      if (!this.anchor.held()) this.deps.active.clearIf(this);
     } catch (error) {
       new Notice(
-        error instanceof BlockChangedError
-          ? error.message
-          : t("block.saveFailed", errorMessage(error)),
+        error instanceof BlockAmbiguousError ? t("block.ambiguous")
+          : error instanceof BlockChangedError ? t("handles.conflict")
+            : t("block.saveFailed", errorMessage(error)),
       );
     }
   }
@@ -348,7 +361,7 @@ export class ModelBlock extends MarkdownRenderChild implements ViewportControlle
     // haengende Leiste wuerde bei jedem dieser Wege verschwinden und nie zurueckkommen,
     // weil `syncToolbar()` nur den initialen Ladeweg abdeckt. `viewport` ist Geschwister
     // der Buehne, nicht Kind, und ueberlebt deshalb alle drei.
-    this.toolbar = buildToolbar(this.parts.viewport, this, this.edit?.uiModel() ?? null);
+    this.toolbar = buildToolbar(this.parts.viewport, this, this.edit?.uiModel() ?? null, this.deps.openInPanel);
   }
 
   /** Zeigt dieser Block das Original, obwohl daneben eine `.edit.`-Datei liegt?

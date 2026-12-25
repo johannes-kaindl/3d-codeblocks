@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/shader-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/obsidian/shader-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Eine Shader-Anzeige (Codeblock, Einbettung, Dateiansicht): fremdes GLSL läuft erst nach einem Klick (das Öffnen einer Notiz übersetzt und zeichnet nichts), dann Standbild, Bewegung nur per Knopf, Pause außerhalb des Sichtfelds,
 // Fehler mit Zeile. Braucht ein Bild länger als `GPU_LIMIT_MS` auf der GPU (`gpu-fence`), bleibt es ein Standbild mit Hinweis. Ein schwerer Shader kann Obsidian einfrieren: Absturzmarke vor jedem Zeichnen (code-kit `render-guard`), danach startet
 // derselbe Inhalt nicht von selbst. Die WebGL-Ansichten zählen mit den 3D-Modellen in dasselbe Budget.
@@ -12,7 +12,7 @@ import { t } from "../strings";
 
 /** Größtes Bild: bei mehr Punkten wird die Auflösung heruntergerechnet (Kosten wachsen mit der Fläche). */
 const MAX_PIXELS = 1280 * 720;
-/** Beim Abspielen hält erst das zweite zu teure Bild in Folge an (ein einzelner Ruckler reicht nicht). */
+/** Erst das zweite zu teure Bild in Folge hält an (ein einzelner Ruckler reicht nicht). */
 const SLOW_FRAMES = 2;
 
 export interface ShaderHostDeps {
@@ -36,6 +36,8 @@ export class ShaderHost {
   private visible = true;
   private frameHandle: number | null = null;
   private stillHandle: number | null = null;
+  /** Ein Standbild wurde gewünscht, während eine Messung lief: es kommt danach, damit die letzte Mausstellung zu sehen ist. */
+  private stillWanted = false;
   private lastFrame: number | null = null;
   private time = 0;
   private frames = 0;
@@ -135,9 +137,7 @@ export class ShaderHost {
       event.preventDefault();
       // `dispose()` verliert den Kontext selbst; das Ereignis kommt später und darf den Nachfolger nicht abräumen.
       if (this.canvas !== canvas) return;
-      // Der Treiber hat abgebrochen: auch beim Tippen (`keepOnEdit`) wartet der nächste Stand wieder auf den Klick. Die Absturzmarke bleibt stehen.
-      this.activated = false;
-      this.fail(t("shader.contextLost"));
+      this.lost();
     });
     const ticket = this.deps.guard()?.begin(this.code, this.win);
     const result = this.runner.compile(this.code);
@@ -172,15 +172,50 @@ export class ShaderHost {
 
   /** Das erste Bild enthält den Aufbau der Pipeline: ist es zu teuer, entscheidet ein zweites. */
   private checkFirstFrame(): void {
-    this.watch((first) => {
-      if (first === "ok") return this.schedule();
-      if (first === "stuck") return this.tooSlow(false);
-      if (first === "lost") return;
-      this.drawFrame(0);
-      this.watch((second) => {
-        if (second === "ok") return this.schedule();
-        if (second !== "lost") this.tooSlow(second === "slow");
-      });
+    this.judge(() => {
+      if (this.slowFrames > 0) {
+        this.drawFrame(0);
+        this.judge(() => this.settled());
+      } else this.settled();
+    });
+  }
+
+  /** Misst das eben gezeichnete Bild. `next` läuft nur, wenn es weitergehen darf: nicht nach dem zweiten zu teuren Bild in Folge und nicht nach einem Abbruch. */
+  private judge(next: () => void): void {
+    this.watch((verdict) => {
+      this.slowFrames = verdict === "ok" ? 0 : this.slowFrames + 1;
+      if (verdict === "lost") return this.lost();
+      if (verdict === "stuck" || this.slowFrames >= SLOW_FRAMES) return this.tooSlow(verdict !== "stuck");
+      next();
+    });
+  }
+
+  /** Die GPU ist frei: nachholen, was während der Messung gewünscht wurde. */
+  private settled(): void {
+    this.schedule();
+    if (this.stillWanted && !this.playing) this.drawStill();
+  }
+
+  /** Der Treiber hat abgebrochen. Während einer Messung war es dieses Bild, sonst ist die Ursache unbekannt. Auch beim Tippen (`keepOnEdit`) wartet der nächste Stand wieder auf den Klick;
+   *  die Absturzmarke bleibt stehen. */
+  private lost(): void {
+    const measuring = this.unwatch !== null || this.slowFrames > 0;
+    this.activated = false;
+    if (measuring) return this.tooSlow(false);
+    this.deps.budget.unregister(this.id);
+    this.fail(t("shader.contextLost"));
+    this.offerRetry();
+  }
+
+  /** Ein neuer Versuch, von vorn und ohne die Mausstellung (sie kann das Teure gewesen sein). */
+  private offerRetry(): void {
+    const again = this.message.createEl("button", { text: t("shader.retry") });
+    again.addEventListener("click", (event) => {
+      event.stopPropagation();
+      this.time = 0;
+      this.frames = 0;
+      this.mouse = [0, 0, 0, 0];
+      this.start();
     });
   }
 
@@ -194,6 +229,7 @@ export class ShaderHost {
     else this.stage.addClass("tdcb-hidden");
     this.message.empty();
     this.message.createDiv({ cls: "tdcb-hint", text: t("shader.tooSlow", GPU_LIMIT_MS) });
+    this.offerRetry();
   }
 
   private buildControls(): void {
@@ -212,7 +248,7 @@ export class ShaderHost {
       event.stopPropagation();
       this.time = 0;
       this.frames = 0;
-      if (!this.unwatch) this.drawFrame(0);
+      if (!this.playing) this.drawStill();
     });
     this.syncButton();
   }
@@ -253,7 +289,8 @@ export class ShaderHost {
 
   private readonly tick = (timestamp: number): void => {
     this.frameHandle = null;
-    if (!this.playing || !this.visible || !this.runner) return;
+    // Misst gerade ein Standbild, geht es nach dessen Ergebnis weiter (`settled`).
+    if (!this.playing || !this.visible || !this.runner || this.unwatch) return;
     // Zeit nach der Uhr (nicht je Bild), nach einer Pause kein Sprung.
     const delta = this.lastFrame === null ? 0 : Math.min((timestamp - this.lastFrame) / 1000, 0.1);
     this.lastFrame = timestamp;
@@ -265,11 +302,7 @@ export class ShaderHost {
       this.deps.budget.keepAlive?.(this.id);
     }
     // Das nächste Bild erst, wenn die GPU dieses fertig hat: so staut sich nichts.
-    this.watch((verdict) => {
-      this.slowFrames = verdict === "ok" ? 0 : this.slowFrames + 1;
-      if (verdict === "stuck" || this.slowFrames >= SLOW_FRAMES) return this.tooSlow(verdict !== "stuck");
-      if (verdict !== "lost") this.schedule();
-    });
+    this.judge(() => this.settled());
   };
 
   private drawFrame(delta: number): void {
@@ -288,12 +321,17 @@ export class ShaderHost {
     this.runner.draw({ time: this.time, delta, frame: this.frames, width, height, mouse: this.mouse });
   }
 
-  /** Angehalten: höchstens ein Bild je Bildschirm-Takt, sonst stauen sich bei teuren Shadern die Bilder. */
+  /** Angehalten: höchstens ein Bild je Bildschirm-Takt, und das nächste erst, wenn die GPU dieses fertig hat; sonst stauen sich beim Ziehen mit der Maus die Bilder eines teuren Shaders. */
   private drawStill(): void {
+    if (!this.runner) return;
+    this.stillWanted = true;
     if (this.stillHandle !== null || this.unwatch) return;
     this.stillHandle = this.win.requestAnimationFrame(() => {
       this.stillHandle = null;
+      if (this.unwatch) return;
+      this.stillWanted = false;
       this.drawFrame(0);
+      this.judge(() => this.settled());
     });
   }
 
@@ -346,6 +384,7 @@ export class ShaderHost {
     this.frameHandle = null;
     if (this.stillHandle !== null) this.win.cancelAnimationFrame(this.stillHandle);
     this.stillHandle = null;
+    this.stillWanted = false;
     this.observer?.disconnect();
     this.observer = null;
     this.button = null;

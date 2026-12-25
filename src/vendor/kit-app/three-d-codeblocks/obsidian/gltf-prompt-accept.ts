@@ -1,16 +1,15 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/gltf-prompt-accept.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/obsidian/gltf-prompt-accept.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Übernehmen für glTF/GLB (Spec Modell per Prompt § 6.2): geschrieben wird nur `name.edit.gltf`/`.edit.glb` (`core/edit-target`), nie das Original.
 // Grundlage ist die `.edit.`-Datei, wenn es sie gibt (Handänderungen darin bleiben), sonst das Original.
 //
 // Warum ein eigener Weg statt `acceptPanel` des Kits: der schreibt nur Text und nur in das Ziel selbst. Was dort der Rahmen leistet, steht deshalb hier:
 // Prüfung vor dem Schreiben, neu Lesen (ein inzwischen geändertes Ziel wird nicht überschrieben) und Schnappschuss vor jedem Überschreiben.
 import { editFormatFor, editTargetPath } from "../core/edit-target";
-import { glbJsonText } from "../core/gltf-inspect";
 import { patchGltfJson, withGlbJson } from "../core/gltf-patch";
 import { editsToward, nodeLines, trsFromNodeLines } from "../core/gltf-prompt";
 import { acceptText, type PanelState } from "../core/shapes/panel-state";
 import { t } from "../strings";
-import type { EditIo } from "./edit-mode";
+import { readGlb, type EditIo } from "./edit-mode";
 import { errorMessage } from "../../../kit/error-message";
 import type { ChangeFeedback, ChangeReviewHook } from "../../../kit/change-review";
 
@@ -28,8 +27,7 @@ export async function readGltfSource(io: EditIo, path: string): Promise<GltfSour
   const source = !target.inPlace && io.exists(target.path) ? target.path : path;
   if (!io.exists(source)) return null;
   if (editFormatFor(source) === "gltf-json") return { out: target.path, source, json: await io.readText(source), bytes: null };
-  const bytes = await io.readBinary(source);
-  const json = glbJsonText(bytes);
+  const { data: bytes, json } = await readGlb(io, source);
   return json === null ? null : { out: target.path, source, json, bytes };
 }
 

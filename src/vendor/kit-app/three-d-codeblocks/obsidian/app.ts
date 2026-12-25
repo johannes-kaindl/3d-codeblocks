@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import {
   MarkdownView,
   Notice,
@@ -10,7 +10,7 @@ import {
 } from "obsidian";
 import { PANEL_TEXTS } from "../ui-texts";
 import { getLang, t } from "../strings";
-import { DEFAULT_SETTINGS, loadSettings, type PluginSettings } from "../core/settings-types";
+import { DEFAULT_SETTINGS, FUNCTION_IMAGE, loadSettings, type PluginSettings } from "../core/settings-types";
 import { ActiveViewport, type ViewportController } from "../core/active-viewport";
 import { MODEL_FILE_EXTENSIONS } from "../core/format";
 import { INITIAL_PANEL, type PanelState, type PanelTarget } from "../core/shapes/panel-state";
@@ -19,6 +19,7 @@ import { confirmAction } from "../../../kit-obsidian/confirm";
 import { initPluginLanguage } from "../../../kit-obsidian/plugin-language";
 import { onEndpointManagerChanged } from "../../../kit-obsidian/endpoint-source";
 import { onLevelFor, thinkingFor, withThinkingLevel, type ThinkingLevel } from "../../../kit/sampling-profiles";
+import { withFunctionModel } from "../../../kit-obsidian/function-model-connection";
 import { createLlmConnection, type LlmConnection } from "../../../kit-obsidian/llm-connection";
 import { createPromptImages, type PromptImages } from "../../../kit-obsidian/prompt-images";
 import { kitSketchHost } from "../../../kit-obsidian/sketch-host";
@@ -51,6 +52,8 @@ import { exportShapesAsGltf } from "./shapes-export";
 import { saveViewAsImage } from "./save-image";
 import { ShapesFileView, VIEW_TYPE_SHAPES } from "./shapes-file-view";
 import { followSnapshotRenames, snapshotFile } from "../../../kit-obsidian/file-snapshot";
+import { createTypingStand } from "../../../kit/typing-stand";
+import { withDiskBom } from "../../../kit-obsidian/guarded-text-file-view";
 import { openSnapshotBrowser } from "../../../kit-obsidian/snapshot-browser";
 import { editTargetPath } from "../core/edit-target";
 import { modelBrowserOptions, modelSnapshotId, snapshotModel } from "./model-snapshots";
@@ -75,6 +78,7 @@ export interface ThreeDCodeblocksSeam {
   settings: PluginSettings;
   readonly active: ActiveViewport;
   llm: LlmConnection;
+  readonly llmVision: LlmConnection;
   promptHost: ShapesPanelHost;
   saveSettings(): Promise<void>;
   openPromptPanel(target?: PanelTarget): Promise<void>;
@@ -88,7 +92,8 @@ export type ThreeDCodeblocksPlugin = Plugin & ThreeDCodeblocksSeam;
 export class ThreeDCodeblocksApp {
   settings: PluginSettings = DEFAULT_SETTINGS;
   private history!: ReturnType<typeof createShapesHistory>;
-  private llmVision!: LlmConnection;
+  /** Die Verbindung für Läufe mit Bild; ihre Modelle zeigt die Zeile „Modell für Läufe mit Bild“. */
+  llmVision!: LlmConnection;
   private images!: PromptImages;
 
   // Alle Views (Block, gltf-Block, Embed, FileView) — bekommen `modify` und Theme-Wechsel.
@@ -118,10 +123,16 @@ export class ThreeDCodeblocksApp {
     return this.plugin.app;
   }
 
+  /** Die Verbindung für Bilder merkt sich ihren Endpunkt selbst. Neu auflösen meldet einer offenen Einstellungsseite den Wechsel. */
+  private reconnectImages(): void {
+    this.llmVision.invalidate();
+    void this.llmVision.resolve().catch(() => undefined);
+  }
+
   /** Die gemerkte Auflösung verwerfen und neu auflösen: erst danach nennt die Modellzeile eines offenen Panels das richtige Modell. */
   private reconnectModel(): void {
     this.llm.invalidate();
-    this.llmVision.invalidate();
+    this.reconnectImages();
     void this.llm.resolve().catch(() => undefined).then(() => {
       for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_PROMPT)) {
         if (leaf.view instanceof PromptPanelView) leaf.view.reloadModels();
@@ -134,6 +145,8 @@ export class ThreeDCodeblocksApp {
     const loaded = loadSettings(data);
     if (loaded.dropped.length > 0) console.warn("[three-d-codeblocks] unreadable settings ignored:", loaded.dropped);
     Object.assign(this.settings, loaded.settings);
+    // Ohne Wahl fehlt das Feld: eine am anderen Gerät zurückgenommene bliebe sonst stehen.
+    if (loaded.settings.functions === undefined) delete this.settings.functions;
     this.reconnectModel();
     this.refreshPromptPanels();
     this.settingTab?.update();
@@ -179,6 +192,8 @@ export class ThreeDCodeblocksApp {
         if (patch.endpoints !== undefined) this.settings.endpoints = patch.endpoints;
         if (patch.choice !== undefined) this.settings.endpointChoice = patch.choice;
         if (patch.request !== undefined) this.settings.request = patch.request;
+        // Ohne das ginge ein Bild nach dem Wechsel noch an den alten Endpunkt.
+        if (capability === "chat" && (patch.endpoints !== undefined || patch.choice !== undefined)) this.reconnectImages();
         // Modell, Endpunkt oder Denkstufe haben sich geaendert (auch im Einstellungen-Tab): die Modellzeile des Panels zieht nach.
         this.refreshPromptPanels();
         // Unverpackt zurueckgeben: das Kit macht aus einem abgelehnten Speichern eine Notice
@@ -202,7 +217,7 @@ export class ThreeDCodeblocksApp {
       run: this.history.wrapRun(createShapesRun({
         llm: this.llm,
         readTargetText: (target) => readShapesTarget(this.acceptEnv(), target),
-        image: { llm: this.llmVision, dataUrls: () => this.images.dataUrls() },
+        image: { llm: withFunctionModel(this.llmVision, FUNCTION_IMAGE, () => this.settings.functions), dataUrls: () => this.images.dataUrls() },
         lockedPrefixes: () => parseLockedPrefixes(this.settings.lockedNodePrefixes),
       })),
       model: () => {
@@ -254,7 +269,7 @@ export class ThreeDCodeblocksApp {
       snapshotModel: (path, content) => snapshotModel(this.app, this.plugin.manifest.id, path, content),
       alive: () => !this.unloaded,
       snapshotBeforeWrite: async (path, text) => {
-        const r = await snapshotFile(this.app, { pluginId: this.plugin.manifest.id, path, content: text });
+        const r = await snapshotFile(this.app, { pluginId: this.plugin.manifest.id, path, content: await withDiskBom(this.app, path, text) });
         if (!r.ok) console.warn("[three-d-codeblocks] version before saving moves not saved:", path, r.message);
         return r.ok;
       },
@@ -267,6 +282,7 @@ export class ThreeDCodeblocksApp {
         const block = new ModelBlock(el, source, ctx.sourcePath, {
           ...hostDeps,
           app: this.app,
+          openInPanel: (target) => void this.openPromptPanel(target),
           writePorts: obsidianWritePorts(this.app),
           confirmClearView: () =>
             confirmAction(this.app, {
@@ -276,7 +292,7 @@ export class ThreeDCodeblocksApp {
             }),
           sectionInfo: () => {
             const info = ctx.getSectionInfo(el);
-            return info ? { lineStart: info.lineStart, lineEnd: info.lineEnd } : null;
+            return info ? { lineStart: info.lineStart, lineEnd: info.lineEnd, text: info.text } : null;
           },
           panelVisible: () => this.panelVisible(),
         });
@@ -304,7 +320,7 @@ export class ThreeDCodeblocksApp {
           // Beim Klick gelesen (nicht beim Rendern): ein Block, der durch Tippen darueber wandert, meldet neue Zeilen.
           const sectionInfo = () => {
             const info = ctx.getSectionInfo(el);
-            return info ? { lineStart: info.lineStart, lineEnd: info.lineEnd } : null;
+            return info ? { lineStart: info.lineStart, lineEnd: info.lineEnd, text: info.text } : null;
           };
           const block = new GltfBlock(
             el,
@@ -318,7 +334,7 @@ export class ThreeDCodeblocksApp {
               moveToFile: () => {
                 const info = sectionInfo();
                 if (!info) return;
-                void convertBlockAt(this.convertEnv(), ctx.sourcePath, info.lineStart, info.lineEnd, source);
+                void convertBlockAt(this.convertEnv(), ctx.sourcePath, info.lineStart, info.lineEnd, source, info.text);
               },
             },
             "shapes",
@@ -348,7 +364,15 @@ export class ThreeDCodeblocksApp {
     }
     const unregisterShaderEmbeds = registerShaderEmbeds(this.app, shaderDeps);
     if (unregisterShaderEmbeds) this.plugin.register(unregisterShaderEmbeds);
-    this.plugin.registerView(VIEW_TYPE_SHADER, (leaf: WorkspaceLeaf) => new ShaderFileView(leaf, shaderDeps));
+    // Ein Stand vor dem Tippen, für `.shapes` und Shader-Dateien derselbe Weg; ein Fehlschlag wird gesagt und beim Weitertippen neu versucht.
+    const beforeTyping = createTypingStand<TFile>({
+      save: async ({ path }, text) => {
+        const r = await snapshotFile(this.app, { pluginId: this.plugin.manifest.id, path, content: await withDiskBom(this.app, path, text) });
+        if (!r.ok) new Notice(t("notice.typingStandFailed", path, r.message), 10000);
+        return r.ok;
+      },
+    });
+    this.plugin.registerView(VIEW_TYPE_SHADER, (leaf: WorkspaceLeaf) => new ShaderFileView(leaf, { ...shaderDeps, beforeTyping }));
     claimExtensions(this.plugin, [...SHADER_EXTENSIONS], VIEW_TYPE_SHADER, (_extension, error) => {
       console.warn("[three-d-codeblocks] .glsl files unavailable:", error);
     });
@@ -384,10 +408,7 @@ export class ThreeDCodeblocksApp {
       const view = new ShapesFileView(leaf, {
         ...hostDeps,
         createEditor: (parent, opts) => new SourceEditor(parent, opts),
-        snapshotTyping: async (path, text) => {
-          const r = await snapshotFile(this.app, { pluginId: this.plugin.manifest.id, path, content: text });
-          if (!r.ok) console.warn("[three-d-codeblocks] version before typing not saved:", path, r.message);
-        },
+        beforeTyping,
       });
       this.track(view);
       return view;
@@ -406,8 +427,7 @@ export class ThreeDCodeblocksApp {
         return true;
       },
     });
-    // Jede Datei: das Übernehmen in einen Block sichert die ganze Notiz unter ihrem Pfad.
-    followSnapshotRenames(this.plugin);
+    // Den Baum der Plugin-Kennung hängt `addSnapshotBrowserCommand` schon an das Umbenennen; hier der zweite Baum mit den `name.edit.*`-Dateien.
     followSnapshotRenames(this.plugin, modelSnapshotId(this.plugin.manifest.id));
     // `.shapes` getrennt: haelt ein anderes Plugin die Endung, wirft Obsidian — dann
     // sollen wenigstens glTF/GLB/STL weiter in der 3D-Ansicht aufgehen.

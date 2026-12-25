@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/shapes-convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/obsidian/shapes-convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Umwandeln ```shapes-Block <-> .shapes-Datei (Spec Modell per Prompt § 5.2). Beide Richtungen sind
 // ein UMZUG, keine Kopie: hinterher gibt es den Text genau einmal. Datenschutz geht vor Komfort:
 // jede Unsicherheit ist eine Ablehnung MIT Meldung, nie ein stilles Nichts und nie ein Schreibversuch.
@@ -8,7 +8,7 @@
 // Datei -> Block: erst die Notiz aendern (replaceLines prueft den erwarteten Text), DANACH die Datei in
 //   den Papierkorb. Scheitert das Ersetzen, bleibt die Datei unberuehrt; scheitert der Papierkorb, bleibt
 //   die Datei stehen (nie ein Rollback durch Neuanlegen).
-import { MarkdownView, TFile, type App } from "obsidian";
+import { TFile, type App, type MarkdownView } from "obsidian";
 import { parseBlockConfig } from "../core/block-config";
 import { findFenceAt, listFences, type Fence } from "../../../kit/fences";
 import { exportBaseName } from "../core/shapes/export";
@@ -23,12 +23,16 @@ import {
   type NoteText,
 } from "../core/shapes/references";
 import { BlockChangedError, replaceLines, type WritePorts } from "../../../kit/block-writer";
-import { readNoteText } from "../../../kit/note-edit";
+import { NoteAlteredError, NoteBusyError, readNoteText } from "../../../kit/note-edit";
 import { resolveModelPath } from "./file-source";
 import { ShapesFileView, VIEW_TYPE_SHAPES } from "./shapes-file-view";
 import { t } from "../strings";
 import { errorMessage } from "../../../kit/error-message";
 import { createAttachmentFile } from "../../../kit-obsidian/panel-accept";
+import { NoteNotSavedError } from "../../../kit-obsidian/edit-note";
+import { flushNote } from "../../../kit-obsidian/note-flush";
+import { readUtf8 } from "../../../kit-obsidian/read-utf8";
+import { noteNotUtf8Text } from "../../../kit-obsidian/write-ports";
 import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
 
 export interface ConvertEnv {
@@ -115,10 +119,13 @@ export type MoveResult =
   /** Anlegen gescheitert; `path` ist leer, wenn schon die Pfadvergabe scheiterte. */
   | { ok: false; step: "create"; path: string; error: string }
   /** Das Ersetzen im Block gescheitert, die neue Datei wieder entfernt. `error` ist `null`, wenn sich die Notiz geändert hatte. */
-  | { ok: false; step: "replace"; path: string; error: string | null; removeError: string | null };
+  | { ok: false; step: "replace"; path: string; error: string | null; removeError: string | null }
+  /** Die Notiz trägt danach einen anderen Text als geplant. Sie kann schon auf die Datei verweisen, also bleibt sie. */
+  | { ok: false; step: "altered"; path: string; error: string };
 
-/** Der gemeinsame Umzug: erst die Datei anlegen, dann den Zaun ersetzen, bei Scheitern die Datei zurueck. */
-export async function moveShapesFence(app: App, ports: WritePorts, file: TFile, fence: Fence, lines: string[]): Promise<MoveResult> {
+/** Der gemeinsame Umzug: erst die Datei anlegen, dann den Zaun ersetzen, bei Scheitern die Datei zurueck. `seen` ist der Text, aus dem die Zeilen des Zauns stammen: Steht derselbe Block
+ *  mehrmals in der Notiz, belegt er, welcher gemeint ist. */
+export async function moveShapesFence(app: App, ports: WritePorts, file: TFile, fence: Fence, lines: string[], seen: string = lines.join("\n")): Promise<MoveResult> {
   const expected = lines.slice(fence.openLine, fence.closeLine + 1).join("\n");
 
   let created: TFile | null = null;
@@ -140,8 +147,9 @@ export async function moveShapesFence(app: App, ports: WritePorts, file: TFile, 
 
   try {
     const linktext = app.metadataCache.fileToLinktext(created, file.path, false);
-    await replaceLines(ports, file.path, fence.openLine, fence.closeLine, expected, referenceBlock(linktext));
+    await replaceLines(ports, file.path, fence.openLine, fence.closeLine, expected, referenceBlock(linktext), seen);
   } catch (error) {
+    if (error instanceof NoteAlteredError && error.changed) return { ok: false, step: "altered", path, error: error.message };
     const why = error instanceof BlockChangedError ? null : errorMessage(error);
     try {
       await app.fileManager.trashFile(created);
@@ -156,13 +164,14 @@ export async function moveShapesFence(app: App, ports: WritePorts, file: TFile, 
 function moveMessage(r: MoveResult): string {
   if (r.ok) return t("conv.moved", r.path);
   if (r.step === "exists") return t("conv.exists", r.path);
+  if (r.step === "altered") return t("conv.altered", r.error, r.path);
   if (r.step === "create") return r.path ? t("conv.createFailed", r.path, r.error) : t("conv.createFailedAnon", r.error);
   const why = r.error === null ? t("conv.whyNoteChanged") : t("conv.whyUpdateFailed", r.error);
   return r.removeError === null ? t("conv.rolledBack", why) : t("conv.rollbackFailed", why, r.path, r.removeError);
 }
 
-async function moveFenceToFile(env: ConvertEnv, file: TFile, fence: Fence, lines: string[]): Promise<boolean> {
-  const result = await moveShapesFence(env.app, env.ports, file, fence, lines);
+async function moveFenceToFile(env: ConvertEnv, file: TFile, fence: Fence, lines: string[], seen?: string): Promise<boolean> {
+  const result = await moveShapesFence(env.app, env.ports, file, fence, lines, seen);
   env.notice(moveMessage(result));
   return result.ok;
 }
@@ -172,9 +181,10 @@ async function moveFenceToFile(env: ConvertEnv, file: TFile, fence: Fence, lines
  * Wie `convertBlockToFile`, aber ohne Cursor: der Block wird ueber die Zeilen aus dem Markdown-
  * Nachbearbeiter (`lineStart`/`lineEnd` = die Zaunzeilen, 0-basiert) gefunden. Die Notiz wird neu gelesen
  * und der Zaun an `lineStart` geprueft (Sprache, Schlusszeile); stimmt etwas nicht, ist der Block gewandert
- * und nichts wird geaendert. Ein Zaun in einem Zitat/Callout ist von hier aus nicht auffindbar: dieselbe Ablehnung. `expectedBody` ist der gerenderte Blocktext.
+ * und nichts wird geaendert. Ein Zaun in einem Zitat/Callout ist von hier aus nicht auffindbar: dieselbe Ablehnung. `expectedBody` ist der gerenderte Blocktext, `seen` der
+ * Notiztext, zu dem die Zeilen gehoeren: ohne ihn wird ein Block, der mehrmals in der Notiz steht, nur nach dem frisch gelesenen Text gewaehlt.
  */
-export async function convertBlockAt(env: ConvertEnv, path: string, lineStart: number, lineEnd: number, expectedBody: string): Promise<boolean> {
+export async function convertBlockAt(env: ConvertEnv, path: string, lineStart: number, lineEnd: number, expectedBody: string, seen?: string): Promise<boolean> {
   const { app, ports, notice } = env;
   const file = app.vault.getFileByPath(path);
   let text: string;
@@ -206,7 +216,7 @@ export async function convertBlockAt(env: ConvertEnv, path: string, lineStart: n
     notice(checked.problem);
     return false;
   }
-  return moveFenceToFile(env, file, checked.fence, checked.lines);
+  return moveFenceToFile(env, file, checked.fence, checked.lines, seen);
 }
 
 /** Der ```shapes-Zaun, der GENAU an `lineStart` oeffnet und an `lineEnd` schliesst (Zeilen aus dem Nachbearbeiter,
@@ -330,7 +340,7 @@ export async function convertFileToBlock(env: ConvertEnv): Promise<boolean> {
     notice(result.message());
     return result.ok;
   } catch (error) {
-    notice(t("conv.convertFailed", file.name, errorMessage(error)));
+    notice(error instanceof NoteAlteredError && error.changed ? t("conv.altered", error.message, file.path) : t("conv.convertFailed", file.name, errorMessage(error)));
     return false;
   }
 }
@@ -359,8 +369,12 @@ function trashOutcome(app: App): string {
  *  die Ablehnung. `message` baut den Text erst beim Aufruf, damit das CLI ihn englisch lesen kann. */
 export type UnpackPlan = { ok: true; ref: ModelReference } | { ok: false; message: () => string };
 
+/** Der Text zieht um und die Datei verschwindet: mit Ersatzzeichen gelesen, wären ihre Umlaute danach nirgends mehr. */
+const notUtf8 = (path: string): { ok: false; message: () => string } => ({ ok: false, message: () => noteNotUtf8Text(path) });
+
 /** `onScan` meldet einen grossen Vault (ueber 300 gelesene Notizen), bevor gelesen wird. */
 export async function planFileToBlock(app: App, ports: WritePorts, file: TFile, onScan?: (notes: number) => void): Promise<UnpackPlan> {
+  if ((await readUtf8(app, file)) === null) return notUtf8(file.path);
   // Markdown UND Canvas/Base: eine Canvas-Datei oder eine Base kann die Datei einbetten. Gelesen wird
   // von der Platte (read), nicht aus dem Cache: ein veralteter Cache liesse einen Verweis verschwinden.
   const scanned = app.vault.getFiles().filter((f) => SCANNED_EXTENSIONS.has(f.extension.toLowerCase()));
@@ -380,7 +394,10 @@ export async function planFileToBlock(app: App, ports: WritePorts, file: TFile, 
   // Sicherheitsnetz: jede Erwaehnung des Dateinamens, die kein gefundener Verweis ist (Text, gleichnamige
   // Datei woanders, Canvas, Base). Im Zweifel bleibt die Datei, wo sie ist.
   if (mentions.length > 0) return { ok: false, message: () => mentionNotice(file, mentions) };
-  return { ok: true, ref: refs[0]! };
+  const ref = refs[0]!;
+  // Auch die Notiz muss UTF-8 sein. Der Schreiber prüft das selbst; hier sagt es schon der Probelauf der CLI.
+  if (notes.some((n) => n.path === ref.notePath && n.text.includes("\uFFFD")) && (await ports.isUtf8?.(ref.notePath)) === false) return notUtf8(ref.notePath);
+  return { ok: true, ref };
 }
 
 /** Ausgang des Rueckwegs. `ok`: die Notiz traegt den Block; `trashed` false, wenn die Datei trotzdem stehen blieb. */
@@ -398,7 +415,8 @@ export async function unpackShapesFile(app: App, ports: WritePorts, file: TFile,
   const leaves = app.workspace.getLeavesOfType(VIEW_TYPE_SHAPES).filter((l) => l.view instanceof ShapesFileView && l.view.file?.path === file.path);
   const views = leaves.map((l) => l.view as ShapesFileView);
   for (const view of views) await view.save();
-  const text = await app.vault.read(file);
+  const text = await readUtf8(app, file);
+  if (text === null) return notUtf8(file.path);
   // Unmittelbar vor dem Schreiben: hat sich die Datei seit dem Lesen geaendert, wuerde der Umzug
   // fremde Aenderungen verlieren.
   if ((await app.vault.read(file)) !== text) return { ok: false, message: () => t("conv.fileChanged", file.name) };
@@ -416,12 +434,12 @@ export async function unpackShapesFile(app: App, ports: WritePorts, file: TFile,
   // waehrend des Schreibens die Notiz wechselt, verliert die Einfuegung, ohne dass etwas wirft.
   let onDisk: string;
   try {
-    for (const leaf of app.workspace.getLeavesOfType("markdown")) {
-      if (leaf.view instanceof MarkdownView && leaf.view.file?.path === ref.notePath) await leaf.view.save();
-    }
+    await flushNote(app, ref.notePath);
     onDisk = await ports.vault.read(ref.notePath);
   } catch (error) {
-    return kept(() => t("conv.doneNoteNotSaved", file.name, ref.notePath, errorMessage(error), file.path));
+    // Die Fehler von `flushNote` sind ganze Sätze über eine Notiz, in die nichts geschrieben wurde; hier steht der Block schon im Editor, es zählt nur der Grund.
+    const why = (): string => (error instanceof NoteBusyError ? t("conv.noteBusy") : errorMessage(error instanceof NoteNotSavedError ? (error.cause ?? error) : error));
+    return kept(() => t("conv.doneNoteNotSaved", file.name, ref.notePath, why(), file.path));
   }
   if (!onDisk.replace(/\r\n/g, "\n").includes(block)) return { ok: false, message: () => t("conv.blockNotInNote", ref.notePath, file.path) };
 

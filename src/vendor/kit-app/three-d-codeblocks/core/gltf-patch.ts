@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/core/gltf-patch.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/core/gltf-patch.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // glTF byte-schonend analysieren und patchen — pure, ohne three.
 //
 // Der Editor exportiert NIE die Szene: gespeichert wird durch gezieltes Ersetzen
@@ -11,8 +11,9 @@ import {
   GLB_CHUNK_HEADER_BYTES,
   GLB_HEADER_BYTES,
   GLB_MAGIC,
+  glbIsUtf8,
   glbJsonText,
-} from "./gltf-inspect";
+} from "../../../kit/glb-json";
 import { t } from "../strings";
 
 export type Vec3 = [number, number, number];
@@ -146,7 +147,8 @@ export function patchGlbContainer(buffer: ArrayBuffer, edits: TrsEdit[]): ArrayB
 
 /** Derselbe Container mit anderem JSON-Chunk; die übrigen Chunks bleiben Byte für Byte. */
 export function withGlbJson(buffer: ArrayBuffer, json: string): ArrayBuffer {
-  if (glbJsonText(buffer) === null) throw new Error(t("edit.invalidGlb"));
+  const old = glbJsonText(buffer);
+  if (old === null || !glbIsUtf8(buffer, old)) throw new Error(t("edit.invalidGlb"));
   const patchedJson = new TextEncoder().encode(json);
   // GLB-Spec: JSON-Chunk mit 0x20 (Space) auf ein Vielfaches von 4 auffuellen.
   const paddedLength = (patchedJson.length + 3) & ~3;

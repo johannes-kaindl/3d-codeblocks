@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/gltf-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/obsidian/gltf-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der ` ```gltf `-Codeblock: glTF-JSON steht direkt im Block (kein Datei-Verweis).
 // Fuer kleine, handgeschriebene oder Skizzen-Modelle im Vault. GLB (binaer) passt
 // nicht in einen Text-Block — dafuer bleibt `file:`/Embed der Weg.
@@ -15,7 +15,9 @@
 // shapes-DSL statt glTF-JSON. Die Umwandlung macht der ViewerHost (format "shapes");
 // hier kommen nur Kopfzeilen (title, height, view) hinzu, die ein gltf-Block nicht hat.
 import { MarkdownRenderChild, Notice } from "obsidian";
-import { BlockChangedError, writeBlockBody, type WritePorts } from "../../../kit/block-writer";
+import { BlockAmbiguousError, BlockAnchor, BlockChangedError, checkBlockWrite, writeBlockBody, type BlockLocation, type WritePorts } from "../../../kit/block-writer";
+import type { BlockTarget } from "../../../kit-obsidian/panel-accept";
+import { noteNotUtf8Text } from "../../../kit-obsidian/write-ports";
 import type { ActiveViewport, ViewportController } from "../core/active-viewport";
 import type { PanelTarget } from "../core/shapes/panel-state";
 import { parseShapes } from "../core/shapes/parse";
@@ -35,7 +37,7 @@ export interface GltfBlockDeps extends HostBaseDeps {
   /** Pfad der Notiz, in der der Block steht (nur `shapes`: Ziel fuer das Prompt-Panel). */
   sourcePath?: string;
   /** Zeilen des Blocks (Zaunzeilen) — `null`, wenn Obsidian sie nicht kennt (Embed, Popover). */
-  sectionInfo?: () => { lineStart: number; lineEnd: number } | null;
+  sectionInfo?: () => { lineStart: number; lineEnd: number; text?: string } | null;
   openInPanel?: (target: PanelTarget) => void;
   moveToFile?: () => void;
   /** Mit beidem (und Zeilen) gibt es die Anfasser (Spec § 6.5). */
@@ -59,6 +61,8 @@ export class GltfBlock extends MarkdownRenderChild {
 
   // Im Konstruktor gesetzt: Feld-Initialisierer laufen vor den Parameter-Properties, `kind` waere dort noch leer.
   readonly controller: ViewportController;
+  /** Wie in `ModelBlock`: Obsidian kann dieses Element an einen gleichen Block weiterreichen. */
+  private readonly anchor: BlockAnchor;
 
   constructor(
     containerEl: HTMLElement,
@@ -67,6 +71,7 @@ export class GltfBlock extends MarkdownRenderChild {
     private readonly kind: InlineBlockKind = "gltf",
   ) {
     super(containerEl);
+    this.anchor = new BlockAnchor(() => this.deps.sectionInfo?.() ?? null);
     this.controller = {
       ...readOnlyController(() => this.host, () => this.label()),
       ...(kind === "shapes" ? { shapesTarget: () => this.target(), editPanel: () => this.handles?.uiModel() ?? null } : {}),
@@ -78,11 +83,12 @@ export class GltfBlock extends MarkdownRenderChild {
     return parseShapes(this.source).header.title ?? t("view.shapesBlock");
   }
 
-  /** Beim Klick gelesen, nie gemerkt: Zeilen verschieben sich, sobald darueber getippt wird. */
+  /** Beim Klick gelesen, nie gemerkt: Zeilen verschieben sich, sobald darueber getippt wird. Kein Ziel, wenn das Element inzwischen an einem gleichen Block steht. */
   private target(): PanelTarget | null {
     const info = this.deps.sectionInfo?.();
-    if (!info || this.deps.sourcePath === undefined) return null;
-    return { kind: "block", path: this.deps.sourcePath, lineStart: info.lineStart, lineEnd: info.lineEnd, label: this.label(), body: this.source };
+    if (!info || this.deps.sourcePath === undefined || !this.anchor.held()) return null;
+    const block: BlockTarget = { kind: "block", path: this.deps.sourcePath, lineStart: info.lineStart, lineEnd: info.lineEnd, label: this.label(), body: this.source, seen: info.text };
+    return block;
   }
 
   onload(): void {
@@ -95,8 +101,9 @@ export class GltfBlock extends MarkdownRenderChild {
       ...this.deps,
       managed: true,
       onRemount: () => this.handles?.end(t("handles.discarded")),
-      budget: wrapBudgetWithActive(this.deps.budget, this.deps.active, this.controller),
+      budget: wrapBudgetWithActive(this.deps.budget, this.deps.active, this.controller, () => this.anchor.touch()),
     });
+    this.containerEl.addEventListener("click", () => this.anchor.touch(), true);
     // Nur mit Ort in der Notiz (nicht in Embed/Popover): ohne Zeilen gibt es nichts, was Panel oder Anfasser aendern koennten.
     if (this.kind === "shapes" && this.deps.sectionInfo?.()) {
       if (this.deps.writePorts && this.deps.sourcePath !== undefined) this.handles = this.createHandles(this.deps.writePorts, this.deps.sourcePath);
@@ -139,22 +146,34 @@ export class GltfBlock extends MarkdownRenderChild {
           return ok;
         }),
       write: async (base, next, ctx) => {
+        // Zeilen beim Speichern lesen: sie wandern, wenn darueber getippt wird.
+        const place = (): BlockLocation => {
+          const info = this.deps.sectionInfo?.();
+          if (!info) throw new NotSaved(t("reason.noBlock"));
+          if (!this.anchor.held()) throw new NotSaved(t("handles.ambiguous"));
+          return { path, lineStart: info.lineStart, lineEnd: info.lineEnd, fence: "shapes", seen: info.text };
+        };
+        // Obsidians `source` traegt u. U. ein Zeilenende, das der Rumpf in der Notiz nicht hat (wie ModelBlock.save).
+        const trim = (text: string): string => text.replace(/\r?\n$/, "");
         if (this.deps.snapshotBeforeWrite) {
           const note = ports.editorFor(path)?.getValue() ?? (await ports.vault.read(path));
+          // Erst fragen, ob geschrieben wuerde: jede Ablehnung danach liesse einen Schnappschuss ohne Schreiben liegen.
+          const verdict = checkBlockWrite(note, place(), trim(base), trim(next));
+          if (verdict !== "ok") throw new NotSaved(t(verdict === "ambiguous" ? "handles.ambiguous" : "handles.conflict"));
+          // Eine Notiz, die nicht UTF-8 ist, lehnt der Schreiber ab; hier schon, sonst bliebe ein Stand mit Ersatzzeichen liegen.
+          if (note.includes("\uFFFD") && (await ports.isUtf8?.(path)) === false) throw new NotSaved(noteNotUtf8Text(path));
           if (!(await this.deps.snapshotBeforeWrite(path, note))) throw new NotSaved(t("handles.noSnapshot"));
           if (!ctx.stillCurrent()) throw new NotSaved(t("handles.conflict"));
         }
-        // Zeilen beim Speichern lesen: sie wandern, wenn darueber getippt wird.
-        const info = this.deps.sectionInfo?.();
-        if (!info) throw new NotSaved(t("reason.noBlock"));
-        // Obsidians `source` traegt u. U. ein Zeilenende, das der Rumpf in der Notiz nicht hat (wie ModelBlock.save).
-        const trim = (text: string): string => text.replace(/\r?\n$/, "");
         try {
-          await writeBlockBody(ports, { path, lineStart: info.lineStart, lineEnd: info.lineEnd, fence: "shapes" }, trim(base), trim(next));
+          await writeBlockBody(ports, place(), trim(base), trim(next));
         } catch (error) {
+          if (error instanceof BlockAmbiguousError) throw new NotSaved(t("handles.ambiguous"));
           if (error instanceof BlockChangedError) throw new NotSaved(t("handles.conflict"));
           throw error;
         }
+        // Vor `leave`, das die Seitenleiste und das Auftrags-Fenster neu zeichnet: Steht das Element jetzt an einem gleichen Block, gilt es nicht mehr als das aktive Modell.
+        if (!this.anchor.held()) this.deps.active.clearIf(this.controller);
         ctx.leave();
         new Notice(t("handles.saved"));
       },

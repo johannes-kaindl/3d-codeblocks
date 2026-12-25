@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Prompt-Panel (Spec Modell per Prompt § 6). Seit K9 Etappe 3 (Welle 36) eine dünne Ansicht über dem Kit-Rahmen `buildPromptPanel`:
 // der Rahmen zeichnet die acht Stationen (Ziel, Modellzeile, Auftrag, Lauf, Ergebnis, Runden, Übernehmen, Schließen), der Halter
 // (`createPromptPanelHost`, in `main.ts` gebaut) hält Lauf, Sitzung und Entwurf über das Schließen hinaus. Hier steht nur, was `shapes` ist:
@@ -16,9 +16,9 @@ import { createResourceResolver } from "./gltf-resources";
 import type { EditIo } from "./edit-mode";
 import { changeFeedbackText, createChangeReviewHook } from "../../../kit-obsidian/change-review";
 import { resolveAcceptStrings } from "../../../kit-obsidian/panel-accept-strings";
-import { buildSnapshotBrowserButton } from "../../../kit-obsidian/snapshot-browser";
 import { editTargetPath } from "../core/edit-target";
-import { modelBrowserOptions, snapshotModel } from "./model-snapshots";
+import type { SnapshotTarget } from "../../../kit-obsidian/snapshot-browser";
+import { modelSnapshotTarget, snapshotModel } from "./model-snapshots";
 import type { ChangeFeedback, ChangeReviewHook } from "../../../kit/change-review";
 import { applyChanges } from "../core/shapes/changes";
 import { convertShapesText } from "../core/shapes/convert";
@@ -31,10 +31,12 @@ import type { HostRunCall, HostRunResult } from "../../../kit/panel-host";
 import { taskKind } from "../../../kit/panel-session";
 import { activeRound } from "../../../kit/rounds";
 import { addRound, feedbackOf, type RoundBody } from "../../../kit/review-rounds";
+import type { FunctionModelConnection } from "../../../kit-obsidian/function-model-connection";
 import type { LlmConnection } from "../../../kit-obsidian/llm-connection";
 import { sourceViewOf, type AcceptEnv } from "../../../kit-obsidian/panel-accept";
 import { buildPromptPanel, type PromptPanel, type PromptPanelDeps as PromptPanelKitDeps, type PromptPanelAnyWay, type PromptPanelSlots, type PromptPanelWay } from "../../../kit-obsidian/prompt-panel";
 import type { PromptPanelHost } from "../../../kit-obsidian/prompt-panel-host";
+import { errorMessage } from "../../../kit/error-message";
 import type { PromptPanelStrings } from "../../../kit-obsidian/prompt-panel-strings";
 import { readLlmResult } from "../../../kit-obsidian/llm-ask";
 import type { ThinkingControlOptions } from "../../../kit-obsidian/thinking-control";
@@ -62,10 +64,10 @@ const encode = (text: string): ArrayBuffer => {
 
 export interface ShapesRunDeps {
   llm: LlmConnection;
-  /** Aktueller Text des Ziels; `null` = das Modell ist weg (oder Ziel `new`/`other`). */
+  /** Aktueller Text des Ziels; `null` = das Modell ist weg (oder Ziel `new`/`other`). Ein Wurf nennt den Grund, aus dem es sich nicht bearbeiten lässt. */
   readTargetText(t: PanelTarget): Promise<string | null>;
   /** Die Bildwahl des Fensters: liegt ein Bild an, geht die Anfrage mit ihm an die Verbindung für Bildmodelle. */
-  image?: { llm: LlmConnection; dataUrls(): string[] };
+  image?: { llm: FunctionModelConnection; dataUrls(): string[] };
   /** Gesperrte Knoten-Präfixe aus den Einstellungen (nur glTF/GLB). */
   lockedPrefixes?: () => string[];
 }
@@ -111,7 +113,7 @@ function withImages(messages: readonly PromptMessage[], urls: readonly string[])
  *  die Sperre gegen einen zweiten Lauf und den Puffer der Antwort; hier steht nur, was `shapes` ist. */
 export function createShapesRun(d: ShapesRunDeps): (call: HostRunCall<PanelState>) => Promise<HostRunResult<PanelState>> {
   return async (call) => {
-    const { session, instruction, signal, io, model } = call;
+    const { session, instruction, signal, io } = call;
     const kind = taskKind(session);
     const target = session.target;
     // Vor dem Lauf gelesen: die Auswahl der Runde, auf der aufgebaut wird, gilt für die ganze Anfrage.
@@ -120,7 +122,11 @@ export function createShapesRun(d: ShapesRunDeps): (call: HostRunCall<PanelState
     let base: string | null = null;
     let messages;
     if (kind === "refine") {
-      base = baseTextForRefine(session, await d.readTargetText(target));
+      try {
+        base = baseTextForRefine(session, await d.readTargetText(target));
+      } catch (error) {
+        return { ok: false, kind: "error", message: errorMessage(error) };
+      }
       if (signal.aborted) return { ok: false, kind: "aborted" };
       if (base === null) return { ok: false, kind: "error", message: target.kind === "block" ? PANEL_TEXTS.blockGone : PANEL_TEXTS.modelGone };
       // Ablehnungen und Kommentare der aktiven Runde gehen mit; ohne sie bleibt die gemessene Vorlage unangetastet.
@@ -140,7 +146,13 @@ export function createShapesRun(d: ShapesRunDeps): (call: HostRunCall<PanelState
       messages = buildCreateMessages(instruction);
     }
     const urls = d.image?.dataUrls() ?? [];
-    const llm = urls.length > 0 && d.image !== undefined ? d.image.llm : d.llm;
+    const withPicture = urls.length > 0 && d.image !== undefined ? d.image.llm : null;
+    const llm = withPicture ?? d.llm;
+    // Am Auftrag selbst: Verlauf und Fehlerhinweis nennen dann das Modell, das antwortet, nicht das des Fensters.
+    if (withPicture !== null) {
+      call.model = (await withPicture.modelName()) || call.model;
+      if (signal.aborted) return { ok: false, kind: "aborted" };
+    }
     const sent = urls.length > 0 ? withImages(messages, urls) : messages;
 
     io.start();
@@ -153,7 +165,7 @@ export function createShapesRun(d: ShapesRunDeps): (call: HostRunCall<PanelState
     const r = await llm.complete({ messages: sent }, { onToken, onReasoning: (t) => { io.onReasoning(t); }, onContentReset, signal });
     // Abgebrochen heißt abgebrochen, auch wenn das Ergebnis noch „ok“ ankam; ein abgeschnittenes JSON ist nie eine Teilantwort.
     const read = readLlmResult(r, { signal, streamed: raw, truncated: "error" });
-    const hint = (): string => failureHint(model, kind, isGltfTarget(target) ? [] : undefined, { family: llm.source().family });
+    const hint = (): string => failureHint(call.model, isGltfTarget(target) ? "arrange" : kind, undefined, { family: llm.source().family });
 
     if (!read.ok) {
       if (read.kind === "aborted") return { ok: false, kind: "aborted" };
@@ -309,6 +321,7 @@ export class PromptPanelView extends ItemView {
         openSettings: () => { this.deps.openSettings(); },
         pluginId: this.deps.pluginId,
         accept: this.deps.accept,
+        snapshots: { target: (target) => this.versionsOf(target) },
         ...(this.deps.history === undefined ? {} : { history: this.deps.history }),
         ...(this.deps.images === undefined ? {} : { images: this.deps.images }),
         // Jeder Vorschlag wird geprüft, bevor er etwas überschreibt. Keine Wahl „in der Notiz“: überschrieben werden nur Codeblöcke und Dateien.
@@ -328,6 +341,15 @@ export class PromptPanelView extends ItemView {
       panel.destroy();
     }
     this.disposePreview();
+  }
+
+  /** Die Datei hinter „Stände dieser Datei“: bei glTF/GLB die geschriebene `name.edit.*` in ihrem eigenen Baum, sonst die Datei des Ziels. */
+  private versionsOf(target: PanelTarget): SnapshotTarget | null {
+    if (isGltfTarget(target) && target.kind === "file") {
+      const edit = editTargetPath(target.path);
+      return edit === null ? null : modelSnapshotTarget(this.deps.pluginId, edit.path);
+    }
+    return target.kind === "file" || target.kind === "block" || target.kind === "selection" ? { path: target.path } : null;
   }
 
   /** Übernehmen für glTF/GLB über den Halter: sperrt wie jeder Weg und leert die Runden nur nach Erfolg. */
@@ -394,19 +416,11 @@ export class PromptPanelView extends ItemView {
         if (!ctx.current() && this.previewHost === viewer) this.disposePreview();
       },
       renderChanges: (host, round, session, ctx) => { renderChangeList(host, round, session, ctx, commentDialog(this.app)); },
-      // Die Fußzeile des Rahmens zeigt die Stände des Originals; geschrieben wird `name.edit.*`, dessen Stände hier erreichbar sind.
-      renderControls: (host) => {
-        const target = this.deps.host.session().target;
-        const edit = target.kind === "file" && isGltfTarget(target) ? editTargetPath(target.path) : null;
-        if (!edit) return;
-        const { path, ...options } = modelBrowserOptions(this.deps.pluginId, edit.path);
-        buildSnapshotBrowserButton(host, this.app, { ...options, path: () => path });
-      },
       roundLabel: (round) => round.instruction,
       roundMeta: (round) => (round.body.form === "list" ? PANEL_TEXTS.roundChanges(round.body.entries.length) : PANEL_TEXTS.roundNew),
       roundText: (round) => round.result,
-      // Für den glTF-Prompt gibt es keine Messung: keine Zeile, statt der Zahlen des `shapes`-Verfeinerns.
-      quality: (model, task) => (isGltfTarget(this.deps.host.session().target) ? { measured: false, text: "" } : qualityLine(model, task, undefined, { family: family() })),
+      // Der glTF-Prompt ist eigens gemessen, die Zahlen des `shapes`-Verfeinerns gelten für ihn nicht.
+      quality: (model, task) => qualityLine(model, isGltfTarget(this.deps.host.session().target) ? "arrange" : task, undefined, { family: family() }),
       acceptWays: (session) => isGltfTarget(session.target)
         ? gltfWays(() => this.applyGltf())
         : shapesWays(session, { primary: this.deps.primaryWay(), lastEditor: this.deps.accept.lastEditor, app: this.app }),

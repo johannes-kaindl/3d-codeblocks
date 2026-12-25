@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/shader-views.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/obsidian/shader-views.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die drei Wege eines Shaders: ```shader``` Block, `![[x.glsl]]` und die Dateiansicht (.glsl/.frag, Text und Bild). Der Block heißt bewusst nicht
 // `glsl`: reine Code-Beispiele sollen Code bleiben.
 import { MarkdownRenderChild, type App, type TFile, type WorkspaceLeaf } from "obsidian";
@@ -14,6 +14,11 @@ export const VIEW_TYPE_SHADER = "tdcb-shader-file";
 
 export interface ShaderViewDeps extends ShaderHostDeps {
   defaultHeight: () => number;
+}
+
+export interface ShaderFileViewDeps extends ShaderViewDeps {
+  /** Vor jeder Eingabe mit dem Text, der bis dahin galt (`createTypingStand`). */
+  beforeTyping?: (file: TFile, before: string) => void;
 }
 
 export class ShaderBlock extends MarkdownRenderChild {
@@ -85,12 +90,13 @@ export class ShaderEmbed extends MarkdownRenderChild {
 export class ShaderFileView extends SourcePreviewView {
   constructor(
     leaf: WorkspaceLeaf,
-    private readonly deps: ShaderViewDeps,
+    private readonly deps: ShaderFileViewDeps,
   ) {
     super(leaf, {
       labels: { group: t("sv.view"), source: t("sv.text"), preview: t("shader.preview"), split: t("sv.split") },
       saveFailed: t("sv.saveFailed"),
       rerenderMs: 600,
+      ...(deps.beforeTyping === undefined ? {} : { beforeEdit: deps.beforeTyping }),
     });
   }
 

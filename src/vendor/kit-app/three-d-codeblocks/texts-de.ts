@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/texts-de.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/texts-de.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Deutsche Oberflächentexte (du-Form, „Übernehmen“ für Apply, Tresor für Vault wie die Obsidian-Oberfläche). Schlüssel und Platzhalter wie in `texts-en.ts`.
 export const DE: Record<string, string> = {
 
@@ -17,7 +17,6 @@ export const DE: Record<string, string> = {
   "core.gltf.nodeGone": "{0} ist kein verschiebbares Objekt dieses Modells",
   "edit.missingInEditFile": "Nicht gespeichert: {1} gibt es in {0} nicht. Die Datei ist älter als das Modell; verschiebe oder lösche sie und speichere erneut, um neu anzufangen.",
   "cmd.modelVersions": "Stände der bearbeiteten Modelldatei",
-  "act.modelVersions": "Stände von {0}",
   "panel.doneCreate": "Fertig — prüfe die Vorschau, dann übernimm oder ändere weiter, oder starte mit Neu ein weiteres Modell.",
   "panel.unsupported": "{0} lässt sich nicht per Prompt ändern.",
   "panel.acceptBlock": "Als Block",
@@ -106,6 +105,9 @@ export const DE: Record<string, string> = {
   "settings.acceptAs.block": "Codeblock am Cursor",
   "settings.acceptAs.file": "Datei im Anhangordner",
   "settings.llm": "Sprachmodell",
+  "settings.imageModel": "Modell für Läufe mit Bild",
+  "settings.imageModel.desc": "Gilt, wenn ein Bild oder eine Skizze an das Modell geht. Es läuft am oben gewählten Endpunkt und gilt nur dort: Antwortet ein anderer, gilt das Modell von oben. Änderst du die Adresse einer Zeile der lokalen Liste, wähle neu.",
+  "settings.imageModel.empty": "Wie oben",
 
   // ── Befehle, Menü, Hinweise, Dialoge ──
   "cmd.editInPrompt": "shapes-Modell im Prompt-Panel bearbeiten",
@@ -130,6 +132,7 @@ export const DE: Record<string, string> = {
   "notice.settingsDropped": "3D Codeblocks: Einige gespeicherte Einstellungen waren nicht lesbar und wurden ignoriert ({0}).",
   "notice.shapesUnavailable": "3D Codeblocks: ```shapes-Codeblöcke nicht verfügbar — ein anderes Plugin nutzt diese Sprache schon.",
   "notice.embedsUnavailable": "3D Codeblocks: ![[…]]-Einbettungen nicht verfügbar (die embedRegistry von Obsidian fehlt).",
+  "notice.typingStandFailed": "Der Stand von {0} vor deiner Eingabe ließ sich nicht sichern: {1}",
   "notice.shapesFilesUnavailable": "3D Codeblocks: .shapes-Dateien nicht verfügbar — ein anderes Plugin behandelt diese Endung schon.",
   "confirm.discardEdits": "Nicht gespeicherte Änderungen verwerfen?",
   "confirm.discard": "Verwerfen",
@@ -146,7 +149,8 @@ export const DE: Record<string, string> = {
   "shader.preview": "Bild",
   "shader.empty": "Dieser Shader ist leer. Schreib eine Funktion mainImage(out vec4, in vec2).",
   "shader.noWebgl": "Dieses Gerät bietet kein WebGL 2, der Shader lässt sich nicht zeichnen.",
-  "shader.contextLost": "Der Grafik-Kontext ging verloren. Schließ die Notiz und öffne sie neu.",
+  "shader.contextLost": "Der Grafik-Kontext ging verloren.",
+  "shader.retry": "Erneut versuchen",
   "shader.blocked": "Dieser Shader hat die App beim letzten Mal blockiert, deshalb startet er nicht von selbst.",
   "shader.showAnyway": "Trotzdem anzeigen",
   "shader.tooSlow": "Nicht abgespielt: Ein Bild braucht mehr als {0} ms auf der GPU.",
@@ -170,6 +174,7 @@ export const DE: Record<string, string> = {
   "handles.noParts": "Keine Teile zum Bearbeiten",
   "handles.locked": "Diese Zeile enthält unbekannte Wörter und wird nicht umgeschrieben",
   "handles.conflict": "Nicht gespeichert: Der Text wurde inzwischen geändert",
+  "handles.ambiguous": "Nicht gespeichert: Dieser Block steht mehrmals in der Notiz, und die Notiz wurde inzwischen geändert. Welcher gemeint ist, ist nicht klar.",
   "handles.sourceChanged": "Bearbeiten beendet: Der Text hat sich geändert, nicht gespeicherte Verschiebungen sind verworfen",
   "handles.discarded": "Nicht gespeicherte Verschiebungen sind verworfen",
   "handles.saved": "Modell gespeichert",
@@ -195,6 +200,7 @@ export const DE: Record<string, string> = {
   "block.upToDate": "Ansicht ist schon aktuell",
   "block.viewCleared": "Ansicht gelöscht",
   "block.viewSaved": "Ansicht gespeichert",
+  "block.ambiguous": "Nicht gespeichert: Dieses Modell steht mehrmals in der Notiz, und die Notiz wurde inzwischen geändert. Klicke das Modell in der sichtbaren Ansicht an und speichere noch einmal.",
   "block.saveFailed": "Die Ansicht ließ sich nicht speichern: {0}",
   "sv.model": "Modell",
   "sv.text": "Text",
@@ -247,6 +253,7 @@ export const DE: Record<string, string> = {
   "conv.createFailedAnon": "Die Datei ließ sich nicht anlegen: {0} — es wurde nichts geändert.",
   "conv.whyNoteChanged": "Die Notiz hat sich beim Umwandeln geändert",
   "conv.whyUpdateFailed": "Die Notiz ließ sich nicht aktualisieren ({0})",
+  "conv.altered": "{0} {1} bleibt erhalten.",
   "conv.rolledBack": "{0} — es wurde nichts geändert (die neue Datei wurde wieder entfernt).",
   "conv.rollbackFailed": "{0} — die Notiz ist unverändert, aber die neue Datei {1} ließ sich nicht entfernen ({2}). Lösche sie von Hand.",
   "conv.moved": "Block nach {0} verschoben.",
@@ -283,6 +290,7 @@ export const DE: Record<string, string> = {
   "conv.noteChangedKept": "{0} hat sich beim Umwandeln geändert — es wurde nichts geändert, und {1} blieb erhalten.",
   "conv.blockNotInNote": "Der neue Codeblock steht nicht in {0}, deshalb blieb {1} erhalten. Vielleicht wurde beim Umwandeln die Notiz gewechselt; führe den Befehl noch einmal aus.",
   "conv.doneFileChanged": "{0} ist jetzt ein Codeblock in {1}, aber die Datei hat sich inzwischen geändert und blieb deshalb unter {2} liegen.",
+  "conv.noteBusy": "Obsidian speichert sie noch",
   "conv.doneNoteNotSaved": "{0} ist jetzt ein Codeblock in {1}, aber die Notiz ließ sich noch nicht speichern ({2}); die Datei blieb deshalb unter {3} liegen.",
   "conv.doneTrashFailed": "{0} ist jetzt ein Codeblock in {1}, aber die Datei ließ sich nicht in den Papierkorb verschieben ({2}). Sie liegt noch unter {3}.",
   "conv.done": "{0} ist jetzt ein Codeblock in {1}. {2}",
@@ -386,6 +394,7 @@ export const DE: Record<string, string> = {
   "quality.perRequest": "Änderungswunsch",
   "quality.create.measured": "Test-Prompts ergaben ein plausibles 3D-Modell",
   "quality.refine.measured": "Test-Änderungswünsche wurden richtig umgesetzt",
+  "quality.arrange.line": "Gemessen: {0} von {1} Antworten haben die richtigen Objekte richtig bewegt und skaliert ({2}, {3}, {4} Aufträge zu je {5} Läufen).",
   "quality.failCreate": "Aus der Antwort ließ sich kein Modell machen.",
   "quality.failRefine": "Die Änderungsliste ließ sich nicht anwenden.",
 };

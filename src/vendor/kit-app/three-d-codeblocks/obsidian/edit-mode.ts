@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/edit-mode.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/obsidian/edit-mode.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Orchestriert den Edit-Modus: Betreten (mit Overlay), Speichern (Patch aufs frisch
 // gelesene Original), Verwerfen, Reload-Ueberleben. I/O und Host sind injiziert —
 // die Klasse ist ohne Obsidian und ohne three testbar.
@@ -13,12 +13,15 @@ import {
   type NodeTrs,
   type TrsEdit,
 } from "../core/gltf-patch";
-import { glbJsonText } from "../core/gltf-inspect";
+import { glbIsUtf8, glbJsonText } from "../../../kit/glb-json";
 import type { EditRigCallbacks } from "../viewer/edit-controls";
 import { t } from "../strings";
 import { bytesEqual } from "../../../kit/bytes-equal";
 import { errorMessage } from "../../../kit/error-message";
 import { createExclusive, pathReserved, reservePath } from "../../../kit-obsidian/path-reservation";
+import { readUtf8 } from "../../../kit-obsidian/read-utf8";
+import { noteNotUtf8Text } from "../../../kit-obsidian/write-ports";
+import { NoteNotUtf8Error } from "../../../kit/note-edit";
 
 export const editUnavailableFormat = (): string => t("edit.unavailableFormat");
 export const editUnavailableLoading = (): string => t("reason.modelLoading");
@@ -89,12 +92,21 @@ function indicesStillMatch(
 
 export interface EditIo {
   exists(path: string): boolean;
+  /** Wirft `NoteNotUtf8Error`, wenn die Datei nicht in UTF-8 gespeichert ist: Jeder Text von hier wird wieder geschrieben. */
   readText(path: string): Promise<string>;
   readBinary(path: string): Promise<ArrayBuffer>;
   writeText(path: string, text: string): Promise<void>;
   writeBinary(path: string, data: ArrayBuffer): Promise<void>;
   /** Anlegen ohne je zu überschreiben; `false`: der Pfad ist inzwischen belegt, nichts geschrieben. */
   createExclusive(path: string, data: string | ArrayBuffer): Promise<boolean>;
+}
+
+/** Ein GLB und sein JSON (`null`: kein gültiger Container). Wirft wie `EditIo.readText`, wenn das JSON nicht UTF-8 ist: Auch dieser Text wird wieder geschrieben, und der Grund gehört vor das Bearbeiten, nicht ans Speichern. */
+export async function readGlb(io: EditIo, path: string): Promise<{ data: ArrayBuffer; json: string | null }> {
+  const data = await io.readBinary(path);
+  const json = glbJsonText(data);
+  if (json !== null && !glbIsUtf8(data, json)) throw new NoteNotUtf8Error(path, noteNotUtf8Text(path));
+  return { data, json };
 }
 
 export function vaultEditIo(app: App): EditIo {
@@ -124,7 +136,9 @@ export function vaultEditIo(app: App): EditIo {
     readText: async (path) => {
       const file = fileAt(path);
       if (!file) throw new Error(t("edit.fileNotFound", path));
-      return app.vault.read(file);
+      const text = await readUtf8(app, file);
+      if (text === null) throw new NoteNotUtf8Error(path, noteNotUtf8Text(path));
+      return text;
     },
     readBinary: async (path) => {
       const file = fileAt(path);
@@ -273,9 +287,13 @@ export class EditCoordinator {
     this.visit += 1;
     this.missingReported = null;
 
+    const target = editTargetPath(path);
     let json: unknown;
+    let baseline: Stand;
     try {
       json = JSON.parse(await this.readOriginalText(path));
+      // Eine `.edit.`-Datei, die nicht UTF-8 ist, lässt sich nie speichern: gleich ablehnen, bevor jemand etwas verschiebt.
+      baseline = target ? await this.readStand(target.path) : null;
     } catch (error) {
       if (epoch === this.epoch) {
         this.deps.notice(t("edit.readFailed", errorMessage(error)));
@@ -285,10 +303,6 @@ export class EditCoordinator {
     if (epoch !== this.epoch) return;
 
     const session = new EditSession(analyzeTopLevelNodes(json, this.deps.lockedPrefixes()));
-
-    const target = editTargetPath(path);
-    const baseline = target ? await this.readStand(target.path) : null;
-    if (epoch !== this.epoch) return;
     if (target && !target.inPlace && this.deps.io.exists(target.path)) {
       await this.applyEditFileOverlay(target.path, session);
       if (epoch !== this.epoch) return;
@@ -315,11 +329,13 @@ export class EditCoordinator {
     this.deps.onChange();
   }
 
+  /** Wirft nur bei einer Datei, die nicht UTF-8 ist: „hat sich geändert, öffne neu“ wäre dort der falsche Rat. */
   private async readStand(path: string): Promise<Stand> {
     if (!this.deps.io.exists(path)) return null;
     try {
-      return editFormatFor(path) === "gltf-json" ? { text: await this.deps.io.readText(path) } : { data: await this.deps.io.readBinary(path) };
-    } catch {
+      return editFormatFor(path) === "gltf-json" ? { text: await this.deps.io.readText(path) } : { data: (await readGlb(this.deps.io, path)).data };
+    } catch (error) {
+      if (error instanceof NoteNotUtf8Error) throw error;
       return "unreadable";
     }
   }
@@ -351,10 +367,10 @@ export class EditCoordinator {
       if (format === "gltf-json") {
         originalText = await this.deps.io.readText(path);
       } else {
-        originalBinary = await this.deps.io.readBinary(path);
-        const text = glbJsonText(originalBinary);
-        if (text === null) throw new Error(t("edit.invalidGlb"));
-        originalText = text;
+        const { data, json } = await readGlb(this.deps.io, path);
+        if (json === null) throw new Error(t("edit.invalidGlb"));
+        originalBinary = data;
+        originalText = json;
       }
 
       if (!indicesStillMatch(JSON.parse(originalText), session, snapshot, this.deps.lockedPrefixes())) {
@@ -471,9 +487,12 @@ export class EditCoordinator {
     const byName = old.editsByName();
     this.disposeRig();
 
+    const inPlace = editTargetPath(path)?.inPlace === true;
     let json: unknown;
+    let stand: Stand = null;
     try {
       json = JSON.parse(await this.readOriginalText(path));
+      if (inPlace) stand = await this.readStand(path);
     } catch {
       if (epoch === this.epoch) {
         this.deps.notice(t("edit.rereadFailed"));
@@ -483,11 +502,7 @@ export class EditCoordinator {
     }
     if (epoch !== this.epoch) return;
 
-    if (editTargetPath(path)?.inPlace) {
-      const stand = await this.readStand(path);
-      if (epoch !== this.epoch) return;
-      this.editBaseline = stand;
-    }
+    if (inPlace) this.editBaseline = stand;
     const session = new EditSession(analyzeTopLevelNodes(json, this.deps.lockedPrefixes()));
     const { lost } = session.applyOverlay(byName);
     if (lost.length > 0) this.deps.notice(t("edit.lostNodes", lost.length, lost.join(", ")));
@@ -593,9 +608,9 @@ export class EditCoordinator {
 
   private async readOriginalText(path: string): Promise<string> {
     if (editFormatFor(path) === "gltf-json") return this.deps.io.readText(path);
-    const text = glbJsonText(await this.deps.io.readBinary(path));
-    if (text === null) throw new Error(t("edit.invalidGlb"));
-    return text;
+    const { json } = await readGlb(this.deps.io, path);
+    if (json === null) throw new Error(t("edit.invalidGlb"));
+    return json;
   }
 
   private async applyEditFileOverlay(editPath: string, session: EditSession): Promise<void> {

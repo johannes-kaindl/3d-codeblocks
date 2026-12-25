@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/shapes-file-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/obsidian/shapes-file-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // `.shapes`-Datei als Text UND Modell (Spec Modell per Prompt § 5.1). Kit-`SourcePreviewView` (Unterklasse von `TextFileView`): Obsidian lädt, speichert verzögert und
 // meldet externe Änderungen; die Basis hält Zeilenenden und BOM, speichert beim Schließen und lässt Eingaben nicht in die nächste Datei wandern.
 // Die ModelFileView bleibt für glTF/GLB/STL zuständig; sie ist eine Lese-Ansicht mit Edit-Modus für Generator-Dateien, diese hier ist ein Editor für eine Quelle.
@@ -25,22 +25,17 @@ export interface ShapesFileViewDeps extends HostBaseDeps {
   active: ActiveViewport;
   createEditor: (parent: HTMLElement, opts: SourceEditorOptions) => SourceEditorLike;
   openInPanel?: (target: PanelTarget) => void;
-  /** Stand vor dem Tippen sichern (`file-snapshot`); ein Fehlschlag meldet sich selbst, das Tippen läuft weiter. */
-  snapshotTyping?: (path: string, text: string) => Promise<void>;
-  now?: () => number;
+  /** Vor jedem Tastendruck mit dem Text, der bis dahin galt (`createTypingStand`). Nicht beim Schreiben gezogener Teile: das sichert vorher selbst. */
+  beforeTyping?: (file: TFile, before: string) => void;
   /** Stand vor dem Speichern gezogener Teile; `false` = nicht gesichert, dann wird nicht geschrieben. */
   snapshotBeforeWrite?: (path: string, text: string) => Promise<boolean>;
   confirmDiscard?: () => Promise<boolean>;
 }
 
-/** Beim Tippen höchstens alle zehn Minuten ein Stand (Spec Modell per Prompt § 5.3). */
-const TYPING_SNAPSHOT_MS = 10 * 60_000;
-
 export class ShapesFileView extends SourcePreviewView implements TrackedView {
   private summaryEl: HTMLElement | null = null;
   private host: ViewerHost | null = null;
   private code: SourceEditorLike | null = null;
-  private readonly snapshotAt = new Map<string, number>();
   private handles: ShapeHandles | null = null;
   private bar: HTMLElement | null = null;
   private viewportEl: HTMLElement | null = null;
@@ -119,8 +114,10 @@ export class ShapesFileView extends SourcePreviewView implements TrackedView {
       ariaLabel: t("sv.text"),
       lang: getLang(),
       onChange: (lf) => {
+        if (this.refusesEdits()) { onChange(lf); return; }
         this.unsaved = true;
-        this.keepStand(current);
+        // Während des Dateiwechsels gehört `data` noch zur vorigen Datei.
+        if (this.file && this.isDataCurrent()) this.deps.beforeTyping?.(this.file, this.data);
         current = lf === toLf(loaded) ? loaded : applyLfEdit(current, lf);
         onChange(current);
       },
@@ -148,17 +145,6 @@ export class ShapesFileView extends SourcePreviewView implements TrackedView {
         this.replaceText = null;
       },
     };
-  }
-
-  /** `before` ist der Text vor diesem Tastendruck; er ist der Stand, zu dem man zurückwill. */
-  private keepStand(before: string): void {
-    const path = this.file?.path;
-    if (!path || !this.deps.snapshotTyping || before === "") return;
-    const now = (this.deps.now ?? Date.now)();
-    const last = this.snapshotAt.get(path);
-    if (last !== undefined && now - last < TYPING_SNAPSHOT_MS) return;
-    this.snapshotAt.set(path, now);
-    void this.deps.snapshotTyping(path, before);
   }
 
   protected createPreview(parent: HTMLElement): SourcePreviewPane {
@@ -250,7 +236,7 @@ export class ShapesFileView extends SourcePreviewView implements TrackedView {
       },
       write: async (base, next, ctx) => {
         const file = this.file;
-        if (!file || file.path !== ctx.path) throw new NotSaved(t("handles.conflict"));
+        if (!file || file.path !== ctx.path || this.refusesEdits()) throw new NotSaved(t("handles.conflict"));
         if (this.deps.snapshotBeforeWrite && !(await this.deps.snapshotBeforeWrite(file.path, base))) throw new NotSaved(t("handles.noSnapshot"));
         // Ohne offenes Tippen muss auch die Platte den Ausgangstext haben: eine fremde Aenderung kann noch unterwegs sein.
         if (!this.unsaved && (await this.app.vault.read(file)).replace(/^\uFEFF/, "") !== base) throw new NotSaved(t("handles.conflict"));

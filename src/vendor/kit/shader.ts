@@ -1,4 +1,4 @@
-// vendored from code-kit@0.145.0, src/ts/web/shader.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.148.1, src/ts/web/shader.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** A GLSL fragment shader on WebGL2 in Shadertoy style (`mainImage`). No textures and no buffers. Origin: obsidian-kit
  *  `apps/three-d-codeblocks/viewer/shader.ts` (core from `labs/shader-lab/playground/viewer.html`), moved in Welle 50. */
 

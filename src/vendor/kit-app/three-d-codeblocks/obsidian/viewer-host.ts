@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/viewer-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/obsidian/viewer-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Gemeinsamer Render-Kern aller vier Wege (Codeblock, gltf-Block, Embed, FileView).
 //
 // Aus einer Byte-Quelle + Format wird in `stage` ein Viewport — mit Fehlerbehandlung,
@@ -92,12 +92,14 @@ export function wrapBudgetWithActive(
   budget: ContextBudget,
   active: ActiveViewport,
   controller: ViewportController,
+  onTouch?: () => void,
 ): ContextBudget {
   return {
     register: (id, release) => budget.register(id, release),
     unregister: (id) => budget.unregister(id),
     keepAlive: (id) => budget.touch(id),
     touch: (id) => {
+      onTouch?.();
       active.set(controller);
       budget.touch(id);
     },

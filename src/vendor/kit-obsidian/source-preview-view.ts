@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/obsidian/source-preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/obsidian/source-preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * Textdatei-Ansicht mit Quelle, Vorschau und geteilt. Speichern (BOM, Dateiwechsel): `guarded-text-file-view.ts`. `TextFileView`: Obsidian lädt, speichert verzögert (`requestSave`) und
  * meldet externe Änderungen (`setViewData(…, false)`). Herkunft: three-d-codeblocks `shapes-file-view.ts` (Modi nach
@@ -14,7 +14,7 @@
  * Ein eigenes `onOpen`/`onClose` ruft `super` auf. Das Kit injiziert kein CSS: `SOURCE_PREVIEW_CSS` und
  * `SEGMENTED_CONTROL_CSS` gehören in die `styles.css` des Consumers.
  */
-import type { WorkspaceLeaf } from "obsidian";
+import type { TFile, WorkspaceLeaf } from "obsidian";
 import { applyLfEdit, toLf } from "../kit/lf-edit";
 import { debounced, type Debounced } from "../kit/debounce";
 import { GuardedTextFileView, withoutBom } from "./guarded-text-file-view";
@@ -43,6 +43,8 @@ export interface SourcePreviewOptions {
   splitMinWidth?: number;
   /** Ruhe nach dem Tippen, bis die Vorschau neu gezeichnet wird (Voreinstellung 400 ms). */
   rerenderMs?: number;
+  /** Vor jeder Eingabe mit dem Text, der bis dahin galt, meist ohne BOM (Obsidian liefert keine; `withDiskBom` holt sie zurück), etwa `createTypingStand` aus `pure/typing-stand`. */
+  beforeEdit?: (file: TFile, before: string) => void;
 }
 
 export interface SourceEditor {
@@ -294,6 +296,8 @@ export abstract class SourcePreviewView extends GuardedTextFileView {
   private onEdit(text: string): void {
     // Das Feld zeigt noch die vorige Datei: die Eingabe darf nicht in die neue.
     if (!this.isDataCurrent()) return;
+    if (this.refusesEdits()) { this.editor?.setText(this.text, false); return; }
+    if (this.dataFile !== null) this.sourcePreview.beforeEdit?.(this.dataFile, this.data);
     this.setText(text);
     this.markTyped();
     this.rerender.schedule();

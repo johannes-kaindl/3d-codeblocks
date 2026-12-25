@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Deklarative Einstellungen: der Host fragt `getSettingDefinitions()` ab (Floor 1.15.1) und ruft
 // `display()` bei nichtleerer Liste nie. Nur so erscheinen die Zeilen in der Settings-Suche.
 // Fast alle Zeilen sind reine Controls; die Hilfe-Zeile, die Statusleisten-Zeile und der
@@ -11,7 +11,8 @@ import {
   type Setting,
   type SettingDefinitionItem,
 } from "obsidian";
-import { DEFAULT_SETTINGS, MAX_CONTEXTS_LIMIT, validateSettings, type PluginSettings } from "../core/settings-types";
+import { functionChoiceStore, functionModelSettingDefinition } from "../../../kit-obsidian/function-models-setting";
+import { DEFAULT_SETTINGS, FUNCTION_IMAGE, MAX_CONTEXTS_LIMIT, validateSettings, type PluginSettings } from "../core/settings-types";
 import type { ThreeDCodeblocksPlugin } from "./app";
 import { helpTexts } from "../ui-texts";
 import { getLang, t } from "../strings";
@@ -152,11 +153,24 @@ export class SettingsTab extends PluginSettingTab {
       {
         kind: "connection",
         // Texte kommen aus dem Kit (englische Default-Texte) — kein eigenes Buendel.
-        items: [{ name: t("settings.llm"), desc: "", render: (setting: Setting) => this.plugin.llm.renderSettings(settingBodyHost(setting), { lang: getLang() }) }] satisfies SettingDefinitionItem<keyof PluginSettings>[],
+        items: [
+          { name: t("settings.llm"), desc: "", render: (setting: Setting) => this.plugin.llm.renderSettings(settingBodyHost(setting), { lang: getLang() }) },
+          functionModelSettingDefinition({
+            llm: () => this.plugin.llmVision,
+            id: FUNCTION_IMAGE,
+            choices: functionChoiceStore(() => this.plugin.settings, () => this.plugin.saveSettings()),
+            name: t("settings.imageModel"),
+            desc: t("settings.imageModel.desc"),
+            emptyLabel: t("settings.imageModel.empty"),
+            lang: getLang(),
+          }),
+        ] satisfies SettingDefinitionItem<keyof PluginSettings>[],
       },
       {
         kind: "advanced",
         items: [
+          // Bewusst hier und nicht unter „Verbindung“: dort steht der eine Endpunkt, den der Mensch selbst wählt. Dieser Schalter lässt jede geöffnete Notiz beliebige Adressen ansprechen;
+          // er ist aus, wird selten gebraucht, und die Fehlermeldung eines blockierten Modells nennt ihn beim Namen.
           {
             name: t("settings.external"),
             desc: t("settings.external.desc"),

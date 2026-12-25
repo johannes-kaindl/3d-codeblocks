@@ -1,13 +1,12 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/model-snapshots.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/obsidian/model-snapshots.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Stände der `name.edit.gltf`/`.edit.glb`. Sie liegen in einem EIGENEN Baum (Kit `file-snapshot` je Kennung): der Gesamtdeckel zählt je Baum, ein großes Modell verdrängt so nie
 // die Textstände von Notizen und `.shapes`-Dateien, auch nicht beim nächsten Text-Schnappschuss. Ohne Gesamtdeckel (kein Modell verdrängt ein anderes), dafür je Datei nur wenige Stände.
 // Grenze: das Zurückholen im Kit sichert den heutigen Stand mit den Vorgaben des Kits (50 MiB über diesen Baum).
 import type { App } from "obsidian";
 import { snapshotFile } from "../../../kit-obsidian/file-snapshot";
-import type { SnapshotBrowserOptions } from "../../../kit-obsidian/snapshot-browser";
+import type { SnapshotBrowserOptions, SnapshotTarget } from "../../../kit-obsidian/snapshot-browser";
 import { editFormatFor } from "../core/edit-target";
-import { getLang, t } from "../strings";
-import { baseName } from "../../../kit/rel-path";
+import { getLang } from "../strings";
 
 export const MODEL_SNAPSHOT_MAX_PER_FILE = 5;
 
@@ -23,9 +22,10 @@ export async function snapshotModel(app: App, pluginId: string, path: string, co
 }
 
 /** „Stände“ einer `.edit.`-Datei: eigener Baum, GLB als Bytes. */
+export function modelSnapshotTarget(pluginId: string, editPath: string): Required<SnapshotTarget> {
+  return { pluginId: modelSnapshotId(pluginId), path: editPath, binary: editFormatFor(editPath) === "glb" };
+}
+
 export function modelBrowserOptions(pluginId: string, editPath: string): SnapshotBrowserOptions {
-  return {
-    pluginId: modelSnapshotId(pluginId), path: editPath, binary: editFormatFor(editPath) === "glb",
-    strings: { lang: getLang(), button: t("act.modelVersions", baseName(editPath)) },
-  };
+  return { ...modelSnapshotTarget(pluginId, editPath), strings: { lang: getLang() } };
 }

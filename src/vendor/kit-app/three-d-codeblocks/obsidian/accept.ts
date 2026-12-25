@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/accept.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/obsidian/accept.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Uebernehmen im Prompt-Panel (Spec Modell per Prompt § 6.3/§ 5). Seit K9 Etappe 3 schreibt der Kit-Rahmen (`buildPromptPanel`, Station 7) ueber `acceptPanel`
 // des Kits und setzt den Schnappschuss vor jedem Ueberschreiben selbst; hier steht nur die Beschreibung (`acceptSpecFor`): Zaun-Sprache, die Kette aus den
 // Runden (`acceptText`), Dateiname und Verweis einer neuen .shapes-Datei, Beschriftung eines neu eingefuegten Blocks, und die offene ShapesFileView,
@@ -12,6 +12,8 @@ import { referenceBlock, shapesBlock } from "../core/shapes/references";
 import { acceptStrings } from "../ui-texts";
 import { t } from "../strings";
 import type { WritePorts } from "../../../kit/block-writer";
+import { NoteNotUtf8Error } from "../../../kit/note-edit";
+import { noteNotUtf8Text } from "../../../kit-obsidian/write-ports";
 import { readTargetText, type AcceptEnv, type AcceptOutcome, type AcceptSpec } from "../../../kit-obsidian/panel-accept";
 import { isGltfTarget } from "../core/gltf-prompt";
 import { vaultEditIo } from "./edit-mode";
@@ -39,11 +41,20 @@ function openShapesViews(app: App, path: string): ShapesFileView[] {
 }
 
 /** Aktueller Text des Ziels fuers Panel (Kit `readTargetText`): eine Datei aus dem Puffer der offenen Ansicht, sonst von der Platte (Ungespeichertes Tippen steht nur im Puffer). */
-export function readShapesTarget(env: Pick<AcceptEnv, "app" | "ports">, target: PanelTarget): Promise<string | null> {
+export async function readShapesTarget(env: Pick<AcceptEnv, "app" | "ports">, target: PanelTarget): Promise<string | null> {
   if (target.kind === "file" && isGltfTarget(target)) {
-    return readGltfSource(vaultEditIo(env.app), target.path).then((s) => s?.json ?? null, () => null);
+    return readGltfSource(vaultEditIo(env.app), target.path).then((s) => s?.json ?? null, (error: unknown) => {
+      // „Das Modell ist nicht mehr da“ wäre bei einer Datei, die nicht UTF-8 ist, der falsche Grund.
+      if (error instanceof NoteNotUtf8Error) throw error;
+      return null;
+    });
   }
-  return readTargetText(env.app, target, SHAPES_LANG, { ports: env.ports, buffer: (path) => openShapesViews(env.app, path)[0]?.getViewData() });
+  const text = await readTargetText(env.app, target, SHAPES_LANG, { ports: env.ports, buffer: (path) => openShapesViews(env.app, path)[0]?.getViewData() });
+  // Vor der Anfrage an das Modell: Übernehmen lehnt eine solche Datei ohnehin ab, die Wartezeit wäre umsonst. Am Text allein ist es nicht zu sehen, das Zeichen kann neben dem Block stehen.
+  if (text !== null && (target.kind === "file" || target.kind === "block") && (await env.ports.isUtf8?.(target.path)) === false) {
+    throw new NoteNotUtf8Error(target.path, noteNotUtf8Text(target.path));
+  }
+  return text;
 }
 
 /** Was das Panel schreibt, als Beschreibung fuer den Kit-Rahmen (ohne `beforeWrite`: den Schnappschuss setzt der Rahmen). */

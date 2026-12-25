@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Befehle des Plugins am Obsidian-CLI (`three-d-codeblocks:<name>`) unter dem Vertrag des Kits (`cli-actions`). Jede Aktion uebersetzt
 // Parameter in den Aufruf, den auch die Oberflaeche macht, und das Ergebnis in eine Antwort; die Arbeit liegt in `shapes-export.ts`,
 // `shapes-convert.ts`, `core/block-edit.ts` und im Block-Schreiber des Kits. Die Antworten sind englisch.
@@ -14,6 +14,7 @@ import { CliActionError, cliCount, cliNumberParam, cliStateText, type CliOutcome
 import { findFenceAt, type Fence } from "../../../kit/fences";
 import { peekAttachmentPath, readAttachmentFolderSetting } from "../../../kit-obsidian/attachment-path";
 import { cliTargetNote, type CliAction, type CliCall, cliTargetFile } from "../../../kit-obsidian/cli-actions";
+import { readUtf8 } from "../../../kit-obsidian/read-utf8";
 import { obsidianWritePorts } from "../../../kit-obsidian/write-ports";
 import { moveShapesFence, planFileToBlock, shapesFenceAtLine, shapesFileName, unpackShapesFile } from "./shapes-convert";
 import { createExportFile, exportFileName, locateExportTarget } from "./shapes-export";
@@ -64,9 +65,20 @@ function noteWithLine(call: CliCall): { file: TFile; line: number } {
   return { file, line };
 }
 
+/** Der Text, mit dem eine Aktion arbeitet; `open`: aus dem offenen Editor. Lehnt eine Datei, die nicht UTF-8 ist, auf Englisch ab, bevor etwas geplant oder geschrieben wird. */
+async function utf8Text(app: App, file: TFile, open?: string): Promise<string> {
+  const text = await readUtf8(app, file, open);
+  if (text !== null) return text;
+  throw new CliActionError(
+    "refused",
+    `${file.path} is not saved as UTF-8; nothing was written, because its special characters would be lost`,
+    "Save the file as UTF-8 in another editor first.",
+  );
+}
+
 /** Der Text einer Notiz, wie ihn die Oberflaeche sieht: der offene Editor, sonst die Datei. */
-async function noteText(app: App, file: TFile): Promise<string> {
-  return obsidianWritePorts(app).editorFor(file.path)?.getValue() ?? (await app.vault.read(file));
+function noteText(app: App, file: TFile): Promise<string> {
+  return utf8Text(app, file, obsidianWritePorts(app).editorFor(file.path)?.getValue());
 }
 
 const noBlock = (lang: string, path: string, line: number): CliActionError => new CliActionError(
@@ -87,7 +99,7 @@ async function shapesSource(call: CliCall): Promise<ShapesSource> {
   const file = targetFile(call);
   if (file.extension === "shapes") {
     if (givenLine(call) !== null) throw new CliActionError("usage", "line= applies to a note, not to a .shapes file", "Leave line= out.");
-    return { file, text: await call.app.vault.read(file), block: null, label: file.path };
+    return { file, text: await utf8Text(call.app, file), block: null, label: file.path };
   }
   if (file.extension !== "md") throw new CliActionError("usage", `${file.path} is neither a .shapes file nor a Markdown note`, "Give a .shapes file, or a note with line=.");
   const { line } = noteWithLine(call);
@@ -210,6 +222,7 @@ async function doMove(call: CliCall): Promise<CliOutcome> {
   const result = await moveShapesFence(call.app, obsidianWritePorts(call.app), file, found.fence, found.lines);
   if (result.ok) return moveOutcome(file, found.fence, result.path, true);
   if (result.step === "exists") throw new CliActionError("refused", `${result.path} already exists`, "Nothing was written.");
+  if (result.step === "altered") throw new CliActionError("failed", result.error, `${result.path} was kept.`);
   if (result.step === "create") throw new CliActionError("failed", `the file ${result.path === "" ? "for the model" : result.path} could not be created: ${result.error}`);
   const why = result.error ?? "the note changed while the command ran";
   if (result.removeError === null) throw new CliActionError("failed", `${file.path} was not changed (${why}); the new file ${result.path} was moved to the trash again`);
@@ -251,7 +264,7 @@ async function doUnpack(call: CliCall): Promise<CliOutcome> {
 /** Opens a fence on its own line (not behind a list marker), which is what the block writer of the kit finds again. */
 const OWN_FENCE_LINE = /^\s*(`{3,}|~{3,})/;
 
-async function plannedClear(call: CliCall): Promise<{ file: TFile; block: Fence; next: string }> {
+async function plannedClear(call: CliCall): Promise<{ file: TFile; block: Fence; next: string; text: string }> {
   const { file, line } = noteWithLine(call);
   const text = await noteText(call.app, file);
   const block = findFenceAt(text, line - 1);
@@ -260,7 +273,7 @@ async function plannedClear(call: CliCall): Promise<{ file: TFile; block: Fence;
   if (!OWN_FENCE_LINE.test(text.split(/\r?\n/)[block.openLine] ?? "")) {
     throw new CliActionError("refused", `the 3d block at line ${block.openLine + 1} of ${file.path} opens behind a list marker`, "Put the fence on a line of its own.");
   }
-  return { file, block, next: applyViewKey(block.body, null) };
+  return { file, block, next: applyViewKey(block.body, null), text };
 }
 
 function clearOutcome(file: TFile, block: Fence, changes: boolean, done: boolean): CliOutcome {
@@ -276,10 +289,10 @@ async function previewClear(call: CliCall): Promise<CliOutcome> {
 }
 
 async function doClear(call: CliCall): Promise<CliOutcome> {
-  const { file, block, next } = await plannedClear(call);
+  const { file, block, next, text } = await plannedClear(call);
   if (next === block.body) return clearOutcome(file, block, false, true);
   try {
-    await writeBlockBody(obsidianWritePorts(call.app), { path: file.path, lineStart: block.openLine, lineEnd: block.closeLine, fence: "3d" }, block.body, next);
+    await writeBlockBody(obsidianWritePorts(call.app), { path: file.path, lineStart: block.openLine, lineEnd: block.closeLine, fence: "3d", seen: text }, block.body, next);
   } catch (error) {
     if (error instanceof BlockChangedError) throw new CliActionError("refused", `${file.path} changed while the command ran; nothing was written`, "Run it again.");
     throw error;

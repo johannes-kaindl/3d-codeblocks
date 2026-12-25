@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/core/shapes/quality.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/core/shapes/quality.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Messtabelle (Spec § 7.3): das Panel sagt nur, was gemessen ist. Pure.
 // Kein Raten aus Familie oder Namen: endpoint-source liefert die Familie, nicht die Größe,
 // und Aliasnamen sagen nichts. Neue Zeilen kommen NUR aus einem Messlauf (Protokoll: docs/LAB.md). `measuredAt` ist je Eintrag das Datum des aufgezeichneten Laufs;
@@ -18,7 +18,8 @@ import {
 import type { FamilyId } from "../../../../kit/sampling-profiles";
 import { getLang, t } from "../../strings";
 
-export type QualityTask = "create" | "refine";
+/** `arrange`: glTF/GLB per Prompt (Lage und Größe der Objekte), mit eigenem Prompt und eigener Messung. */
+export type QualityTask = "create" | "refine" | "arrange";
 
 export interface Measurement {
   model: string;
@@ -36,6 +37,8 @@ export interface Measurement {
   /** Fingerabdruck des gemessenen Prompts (System + Vorlage), siehe tests/helpers/prompt-sha.ts. */
   promptSha: string;
   source: string;
+  /** Läufe je Auftrag, wenn es mehr als einer war; die Zeile sagt es statt „n = 1“. */
+  runs?: number;
 }
 
 export const MEASUREMENTS: readonly Measurement[] = [
@@ -57,6 +60,10 @@ export const MEASUREMENTS: readonly Measurement[] = [
     model: "google/gemma-4-e4b", mode: "structured", task: "refine", good: 6, of: 8, measuredAt: "2026-10-03", promptSha: "875cdf88016d175c",
     source: "Lab run 2026-10-03 (n=1 per case, temperature 0.2), tests/fixtures/shapes-lab/gemma-4-e4b-refine-2026-10-03-71051822.jsonl, replayed through the production path (quality-refine-replay.test.ts)",
   },
+  {
+    model: "qwen/qwen3.8-27b", mode: "structured", task: "arrange", good: 15, of: 18, runs: 3, measuredAt: "2026-12-24", promptSha: "354bfa00ba2650a0",
+    source: "Lab run 2026-12-24 (six requests, three runs each, sampling profile `structured`: temperature 0.1, thinking off), tests/fixtures/gltf-lab/qwen3.8-27b-arrange-2026-12-24.jsonl, re-derived in gltf-quality.test.ts. All three misses are the same request (put the lamp on the table at 0.75 m: height set, x kept)",
+  },
 ];
 
 /** Bezugszahl für ungemessene Modelle: das eine gemessene kleine Modell, nie als dessen eigenes Ergebnis gezeigt. */
@@ -64,11 +71,17 @@ const SMALL_MODEL = "google/gemma-4-e4b";
 
 /** Die Sätze kommen aus dem Kit (code-kit 0.96.0, K19 `resolveQualityTexts`, Wortlaut wie svg-studio); eigen sind nur die Wörter je Aufgabe. Erst beim
  *  Aufruf gebaut: die Sprache steht beim Laden des Moduls noch nicht fest. */
-const texts = (): QualityTexts => resolveQualityTexts({
+const texts = (): QualityTexts => {
+  const base = kitTexts();
+  // Der Satz des Kits nennt fest „n = 1“; eine Zeile mit mehreren Läufen je Auftrag bekommt ihren eigenen.
+  return { ...base, measured: (m) => { const runs = (m as Measurement).runs; return runs === undefined ? base.measured(m) : t("quality.arrange.line", m.good, m.of, m.model, m.measuredAt, m.of / runs, runs); } };
+};
+const kitTexts = (): QualityTexts => resolveQualityTexts({
   lang: getLang() === "de" ? "de" : "en",
   tasks: {
     create: { counted: t("quality.create.measured"), unit: t("quality.perPrompt"), failure: t("quality.failCreate") },
     refine: { counted: t("quality.refine.measured"), unit: t("quality.perRequest"), failure: t("quality.failRefine") },
+    arrange: { counted: "", unit: t("quality.perRequest"), failure: t("quality.failRefine") },
   },
 });
 

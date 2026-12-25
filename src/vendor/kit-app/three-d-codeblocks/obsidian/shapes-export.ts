@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/shapes-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/obsidian/shapes-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Befehl "Export shapes model as glTF": Quelle ist der ```shapes-Block unter dem Cursor
 // oder die aktive .shapes-Datei. Ziel ist der Attachment-Ordner; eine vorhandene Datei
 // wird nur nach Rückfrage überschrieben — nie still, und nie als "Tisch 1.gltf"-Kette.
@@ -10,6 +10,8 @@ import { findFenceAt } from "../../../kit/fences";
 import { t } from "../strings";
 import { errorMessage } from "../../../kit/error-message";
 import { createExclusive } from "../../../kit-obsidian/path-reservation";
+import { readUtf8 } from "../../../kit-obsidian/read-utf8";
+import { noteNotUtf8Text } from "../../../kit-obsidian/write-ports";
 import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
 
 interface Source {
@@ -25,6 +27,7 @@ async function findSource(app: App): Promise<Source | null> {
   if (main?.editor) {
     const fence = findFenceAt(main.editor.getValue(), main.editor.getCursor().line);
     if (fence?.lang === "shapes") {
+      if ((await readUtf8(app, main.file, main.editor.getValue())) === null) throw new Error(noteNotUtf8Text(main.file.path));
       return {
         text: fence.body,
         fallbackName: main.file.basename,
@@ -35,7 +38,9 @@ async function findSource(app: App): Promise<Source | null> {
   }
   const file = app.workspace.getActiveFile();
   if (file instanceof TFile && file.extension === "shapes") {
-    return { text: await app.vault.read(file), fallbackName: file.basename, sourcePath: file.path, generatedFrom: file.path };
+    const text = await readUtf8(app, file);
+    if (text === null) throw new Error(noteNotUtf8Text(file.path));
+    return { text, fallbackName: file.basename, sourcePath: file.path, generatedFrom: file.path };
   }
   return null;
 }

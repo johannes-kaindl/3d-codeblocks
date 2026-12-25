@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/core/settings-types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/core/settings-types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Settings-Typ, Defaults und der validierende Merge. Pure.
 //
 // `validateSettings` prueft jedes Feld einzeln statt `{...DEFAULTS, ...loaded}` —
@@ -18,7 +18,7 @@ import type { EndpointConfig } from "../../../kit/endpoint_config";
 import { splitList } from "../../../kit/split-list";
 import type { EndpointChoice } from "../../../kit/endpoint-source";
 import { DEFAULT_REQUEST_SETTINGS, type RequestSettings } from "../../../kit/sampling-profiles";
-import { loadLlmSettings } from "../../../kit/llm-settings";
+import { loadLlmSettings, type FunctionChoices } from "../../../kit/llm-settings";
 import {
   check,
   oneOf,
@@ -50,6 +50,8 @@ export interface PluginSettings {
   endpoints: EndpointConfig[];
   /** Wahl in der Endpunkt-Quelle (gilt nur mit Endpoint-Manager). */
   endpointChoice?: EndpointChoice | undefined;
+  /** Eigene Modelle je Funktion ({@link FUNCTION_IMAGE}); fehlt das Feld, gilt überall das Modell des Plugins. */
+  functions?: FunctionChoices;
   /** Sampling-Einstellungen der LLM-Anbindung. */
   request: RequestSettings;
   acceptAs: AcceptAs;
@@ -128,6 +130,9 @@ const SETTINGS_SCHEMA: SettingsSchema<PluginSettings> = {
   acceptAs: (raw, fallback) => (raw === "file" ? "file" : raw === "block" || raw === "ask" ? "block" : fallback),
 };
 
+/** Kennung der Läufe mit Bild in `functions` („Modell je Funktion“). */
+export const FUNCTION_IMAGE = "image";
+
 export interface LoadedSettings {
   settings: PluginSettings;
   /** Feldnamen, deren gespeicherte Werte nicht lesbar waren und verworfen wurden (einer je Eintrag). */
@@ -141,7 +146,7 @@ export function loadSettings(loaded: unknown): LoadedSettings {
   const base = validateAgainstSchema(DEFAULT_SETTINGS, loaded, SETTINGS_SCHEMA);
   const { llm, dropped } = loadLlmSettings(loaded, { choice: "endpointChoice", legacyModel: "llmModel" }, { defaultEndpoints: [] });
   return {
-    settings: { ...base, endpoints: llm.endpoints, endpointChoice: llm.choice, request: llm.request },
+    settings: { ...base, endpoints: llm.endpoints, endpointChoice: llm.choice, request: llm.request, ...(llm.functions ? { functions: llm.functions } : {}) },
     dropped,
   };
 }

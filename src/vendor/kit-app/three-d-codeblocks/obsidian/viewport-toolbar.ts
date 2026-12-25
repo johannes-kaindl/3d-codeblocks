@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/viewport-toolbar.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/three-d-codeblocks/obsidian/viewport-toolbar.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Kleine Icon-Leiste oben rechts im Viewport — der Ersatz fuer die Sidebar,
 // wenn sie geschlossen ist. Sichtbarkeit steuert CSS (hover/focus-within),
 // die Entscheidung "gibt es sie ueberhaupt" trifft `resolvePanelTarget`.
@@ -7,6 +7,7 @@ import {
   type ViewportController,
 } from "../core/active-viewport";
 import type { EditUiModel } from "../core/edit-session";
+import type { PanelTarget } from "../core/shapes/panel-state";
 import { resolvePanelTarget, type PanelPlacement } from "../core/panel-target";
 import { t } from "../strings";
 
@@ -141,11 +142,13 @@ export function buildActionBar(parent: HTMLElement, buttons: readonly ActionButt
 /** `edit` optional: ohne ihn (Embed/FileView-Altpfad) exakt das bisherige Verhalten —
  *  nur die drei View-Buttons. Mit `edit` kommt je nach `edit.active` entweder ein
  *  vierter View-Button ("Edit model") dazu, oder die View-Buttons weichen komplett
- *  den fuenf Edit-Buttons (Move/Scale/Reset/Save/Discard). */
+ *  den fuenf Edit-Buttons (Move/Scale/Reset/Save/Discard). `openInPanel` zeigt den Knopf zum
+ *  Prompt-Fenster, sobald der Controller ein Ziel nennt (glTF/GLB, nicht STL). */
 export function buildToolbar(
   parent: HTMLElement,
   controller: ViewportController,
   edit?: EditUiModel | null,
+  openInPanel?: (target: PanelTarget) => void,
 ): HTMLElement {
   const bar = parent.createDiv({ cls: "tdcb-toolbar" });
 
@@ -172,6 +175,13 @@ export function buildToolbar(
     appendButton(bar, spec.icon, spec.label, reason !== null, reason ?? spec.label, false, () =>
       spec.run(controller),
     );
+  }
+
+  if (openInPanel && controller.shapesTarget?.()) {
+    appendButton(bar, "sparkles", t("act.editInPrompt"), false, t("act.editInPrompt"), false, () => {
+      const target = controller.shapesTarget?.();
+      if (target) openInPanel(target);
+    });
   }
 
   if (edit) {
