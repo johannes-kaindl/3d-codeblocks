@@ -178,7 +178,8 @@
         "round-model",
         "strict-text",
         "typing-stand",
-        "editor-write"
+        "editor-write",
+        "quiet-code"
       ],
       "rewrite": [
         [

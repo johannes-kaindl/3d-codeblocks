@@ -25,6 +25,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - A stopped shader has a “Try again” button, and a shader that becomes expensive only while you drag with the mouse is stopped as well.
 - If the version before your typing cannot be kept, a notice says so and the next keystrokes try again. Shader files get this version too.
 - After a change of the endpoint in the settings, a run with an image no longer goes to the old endpoint until the next start.
+- An answer you export from the request history as a note stays plain text there, and a request with an open code fence no longer runs into the answer.
 - The 3D panel follows a changed history folder in the settings again.
 - While the LLM Endpoint Manager is turned on but cannot read its settings, nothing is sent to an older address stored in this plugin.
 - A model server that accepts the connection but never answers no longer holds up the first request for minutes.
