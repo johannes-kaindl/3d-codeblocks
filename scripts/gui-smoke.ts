@@ -4876,7 +4876,7 @@ const PP_MODEL_B = "qwen3.8-smoke-b";
 /** Abstand zwischen den drei Stücken einer Antwort: gross genug, dass der Transport sie nicht zu einem
  *  Fortschrittsereignis verschmilzt und der Tail sichtbar in drei Ständen wächst. */
 const PP_CHUNK_DELAY_MS = 800;
-const PP_IDS = ["PP1", "PP2", "PP3", "PP4", "PP5", "PP6", "PP7", "PP8", "PP9", "PP10", "PP11", "PP12", "PP13", "PP14", "PP15", "PP16", "PP17", "PP18", "PP19", "PP20", "PP21", "PP22", "PP23", "PP24", "PP25", "PP26", "PP27", "PP28", "PP29", "PP30", "PP31", "PP32", "PP33", "PP34", "PP35", "PP36", "PP37", "PP38", "PP39", "PP40", "PP41"] as const;
+const PP_IDS = ["PP1", "PP2", "PP3", "PP4", "PP5", "PP6", "PP7", "PP8", "PP9", "PP10", "PP11", "PP12", "PP13", "PP14", "PP15", "PP16", "PP17", "PP18", "PP19", "PP20", "PP21", "PP22", "PP23", "PP24", "PP25", "PP26", "PP27", "PP28", "PP29", "PP30", "PP31", "PP32", "PP33", "PP34", "PP35", "PP36", "PP37", "PP38", "PP39", "PP40", "PP41", "PP42"] as const;
 const PP_TITEL = {
   PP1: "Settings zeigen den LLM-Abschnitt (Endpunkt-Zeile und Anfrage)",
   PP2: "Panel öffnet ohne Tab-Leiste und ohne Beispiel-Kasten, mit Beispiel-Platzhalter; die Messzeile steht nur bei einem gemessenen Modell",
@@ -4914,6 +4914,7 @@ const PP_TITEL = {
   PP40: "Schalter „Statusleiste“ aus: ohne Fenster und im Lauf steht kein Eintrag, nach dem Einschalten erscheint er (K9)",
   PP41: "Zielwechsel bei geschlossenem Fenster: eine geöffnete .shapes-Datei erreicht den Halter ohne offenes Fenster, das nächste Fenster zeigt sie als Ziel (K9 Review Focus 4)",
   PP35: "Übernehmen in eine offene .shapes-Ansicht: ungespeichertes Getipptes geht vorher auf die Platte (Schnappschuss enthält es), Platte und Ansicht tragen beides, Strg+Z nimmt nur das Getippte zurück (K9 prepare)",
+  PP42: "Übernehmen in eine .shapes-Datei, die nicht in UTF-8 ist (Latin-1): die Datei bleibt Byte für Byte gleich, das Fenster nennt den Grund",
   PP39: "Nach dem Übernehmen eines neuen Modells arbeitet das Fenster auf dem angelegten Block weiter (K9 retarget)",
   PP32: "Schließen mit einer offenen Runde fragt (Behalten oder Verwerfen); Escape behält, Verwerfen verwirft (K9 Station 8)",
   PP33: "Zwei schnelle Rundenwahlen: die Vorschau zeigt am Ende die zuletzt gewählte Runde (K9 Ticket der Vorschau)",
@@ -6953,6 +6954,37 @@ async function sectionPromptPanel(cdp: Cdp, _model: string): Promise<void> {
         if (!platteOk || !rueckOk) console.log(`  PP35 Rohwerte: nach=${JSON.stringify(nach)} · rück=${JSON.stringify(rueck)}`);
       }
       await cdp.evaluate(`app.workspace.getLeavesOfType(${JSON.stringify(SHAPES_VIEW_TYPE)}).filter((l) => l.view?.file?.path === ${JSON.stringify(SMOKE_PP_SHAPES)}).forEach((l) => l.detach()); return true;`);
+
+      // PP42: dieselbe Datei geschlossen und in Latin-1 (das ü und ä im Titel je ein Byte). Als Text gelesen steht dort schon ein Ersatzzeichen, Schreiben machte es dauerhaft: es darf nichts geschrieben werden.
+      const latin1 = Buffer.from(shapesBody.replace("title: Tisch", "title: Tisch für Gäste"), "latin1");
+      const hexJs = `const b = new Uint8Array(await app.vault.adapter.readBinary(${JSON.stringify(SMOKE_PP_SHAPES)})); return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");`;
+      const soll = latin1.toString("hex");
+      await cdp.evaluate(`${PP_CLOSE_DISCARDING} const h = ${pluginJs}.promptHost; h.startNew(); h.setDraft(""); await new Promise((r) => setTimeout(r, 1500));
+        const f = app.vault.getAbstractFileByPath(${JSON.stringify(SMOKE_PP_SHAPES)}); await app.vault.modifyBinary(f, Uint8Array.from(${JSON.stringify([...latin1])}).buffer);
+        window.__pp42 = []; window.__pp42W = new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof HTMLElement && (n.matches(".notice, .notice-container") || n.querySelector(".notice"))) window.__pp42.push((n.textContent || "").trim()); }); window.__pp42W.observe(document.body, { childList: true, subtree: true });
+        await ${pluginJs}.openPromptPanel(${JSON.stringify(fileTarget)}); return true;`);
+      const vorherHex = await cdp.evaluate<string>(hexJs);
+      let stand42: PpState | null = null;
+      if (soll.includes("fc") && vorherHex === soll && (await ppWaitPanelInside(cdp))) {
+        await ppType(cdp, PP_REFINE_PROMPT);
+        await ppClick(cdp, ".okit-prompt-panel-send");
+        // Zwei gültige Wege: das Fenster lehnt schon den Auftrag ab, oder erst das Übernehmen.
+        const r = await pollState<PpState>(cdp, PP_READ, (s) => s.phase === "error" || (s.phase === "ok" && s.rounds === 1 && !s.applyDisabled), 40_000, 300);
+        if (r.reached) {
+          if (r.state?.phase === "ok") await ppClick(cdp, ".okit-prompt-panel-accept");
+          await sleepMs(4000); // Obsidian sichert eine offene Ansicht nach rund 2 s von selbst.
+          stand42 = await cdp.evaluate<PpState | null>(PP_READ);
+        }
+      }
+      if (stand42 === null) {
+        ppNothing("PP42", T.PP42, `Ausgangslage nicht hergestellt: Datei in Latin-1 auf der Platte ${vorherHex === soll}, keine Runde und keine Ablehnung im Fenster`);
+      } else {
+        const nachHex = await cdp.evaluate<string>(hexJs);
+        const gesagt = [stand42.status, ...(await cdp.evaluate<string[]>(`return window.__pp42;`))].filter((x) => x !== "");
+        ppRecord("PP42", T.PP42, nachHex === soll && gesagt.some((x) => /UTF-8/.test(x)),
+          `Bytes ${nachHex === soll ? "unverändert" : `GEÄNDERT (${soll.length / 2} → ${nachHex.length / 2}, Ersatzzeichen EF BF BD ${nachHex.includes("efbfbd") ? "steht" : "steht nicht"} in der Datei)`} · gesagt: ${JSON.stringify(gesagt)} (erwartet: nennt UTF-8)`);
+      }
+      await cdp.evaluate(`window.__pp42W?.disconnect(); ${PP_CLOSE_DISCARDING} const h = ${pluginJs}.promptHost; h.startNew(); h.setDraft(""); return true;`);
     }
 
     // --- PP12. Migration des globalen Modells ------------------------------------
