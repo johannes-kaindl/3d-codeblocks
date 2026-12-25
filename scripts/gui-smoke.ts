@@ -64,6 +64,7 @@ import {
   istAbgebrochen,
   ladePluginNeu,
   notices,
+  oeffnePluginEinstellungen,
   openNote as openNoteViaBridge,
   pollUntil,
   reopenNote,
@@ -77,6 +78,7 @@ import { type Bilanz, createBilanz, parseArgs, runDriver } from "../../../tools/
 import { messeFolge, zeichneFolge } from "../../../tools/obsidian-cdp/folge.js";
 import { gegenprobeErreichbarkeit, gegenprobeFokus, messeDenkblockKopierbar, messeErreichbarkeit, messeFokusErhalt, mitHoehe, zeichneDenkblock, zeichnePflicht, type PflichtTeilurteil } from "../../../tools/obsidian-cdp/pflichtpunkte.js";
 import { pruefeFarben, pruefeSuche } from "../../../tools/obsidian-cdp/texteditor.js";
+import { oeffneBereich } from "../../../tools/obsidian-cdp/uebersicht.js";
 import { buildVault, stagingVaultDir } from "../../../tools/obsidian-cdp/vault.js";
 import { warteBisMitStand } from "../../../tools/obsidian-cdp/warten.js";
 import { startLlmStub, type Antwort, type StubAnfrage } from "../../../tools/obsidian-cdp/llm-stub.js";
@@ -4876,7 +4878,7 @@ const PP_MODEL_B = "qwen3.8-smoke-b";
 /** Abstand zwischen den drei Stücken einer Antwort: gross genug, dass der Transport sie nicht zu einem
  *  Fortschrittsereignis verschmilzt und der Tail sichtbar in drei Ständen wächst. */
 const PP_CHUNK_DELAY_MS = 800;
-const PP_IDS = ["PP1", "PP2", "PP3", "PP4", "PP5", "PP6", "PP7", "PP8", "PP9", "PP10", "PP11", "PP12", "PP13", "PP14", "PP15", "PP16", "PP17", "PP18", "PP19", "PP20", "PP21", "PP22", "PP23", "PP24", "PP25", "PP26", "PP27", "PP28", "PP29", "PP30", "PP31", "PP32", "PP33", "PP34", "PP35", "PP36", "PP37", "PP38", "PP39", "PP40", "PP41"] as const;
+const PP_IDS = ["PP1", "PP2", "PP3", "PP4", "PP5", "PP6", "PP7", "PP8", "PP9", "PP10", "PP11", "PP12", "PP13", "PP14", "PP15", "PP16", "PP17", "PP18", "PP19", "PP20", "PP21", "PP22", "PP23", "PP24", "PP25", "PP26", "PP27", "PP28", "PP29", "PP30", "PP31", "PP32", "PP33", "PP34", "PP35", "PP36", "PP37", "PP38", "PP39", "PP40", "PP41", "PP42"] as const;
 const PP_TITEL = {
   PP1: "Settings zeigen den LLM-Abschnitt (Endpunkt-Zeile und Anfrage)",
   PP2: "Panel öffnet ohne Tab-Leiste und ohne Beispiel-Kasten, mit Beispiel-Platzhalter; die Messzeile steht nur bei einem gemessenen Modell",
@@ -4914,6 +4916,7 @@ const PP_TITEL = {
   PP40: "Schalter „Statusleiste“ aus: ohne Fenster und im Lauf steht kein Eintrag, nach dem Einschalten erscheint er (K9)",
   PP41: "Zielwechsel bei geschlossenem Fenster: eine geöffnete .shapes-Datei erreicht den Halter ohne offenes Fenster, das nächste Fenster zeigt sie als Ziel (K9 Review Focus 4)",
   PP35: "Übernehmen in eine offene .shapes-Ansicht: ungespeichertes Getipptes geht vorher auf die Platte (Schnappschuss enthält es), Platte und Ansicht tragen beides, Strg+Z nimmt nur das Getippte zurück (K9 prepare)",
+  PP42: "Übernehmen in eine .shapes-Datei, die nicht in UTF-8 ist (Latin-1): die Datei bleibt Byte für Byte gleich, das Fenster nennt den Grund",
   PP39: "Nach dem Übernehmen eines neuen Modells arbeitet das Fenster auf dem angelegten Block weiter (K9 retarget)",
   PP32: "Schließen mit einer offenen Runde fragt (Behalten oder Verwerfen); Escape behält, Verwerfen verwirft (K9 Station 8)",
   PP33: "Zwei schnelle Rundenwahlen: die Vorschau zeigt am Ende die zuletzt gewählte Runde (K9 Ticket der Vorschau)",
@@ -6953,6 +6956,37 @@ async function sectionPromptPanel(cdp: Cdp, _model: string): Promise<void> {
         if (!platteOk || !rueckOk) console.log(`  PP35 Rohwerte: nach=${JSON.stringify(nach)} · rück=${JSON.stringify(rueck)}`);
       }
       await cdp.evaluate(`app.workspace.getLeavesOfType(${JSON.stringify(SHAPES_VIEW_TYPE)}).filter((l) => l.view?.file?.path === ${JSON.stringify(SMOKE_PP_SHAPES)}).forEach((l) => l.detach()); return true;`);
+
+      // PP42: dieselbe Datei geschlossen und in Latin-1 (das ü und ä im Titel je ein Byte). Als Text gelesen steht dort schon ein Ersatzzeichen, Schreiben machte es dauerhaft: es darf nichts geschrieben werden.
+      const latin1 = Buffer.from(shapesBody.replace("title: Tisch", "title: Tisch für Gäste"), "latin1");
+      const hexJs = `const b = new Uint8Array(await app.vault.adapter.readBinary(${JSON.stringify(SMOKE_PP_SHAPES)})); return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");`;
+      const soll = latin1.toString("hex");
+      await cdp.evaluate(`${PP_CLOSE_DISCARDING} const h = ${pluginJs}.promptHost; h.startNew(); h.setDraft(""); await new Promise((r) => setTimeout(r, 1500));
+        const f = app.vault.getAbstractFileByPath(${JSON.stringify(SMOKE_PP_SHAPES)}); await app.vault.modifyBinary(f, Uint8Array.from(${JSON.stringify([...latin1])}).buffer);
+        window.__pp42 = []; window.__pp42W = new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof HTMLElement && (n.matches(".notice, .notice-container") || n.querySelector(".notice"))) window.__pp42.push((n.textContent || "").trim()); }); window.__pp42W.observe(document.body, { childList: true, subtree: true });
+        await ${pluginJs}.openPromptPanel(${JSON.stringify(fileTarget)}); return true;`);
+      const vorherHex = await cdp.evaluate<string>(hexJs);
+      let stand42: PpState | null = null;
+      if (soll.includes("fc") && vorherHex === soll && (await ppWaitPanelInside(cdp))) {
+        await ppType(cdp, PP_REFINE_PROMPT);
+        await ppClick(cdp, ".okit-prompt-panel-send");
+        // Zwei gültige Wege: das Fenster lehnt schon den Auftrag ab, oder erst das Übernehmen.
+        const r = await pollState<PpState>(cdp, PP_READ, (s) => s.phase === "error" || (s.phase === "ok" && s.rounds === 1 && !s.applyDisabled), 40_000, 300);
+        if (r.reached) {
+          if (r.state?.phase === "ok") await ppClick(cdp, ".okit-prompt-panel-accept");
+          await sleepMs(4000); // Obsidian sichert eine offene Ansicht nach rund 2 s von selbst.
+          stand42 = await cdp.evaluate<PpState | null>(PP_READ);
+        }
+      }
+      if (stand42 === null) {
+        ppNothing("PP42", T.PP42, `Ausgangslage nicht hergestellt: Datei in Latin-1 auf der Platte ${vorherHex === soll}, keine Runde und keine Ablehnung im Fenster`);
+      } else {
+        const nachHex = await cdp.evaluate<string>(hexJs);
+        const gesagt = [stand42.status, ...(await cdp.evaluate<string[]>(`return window.__pp42;`))].filter((x) => x !== "");
+        ppRecord("PP42", T.PP42, nachHex === soll && gesagt.some((x) => /UTF-8/.test(x)),
+          `Bytes ${nachHex === soll ? "unverändert" : `GEÄNDERT (${soll.length / 2} → ${nachHex.length / 2}, Ersatzzeichen EF BF BD ${nachHex.includes("efbfbd") ? "steht" : "steht nicht"} in der Datei)`} · gesagt: ${JSON.stringify(gesagt)} (erwartet: nennt UTF-8)`);
+      }
+      await cdp.evaluate(`window.__pp42W?.disconnect(); ${PP_CLOSE_DISCARDING} const h = ${pluginJs}.promptHost; h.startNew(); h.setDraft(""); return true;`);
     }
 
     // --- PP12. Migration des globalen Modells ------------------------------------
@@ -7687,6 +7721,289 @@ const ppClickWay = (cdp: Cdp, label: string): Promise<boolean> =>
     `[...document.querySelectorAll(".okit-prompt-panel-host .okit-prompt-panel-ways button")].find((b) => b.textContent.trim() === ${JSON.stringify(label)} && !b.disabled && b.getBoundingClientRect().width > 0)`,
   );
 
+// --- Abschnitt: Welle 50 — Datei → Block, während dieselbe Notiz in zwei Bereichen offen ist (`--section w50zwei`) ----------
+// Bis 0.23.0 sicherte der Umzug nur die Ansichten der Notiz und las dann die Platte. Tippte jemand gleich danach im zweiten Bereich, schrieb der seinen alten
+// Text darüber: Der Block war weg, die Datei schon im Papierkorb. Gemessen von der Release-Linie an einem Wegwerf-Plugin mit denselben Aufrufen; hier läuft der Befehl selbst.
+// Das Schreiben der Notiz ist um 300 ms gebremst (ein langsamer Datenträger), sonst ist das Fenster zu kurz. Die Abstände zählen ab dem Block im linken Editor.
+
+const Z_IDS = ["Z1", "Z2", "Z3"] as const;
+const Z_TITEL: Record<(typeof Z_IDS)[number], string> = {
+  Z1: "Kontrolle: ohne Tippen steht der Block in der Notiz, die Datei ist weg, die Bremse griff",
+  Z2: "Gleich danach rechts und dann links getippt: der Text des Modells ist noch da",
+  Z3: "Kurz davor links, gleich danach rechts getippt: der Text des Modells ist noch da",
+};
+const Z_NOTE = "_tdcb-gui-smoke-zwei.md";
+const Z_SHAPES = "_tdcb-smoke-zwei.shapes";
+const Z_BREMSE_MS = 300;
+
+interface ZweiErgebnis { lief: boolean; blockNach: number | null; gebremst: number; platte: string; links: string; rechts: string; dateiDa: boolean; meldung: string }
+
+/** Ein Umzug: Notiz links und rechts offen, Befehl links, danach Tippen `rechtsNach` ms nach dem Block im linken Editor (und `linksNach` ms später noch einmal links). */
+async function zweiBereiche(cdp: Cdp, o: { vorher: boolean; rechtsNach: number | null; linksNach: number | null }): Promise<ZweiErgebnis> {
+  await clearNotices(cdp);
+  return cdp.evaluate<ZweiErgebnis>(`
+    const o = ${JSON.stringify(o)}, { workspace, vault } = app;
+    const warte = (ms) => new Promise((r) => setTimeout(r, ms));
+    workspace.detachLeavesOfType("markdown");
+    await warte(200);
+    const lege = async (p, t) => { const f = vault.getAbstractFileByPath(p); if (f) await vault.modify(f, t); else await vault.create(p, t); };
+    await lege(${JSON.stringify(Z_SHAPES)}, ${JSON.stringify(SHAPES_TABLE)});
+    await lege(${JSON.stringify(Z_NOTE)}, ${JSON.stringify(["# Zwei Bereiche", "", `![[${Z_SHAPES}]]`, "", "Ende", ""].join("\n"))});
+    await warte(800);
+    const note = vault.getAbstractFileByPath(${JSON.stringify(Z_NOTE)});
+    const links = workspace.getLeaf(true);
+    await links.openFile(note, { state: { mode: "source" } });
+    const rechts = workspace.getLeaf("split");
+    await rechts.openFile(note, { state: { mode: "source" } });
+    workspace.setActiveLeaf(links, { focus: true });
+    await warte(400);
+    const tippe = (leaf, t) => { workspace.setActiveLeaf(leaf, { focus: true }); const e = leaf.view.editor; e.replaceRange(t, { line: e.lastLine(), ch: 0 }); };
+    const { adapter } = vault, echt = adapter.fsPromises, voll = adapter.getFullPath(${JSON.stringify(Z_NOTE)});
+    let gebremst = 0;
+    adapter.fsPromises = new Proxy(echt, { get: (t, k) => (k === "writeFile" ? async (p, ...r) => { if (String(p).endsWith(${JSON.stringify(Z_NOTE)})) { gebremst++; await warte(${Z_BREMSE_MS}); } return t.writeFile(p, ...r); } : Reflect.get(t, k)) });
+    let lief = false, blockNach = null;
+    try {
+      if (o.vorher) { tippe(links, "vorher "); await warte(30); }
+      links.view.editor.setCursor({ line: 2, ch: 0 });
+      const t0 = performance.now();
+      lief = app.commands.executeCommandById(${JSON.stringify(CMD_FILE_TO_BLOCK)});
+      while (performance.now() - t0 < 6000 && !links.view.editor.getValue().includes("\`\`\`shapes")) await warte(4);
+      blockNach = links.view.editor.getValue().includes("\`\`\`shapes") ? Math.round(performance.now() - t0) : null;
+      if (o.rechtsNach !== null) { await warte(o.rechtsNach); tippe(rechts, "rechts "); }
+      if (o.linksNach !== null) { await warte(o.linksNach); tippe(links, "links "); }
+      await warte(2600 + 3 * ${Z_BREMSE_MS});
+    } finally { adapter.fsPromises = echt; }
+    const meldung = [...document.querySelectorAll(".notice")].map((n) => n.textContent.trim()).join(" | ");
+    const vorSchluss = { links: links.view.editor?.getValue() ?? "", rechts: rechts.view.editor?.getValue() ?? "" };
+    workspace.detachLeavesOfType("markdown");
+    await warte(500);
+    return { lief, blockNach, gebremst, ...vorSchluss, platte: await echt.readFile(voll, "utf8"), dateiDa: await adapter.exists(${JSON.stringify(Z_SHAPES)}), meldung };
+  `, { timeoutMs: 40_000 });
+}
+
+async function sectionW50Zwei(cdp: Cdp, _model: string): Promise<void> {
+  const rec = (id: (typeof Z_IDS)[number], passed: boolean, detail: string): void => record(`${id}. ${Z_TITEL[id]}`, passed, detail);
+  createdNotes.add(Z_NOTE);
+  createdNotes.add(Z_SHAPES);
+  // Der Umzug legt die Datei in den Papierkorb: im Lauf in den des Vaults, nicht in den des Rechners.
+  const papierkorb = await cdp.evaluate<string>(`const v = app.vault.getConfig("trashOption") ?? "system"; app.vault.setConfig("trashOption", "local"); return v;`);
+  const hatBlock = (t: string): boolean => t.replace(/\r\n/g, "\n").includes(`${fence}shapes\n${SHAPES_TABLE}`);
+  const zeile = (e: ZweiErgebnis): string =>
+    `Block nach ${e.blockNach ?? "?"} ms im Editor · ${e.gebremst} gebremste Schreibvorgänge · Platte: Block ${hatBlock(e.platte) ? "ja" : "NEIN"}, getippt ${["vorher ", "rechts ", "links "].filter((w) => e.platte.includes(w)).join("+") || "nichts"} · Datei ${e.dateiDa ? "liegt noch" : "weg"} · Meldung ${JSON.stringify(e.meldung.slice(0, 90))}`;
+  try {
+    await w50Leer(cdp);
+    const ruhig = await zweiBereiche(cdp, { vorher: false, rechtsNach: null, linksNach: null });
+    rec("Z1", ruhig.lief && ruhig.gebremst > 0 && hatBlock(ruhig.platte) && !ruhig.dateiDa, zeile(ruhig));
+    // Verloren ist der Text, wenn er weder in der Notiz noch in der Datei steht.
+    const probe = async (id: "Z2" | "Z3", o: { vorher: boolean; linksNach: number | null }): Promise<void> => {
+      const teile: string[] = [];
+      let gut = true;
+      for (const rechtsNach of [120, 240]) {
+        const e = await zweiBereiche(cdp, { ...o, rechtsNach });
+        gut &&= e.lief && e.blockNach !== null && e.gebremst > 0 && (hatBlock(e.platte) || e.dateiDa);
+        teile.push(`${rechtsNach} ms: ${zeile(e)}`);
+      }
+      rec(id, gut, teile.join(" ‖ "));
+    };
+    await probe("Z2", { vorher: false, linksNach: 150 });
+    await probe("Z3", { vorher: true, linksNach: null });
+  } finally {
+    await cdp.evaluate(`app.vault.setConfig("trashOption", ${JSON.stringify(papierkorb)}); return true;`);
+  }
+}
+
+// --- Abschnitt: Welle 50 — Leisten-Knopf und Messzeile für glTF, Modell für Läufe mit Bild (`--section w50modell`) ----------
+// Braucht obsidian-kit >= 0.170.0. Die Modell-Punkte lesen das `model` der ankommenden Anfrage am Ersatz-Endpunkt, nicht die Anzeige.
+
+const M_IDS = ["M1", "M2", "M3", "M4", "M5", "M6"] as const;
+const M_TITEL: Record<(typeof M_IDS)[number], string> = {
+  M1: "Hover-Leiste am glTF-Block: „Edit in prompt panel“ öffnet das Fenster mit dieser Datei als Ziel",
+  M2: "Gegenprobe: an einer STL-Datei trägt die Leiste den Knopf nicht",
+  M3: "Messzeile: für glTF 15 von 18 Antworten, bei einem neuen Modell weiter die Zeile fürs Erzeugen",
+  M4: "Lauf mit Bild ohne eigene Wahl: die Anfrage trägt das Modell des Endpunkts",
+  M5: "Eigenes Modell für Läufe mit Bild: die Anfrage mit Bild trägt es, die ohne Bild nicht",
+  M6: "Anderer Endpunkt: die eigene Wahl gilt dort nicht, zurück am ersten gilt sie wieder",
+};
+const M_NOTE_GLTF = "_tdcb-gui-smoke-w50-modell.md";
+const M_NOTE_STL = "_tdcb-gui-smoke-w50-stl.md";
+
+async function sectionW50Modell(cdp: Cdp, model: string): Promise<void> {
+  const done = new Set<string>();
+  const rec = (id: (typeof M_IDS)[number], passed: boolean, detail: string): void => { done.add(id); record(`${id}. ${M_TITEL[id]}`, passed, detail); };
+  const nothing = (id: (typeof M_IDS)[number], reason: string): void => { if (done.has(id)) return; done.add(id); nothingMeasured(`${id}. ${M_TITEL[id]}`, reason); };
+  const P = `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]`;
+  const knopf = sprache("Edit in prompt panel", "Im Prompt-Panel bearbeiten");
+  const FELD = `document.querySelector(${JSON.stringify(`select[aria-label='${sprache("Model for runs with an image", "Modell für Läufe mit Bild")}']`)})`;
+  const viewModeWar = await cdp.evaluate<string>(`const v = app.vault.getConfig("defaultViewMode") ?? "source"; app.vault.setConfig("defaultViewMode", "preview"); return v;`);
+  let zweiter: Substitute | null = null;
+  try {
+    if (await cdp.evaluate<boolean>(`return app.plugins.plugins["llm-endpoint-manager"] !== undefined;`)) {
+      for (const id of M_IDS) nothing(id, "das Plugin llm-endpoint-manager ist im Vault aktiv — der Ersatz-Endpunkt wäre wirkungslos");
+      return;
+    }
+    const answers = loadPpAnswers();
+    if (!answers.ok) { for (const id of M_IDS) nothing(id, answers.reason); return; }
+    const sub = await startSubstitute(answers);
+    ppSubstitute = sub;
+    await cdp.evaluate(`
+      const plugin = ${P};
+      delete plugin.settings.functions;
+      plugin.settings.endpoints = [{ id: ${JSON.stringify(PP_ENDPOINT_ID)}, url: ${JSON.stringify(sub.url)}, model: ${JSON.stringify(PP_MODEL)} }];
+      await plugin.saveSettings();
+      plugin.llm.invalidate(); plugin.llmVision?.invalidate?.();
+      return true;
+    `);
+    const ziel = (): Promise<string> => cdp.evaluate<string>(`return (document.querySelector(".okit-prompt-panel-host .okit-prompt-panel-target")?.textContent ?? "").trim();`);
+    const leiste = (): Promise<string[]> => cdp.evaluate<string[]>(`
+      const block = [...document.querySelectorAll(".tdcb-block")].find((b) => b.getClientRects().length && b.querySelector(".tdcb-toolbar"));
+      return block ? [...block.querySelectorAll(".tdcb-toolbar [aria-label]")].map((b) => b.getAttribute("aria-label")) : [];`);
+
+    // --- M1–M3. Leisten-Knopf und Messzeile -----------------------------------
+    if (!/\.(gltf|glb)$/i.test(model)) for (const id of ["M1", "M3"] as const) nothing(id, `Prüfmodell ${model} ist weder glTF noch GLB`);
+    else {
+      await w50Leer(cdp);
+      await cdp.evaluate(`${PP_CLOSE_DISCARDING} ${P}.promptHost?.startNew?.(); return true;`);
+      // Das Fenster nennt ein Modell ohne Endung (`TFile.basename`, wie bei `.shapes`).
+      const dateiname = (model.split("/").pop() ?? model).replace(/\.[^.]+$/, "");
+      if ((await ppOpenBlockNote(cdp, M_NOTE_GLTF, ["# GUI-Smoke W50 Modell (automatisch erzeugt)", "", `${fence}3d`, `file: ${model}`, fence, ""].join("\n"))) === null) {
+        for (const id of ["M1", "M3"] as const) nothing(id, "3d-Block rendert nicht");
+      } else {
+        const vorher = await cdp.evaluate<number>(`return document.querySelectorAll(".okit-prompt-panel-host").length;`);
+        const geklickt = await w50Tool(cdp, knopf);
+        const offen = geklickt && await ppWaitPanelInside(cdp) && await ppWaitSettled(cdp);
+        const z = await ziel();
+        rec("M1", vorher === 0 && geklickt && offen && z.endsWith(`: ${dateiname}`), `Fenster vorher ${vorher} · Knopf „${knopf}“ ${geklickt ? "geklickt" : `fehlt (Leiste: ${(await leiste()).join(", ") || "leer"})`} · Ziel „${z}“ (soll ${dateiname})`);
+        await bildUndBreite(cdp, "w50-gltf-im-fenster.png", ".okit-prompt-panel-host");
+        // Die Messzeile hängt am Modell: mit dem gemessenen steht für dieses Ziel der glTF-Satz, für „neu“ der fürs Erzeugen.
+        if (!offen) nothing("M3", "das Fenster öffnete nicht über den Knopf");
+        else {
+          await ppSetModel(cdp, PP_MEASURED_MODEL);
+          await cdp.evaluate(`${PP_CLOSE_DISCARDING} return true;`);
+          const nochmal = await w50Tool(cdp, knopf) && await ppWaitPanelInside(cdp);
+          const gltf = nochmal ? (await pollState<PpQuality>(cdp, PP_QUALITY, (x) => x.shown, 8_000, 250)).state : null;
+          await bildUndBreite(cdp, "w50-gltf-messzeile.png", ".okit-prompt-panel-host");
+          const neu = (await ppOpenFresh(cdp)) ? (await pollState<PpQuality>(cdp, PP_QUALITY, (x) => x.shown, 8_000, 250)).state : null;
+          await ppSetModel(cdp, PP_MODEL);
+          rec("M3", gltf !== null && gltf.shown && (smokeDe ? /15 von 18/ : /15 of 18/).test(gltf.text) && neu !== null && neu.shown && (smokeDe ? /9 von 10/ : /9 of 10/).test(neu.text),
+            `glTF: „${gltf?.text ?? "kein Fenster"}“ · neues Modell: „${neu?.text ?? "kein Fenster"}“`);
+        }
+      }
+    }
+    await w50Leer(cdp);
+    createdNotes.add(SMOKE_MODEL_STL);
+    await cdp.evaluate(`
+      const f = app.vault.getAbstractFileByPath(${JSON.stringify(SMOKE_MODEL_STL)});
+      if (f) await app.vault.modify(f, ${JSON.stringify(FALLBACK_STL)}); else await app.vault.create(${JSON.stringify(SMOKE_MODEL_STL)}, ${JSON.stringify(FALLBACK_STL)});
+      return true;
+    `);
+    if ((await ppOpenBlockNote(cdp, M_NOTE_STL, ["# GUI-Smoke W50 STL (automatisch erzeugt)", "", `${fence}3d`, `file: ${SMOKE_MODEL_STL}`, fence, ""].join("\n"))) === null) nothing("M2", "STL-Block rendert nicht");
+    else {
+      const einpassen = sprache("Fit camera to model", "Kamera auf das Modell einpassen");
+      await pollUntil<boolean>(cdp, `const p = [...document.querySelectorAll(".tdcb-play")].find((x) => x.getClientRects().length); if (p) p.click(); return document.querySelector(".tdcb-block .tdcb-toolbar [aria-label]") ? true : null;`, 15_000, 500);
+      const namen = await leiste();
+      if (!namen.includes(einpassen)) nothing("M2", `die Leiste am STL-Block trägt „${einpassen}“ nicht, ihr Fehlen sagt nichts (Leiste: ${namen.join(", ") || "leer"})`);
+      else rec("M2", !namen.includes(knopf), `Leiste am STL-Block: ${namen.join(", ")}`);
+    }
+
+    // --- M4–M6. Modell für Läufe mit Bild ---------------------------------------
+    type Body = { model?: unknown; messages?: { content?: unknown }[] };
+    const traegtBild = (b: Body): boolean => (b.messages ?? []).some((m) => Array.isArray(m.content) && m.content.some((c) => (c as { type?: string }).type === "image_url"));
+    /** Der Dateidialog ist nicht zu bedienen: der Klick auf das Dateifeld liefert statt des Dialogs ein gezeichnetes PNG. Alles danach (Lesen, Verkleinern, Vorschau, Senden) ist der echte Weg. */
+    const waehleBild = async (): Promise<boolean> => {
+      await cdp.evaluate(`
+        if (window.__m4Klick) return true;
+        const c = document.createElement("canvas"); c.width = 64; c.height = 48;
+        const g = c.getContext("2d"); g.fillStyle = "#336699"; g.fillRect(0, 0, 64, 48); g.fillStyle = "#ffcc00"; g.fillRect(12, 12, 24, 24);
+        const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+        window.__m4Klick = HTMLInputElement.prototype.click;
+        HTMLInputElement.prototype.click = function () {
+          if (this.type !== "file") return window.__m4Klick.call(this);
+          const d = new DataTransfer(); d.items.add(new File([blob], "smoke.png", { type: "image/png" }));
+          this.files = d.files; this.dispatchEvent(new Event("change"));
+        };
+        return true;
+      `);
+      if (!(await ppClick(cdp, ".okit-prompt-images-pick"))) return false;
+      return (await pollUntil<boolean>(cdp, `return document.querySelector(".okit-prompt-panel-host .okit-prompt-images-thumb") ? true : null;`, 8_000, 200)) === true;
+    };
+    /** Ein Lauf im frischen Fenster, auf Wunsch mit Bild; liefert das Modell der ersten passenden Anfrage an `stub` oder den Grund, warum keine kam. */
+    const laufModell = async (stub: Substitute, mitBild: boolean): Promise<string> => {
+      if (!(await ppOpenFresh(cdp))) return "(Fenster öffnete nicht)";
+      await cdp.evaluate(`document.querySelector(".okit-prompt-panel-host .okit-prompt-images-remove")?.click(); return true;`);
+      if (mitBild && !(await waehleBild())) return "(kein Bild im Fenster)";
+      const davor = stub.bodies.length;
+      await ppType(cdp, PP_CREATE_PROMPT);
+      await ppWaitSettled(cdp);
+      if (!(await ppClick(cdp, ".okit-prompt-panel-send"))) return "(Senden nicht klickbar)";
+      const ende = Date.now() + 15_000;
+      let treffer: Body | undefined;
+      while (Date.now() < ende && treffer === undefined) {
+        await sleepMs(200);
+        treffer = (stub.bodies.slice(davor) as Body[]).find((b) => traegtBild(b) === mitBild);
+      }
+      await pollState<PpState>(cdp, PP_READ, (st) => st.phase === "ok" || st.phase === "error", 60_000, 300);
+      return treffer === undefined ? `(keine Anfrage ${mitBild ? "mit" : "ohne"} Bild, ${stub.bodies.length - davor} andere)` : String(treffer.model ?? "");
+    };
+    /** Einstellungsseite „Verbindung“ öffnen, etwas darin tun, schließen. */
+    const inEinstellungen = async <T>(tun: (sicht: Cdp) => Promise<T>): Promise<T> => {
+      const e = await oeffnePluginEinstellungen(cdp, PLUGIN_ID);
+      const sicht = e.sicht as Cdp;
+      try {
+        if (e.lage.art !== "abschnitte") await oeffneBereich(sicht, ["Connection", "Verbindung"]);
+        return await tun(sicht);
+      } finally {
+        await e.schliessen();
+      }
+    };
+    const wahl = (waehle?: string): Promise<{ wert: string; text: string } | null> => inEinstellungen(async (sicht) => {
+      const da = await pollUntil<boolean>(sicht, `const f = ${FELD}; return f && !f.disabled && [...f.options].some((o) => o.value === ${JSON.stringify(PP_MODEL_B)}) ? true : null;`, 12_000, 250);
+      if (da !== true) return null;
+      if (waehle !== undefined) {
+        await sicht.evaluate(`const f = ${FELD}; f.value = ${JSON.stringify(waehle)}; f.dispatchEvent(new Event("change", { bubbles: true })); return true;`);
+        await sleepMs(600);
+      }
+      return sicht.evaluate<{ wert: string; text: string }>(`const f = ${FELD}; return { wert: f.value, text: f.selectedOptions[0]?.textContent ?? "" };`);
+    });
+    /** Die Adresse der Ersatz-Zeile im Feld ändern, wie ein Nutzer (die Zeile schreibt beim Verlassen des Felds). */
+    const adresse = (von: string, nach: string): Promise<boolean> => inEinstellungen(async (sicht) => {
+      const da = await pollUntil<boolean>(sicht, `
+        const i = [...document.querySelectorAll(".okit-ep-row input")].find((x) => x.value === ${JSON.stringify(von)});
+        if (!i) return null;
+        i.focus(); i.value = ${JSON.stringify(nach)}; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("blur"));
+        return true;`, 12_000, 250);
+      await sleepMs(1500);
+      return da === true;
+    });
+    const gespeichert = (): Promise<string> => cdp.evaluate<string>(`return JSON.stringify(${P}.settings.functions ?? null);`);
+
+    const ohneWahl = await wahl();
+    const m4 = { text: await laufModell(sub, false), bild: await laufModell(sub, true) };
+    rec("M4", ohneWahl !== null && ohneWahl.wert === "" && ohneWahl.text === sprache("Same as above", "Wie oben") && m4.text === PP_MODEL && m4.bild === PP_MODEL,
+      `Feld ${JSON.stringify(ohneWahl)} · ohne Bild „${m4.text}“ · mit Bild „${m4.bild}“ (soll beide ${PP_MODEL})`);
+    const eigene = await wahl(PP_MODEL_B);
+    if (eigene === null) { for (const id of ["M5", "M6"] as const) nothing(id, "das Feld „Modell für Läufe mit Bild“ erschien nicht mit der Modell-Liste"); return; }
+    const m5 = { text: await laufModell(sub, false), bild: await laufModell(sub, true) };
+    rec("M5", eigene.wert === PP_MODEL_B && m5.text === PP_MODEL && m5.bild === PP_MODEL_B,
+      `Feld „${eigene.text}“ · ohne Bild „${m5.text}“ (soll ${PP_MODEL}) · mit Bild „${m5.bild}“ (soll ${PP_MODEL_B}) · gespeichert ${await gespeichert()}`);
+    zweiter = await startSubstitute(answers);
+    if (!(await adresse(sub.url, zweiter.url))) { nothing("M6", "das Adressfeld der Ersatz-Zeile wurde nicht gefunden"); return; }
+    const dort = await laufModell(zweiter, true);
+    const zurueck = await adresse(zweiter.url, sub.url);
+    const wieder = zurueck ? await laufModell(sub, true) : "(Adresse nicht zurückgestellt)";
+    rec("M6", dort === PP_MODEL && wieder === PP_MODEL_B, `am zweiten Endpunkt mit Bild „${dort}“ (soll ${PP_MODEL}) · zurück am ersten „${wieder}“ (soll ${PP_MODEL_B})`);
+  } finally {
+    await cdp.evaluate(`
+      if (window.__m4Klick) { HTMLInputElement.prototype.click = window.__m4Klick; delete window.__m4Klick; }
+      app.vault.setConfig("defaultViewMode", ${JSON.stringify(viewModeWar)});
+      delete ${P}.settings.functions; await ${P}.saveSettings();
+      return true;`).catch(() => undefined);
+    if (zweiter) await zweiter.close().catch(() => undefined);
+    await ppCleanup(cdp);
+    await w50Leer(cdp).catch(() => undefined);
+    for (const id of M_IDS) nothing(id, "der Abschnitt endete, bevor dieser Punkt lief");
+  }
+}
+
 /** Soll-Liste (Nenner der Bilanz): jeder Punktname, den ein Abschnitt aufzeichnen kann, nach Abschnitt. Bei `--section` ist die
  *  Teilmenge das Soll; ein Name ausserhalb wirft in `createBilanz`. Jeder Punkt hat GENAU EINEN Namen (Erfolg, Fehlschlag und
  *  Uebersprungen zeichnen dieselbe Zeile auf) — Sammelnamen wie „B2-B12“ gibt es nicht, `skipIds` verbucht jede Kennung einzeln. */
@@ -7828,7 +8145,9 @@ const PUNKTE_JE_SECTION: Record<string, readonly string[]> = {
   promptpanel: PP_IDS.map((id) => `${id}. ${PP_TITEL[id]}`),
   claude: CL_IDS.map((id) => `${id}. ${CL_TITEL[id]}`),
   w50neu: W50_IDS.map((id) => `${id}. ${W50_TITEL[id]}`),
+  w50modell: M_IDS.map((id) => `${id}. ${M_TITEL[id]}`),
   w50extra: X_IDS.map((id) => `${id}. ${X_TITEL[id]}`),
+  w50zwei: Z_IDS.map((id) => `${id}. ${Z_TITEL[id]}`),
 };
 
 const SECTIONS: { key: string; title: string; run: (cdp: Cdp, model: string) => Promise<void> }[] = [
@@ -7841,7 +8160,9 @@ const SECTIONS: { key: string; title: string; run: (cdp: Cdp, model: string) => 
   { key: "claude", title: "Claude über den LLM Endpoint Manager (SMOKE.md 2026-10-25)", run: sectionClaude },
   { key: "edit", title: "Edit mode (SMOKE.md 2026-07-26)", run: sectionEditMode },
   { key: "w50neu", title: "Anfasser und glTF per Prompt (Welle 50)", run: sectionW50 },
+  { key: "w50modell", title: "Leisten-Knopf und Messzeile für glTF, Modell für Läufe mit Bild (Welle 50)", run: sectionW50Modell },
   { key: "w50extra", title: "Shader-GPU-Grenze, .shapes-Embed, Grundriss (Welle 50)", run: sectionW50Extra },
+  { key: "w50zwei", title: "Datei → Block, dieselbe Notiz in zwei Bereichen (Welle 50)", run: sectionW50Zwei },
   { key: "cameras", title: "Kameras aus der Datei (SMOKE.md 2026-09-02)", run: sectionCameras },
   { key: "clickrace", title: "Klick-Sturm-Probe (Task 'clickReal misst am ersetzten DOM womoeglich vorbei')", run: sectionClickRace },
 ];
