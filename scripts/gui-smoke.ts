@@ -7202,7 +7202,9 @@ async function sectionW50Extra(cdp: Cdp, _model: string): Promise<void> {
   `);
   const software = /swiftshader|llvmpipe/i.test(renderer);
   const fence = (code: string): string => ["```shader", code, "```", ""].join("\n");
-  const schwer = (k: number): string => `void mainImage(out vec4 c, in vec2 p) { float a = p.x * 0.001 + float(${k}); for (int i = 0; i < 20000; i++) { a = sin(a * 1.7 + p.y) + cos(a); } c = vec4(0.9, 0.3 + 0.0001 * a, 0.1, 1.0); }`;
+  // Je Bild rund 1,6 s (gemessen 2026-12-25 auf SwiftShader bei Last 20 auf 18 Kernen): zehnfach über der Grenze von 150 ms, weit unter den 10 s, nach denen das
+  // Plugin ohne Standbild aufgibt. Mit 20000 Durchläufen kam das Urteil erst nach 10,6 bis 13,9 s.
+  const schwer = (k: number): string => `void mainImage(out vec4 c, in vec2 p) { float a = p.x * 0.001 + float(${k}); for (int i = 0; i < 5000; i++) { a = sin(a * 1.7 + p.y) + cos(a); } c = vec4(0.9, 0.3 + 0.0001 * a, 0.1, 1.0); }`;
   const starte = async (): Promise<boolean> => cdp.evaluate<boolean>(`
     const b = [...document.querySelectorAll(".markdown-preview-view .tdcb-message button, .markdown-preview-view .tdcb-block button")].find((x) => /Run shader|Shader ausführen/.test(x.textContent || ""));
     if (b) b.click();
@@ -7214,11 +7216,18 @@ async function sectionW50Extra(cdp: Cdp, _model: string): Promise<void> {
     const h = r?.querySelector(".tdcb-hint");
     return { hint: h ? h.textContent.trim() : null, poster: !!r?.querySelector("img.tdcb-poster"), canvas: !!r?.querySelector(".tdcb-shader-canvas"), leiste: !!r?.querySelector(".tdcb-anim"), text: (r?.querySelector(".tdcb-message")?.textContent ?? "").trim().slice(0, 120) };
   `);
-  const laufeShader = async (name: string, code: string, warte: number): Promise<SZ & { geklickt: boolean }> => {
+  // Das Urteil über einen teuren Shader braucht zwei Bilder zu je bis zu 10 s (`gpu-fence`), auf Software-Grafik also Rechenzeit: warten, bis der
+  // Hinweis steht, statt eine feste Zeit. Solange gemessen wird, stehen Bild und Knöpfe schon da, das sieht aus wie „nicht erkannt“.
+  const laufeShader = async (name: string, code: string, warte: number, bisHinweis = false): Promise<SZ & { geklickt: boolean; ms: number }> => {
     await open(name, fence(code), "preview");
-    const geklickt = await starte();
-    await pause(warte);
-    return { ...(await zustand()), geklickt };
+    const t0 = Date.now(), geklickt = await starte();
+    if (!bisHinweis) await pause(warte);
+    let z = await zustand();
+    while (bisHinweis && geklickt && !z.hint && Date.now() - t0 < warte) {
+      await pause(250);
+      z = await zustand();
+    }
+    return { ...z, geklickt, ms: Date.now() - t0 };
   };
 
   const leicht = await laufeShader("_tdcb-w50x-leicht.md", "void mainImage(out vec4 c, in vec2 p) { c = vec4(p / iResolution.xy, 0.5 + 0.5 * sin(iTime), 1.0); }", 2500);
@@ -7229,7 +7238,7 @@ async function sectionW50Extra(cdp: Cdp, _model: string): Promise<void> {
     nothing("X1", `kein Software-Renderer (${renderer || "kein WebGL 2"}): die teure Last wird nicht gefahren`);
     nothing("X3", `kein Software-Renderer (${renderer || "kein WebGL 2"}): die teure Last wird nicht gefahren`);
   } else {
-    const en = await laufeShader("_tdcb-w50x-schwer.md", schwer(1), 12_000);
+    const en = await laufeShader("_tdcb-w50x-schwer.md", schwer(1), 25_000, true);
     await bild("w50x-shader-teuer-en");
     rec("X1", en.geklickt && /Not played/.test(en.hint ?? "") && !en.canvas && !en.leiste && en.poster, JSON.stringify(en));
     const sprache0 = await cdp.evaluate<string | null>(`return window.localStorage.getItem("language");`);
@@ -7240,7 +7249,7 @@ async function sectionW50Extra(cdp: Cdp, _model: string): Promise<void> {
     `);
     await closeExtraLeaves(cdp);
     await neuLaden("de");
-    const de = await laufeShader("_tdcb-w50x-schwer-de.md", schwer(2), 12_000);
+    const de = await laufeShader("_tdcb-w50x-schwer-de.md", schwer(2), 25_000, true);
     await bild("w50x-shader-teuer-de");
     rec("X3", /Nicht abgespielt/.test(de.hint ?? ""), JSON.stringify(de));
     await neuLaden(sprache0);

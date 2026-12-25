@@ -407,6 +407,8 @@ Die Bilanz hat seit diesem Abschnitt vier Zustände (grün · rot · übersprung
 
 **Bilanz Welle 50 (2026-12-24, Zweitinstanz Port 9919, Obsidian 1.16.2, `--exclusive focus`, obsidian-kit 0.167.0 / code-kit 0.145.0, Stand `27e8494`):** Gesamtlauf 166 grün · 0 rot · 8 übersprungen · 2 nichts gemessen von 176. Nichts gemessen waren X1 und X3 (zu teurer Shader steht als Standbild mit Hinweis), weil die teure Last nur auf Software-Grafik läuft; `--section w50extra` mit `--use-angle=swiftshader --enable-unsafe-swiftshader` lief danach 8 grün · 0 rot von 8, X1 und X3 eingeschlossen. Neu seit Welle 40 sind die Abschnitte `w50neu` (Anfasser, glTF per Prompt) und `w50extra` (Shader-Grenze, `.shapes`-Einbettung, Grundriss).
 
+**Bilanz Welle 50, vor dem Release (2026-12-25, Zweitinstanz Port 9949, Obsidian 1.16.2, `--exclusive focus`, obsidian-kit 0.169.0 / code-kit 0.145.0, Stand `495ae65`):** Gesamtlauf 168 grün · 0 rot · 8 übersprungen (dieselben wie am 2026-12-24) · 2 nichts gemessen (X1, X3) von 178; neu sind SH21 und SH22. `--section w50extra` auf Software-Grafik war zuerst rot bei X1 und X3 (6 grün · 2 rot von 8): das Plugin braucht für sein Urteil zwei teure Bilder, auf dem belegten Rechner 10,6 bis 13,9 s, der Punkt sah nach festen 12 s nach. Seither wartet er bis zum Hinweis (höchstens 25 s) und die Last ist kleiner (5000 statt 20000 Durchläufe, rund 3 s bis zum Hinweis): 8 grün · 0 rot von 8. Gegenprobe mit unerreichbaren Zeitgrenzen im `main.js` (`GPU_LIMIT_MS` und `GIVE_UP_MS` auf 1e9): X1 und X3 rot, die übrigen sechs grün.
+
 ## Claude über den LLM Endpoint Manager (2026-10-25)
 
 > [!info] Automatisiert — `npm run smoke:gui -- --section claude` (Punkte CL1–CL4, eigener Abschnitt)
