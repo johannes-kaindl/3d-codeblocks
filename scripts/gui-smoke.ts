@@ -2565,6 +2565,7 @@ async function sectionFiles(cdp: Cdp, model: string): Promise<void> {
     inEmbed: boolean;
     info: string;
     error: string;
+    secondLine: string;
   }>(
     cdp,
     `
@@ -2579,9 +2580,12 @@ async function sectionFiles(cdp: Cdp, model: string): Promise<void> {
         return canvas ? (sample(canvas)?.colors ?? 0) : null;
       });
       if (colors.some((c) => c === null || c < 3)) return null;
-      const error = blocks[1].querySelector(".tdcb-message-error")?.textContent?.trim() ?? "";
+      const box = blocks[1].querySelector(".tdcb-message-error");
+      const error = box?.textContent?.trim() ?? "";
       if (error === "") return null;
       return {
+        // innerText zaehlt nur Umbrueche, die das CSS auch zeichnet (white-space: pre-line).
+        secondLine: box.innerText.trim().split("\\n")[1] ?? "",
         blocks: blocks.length,
         colors,
         canvasInBad: !!blocks[1].querySelector("canvas"),
@@ -2604,8 +2608,8 @@ async function sectionFiles(cdp: Cdp, model: string): Promise<void> {
   );
   record(
     "SH3. Ein Block ohne gültiges Teil sagt das und zeichnet nichts",
-    shapes !== null && shapes.error.includes("no valid part") && !shapes.canvasInBad,
-    shapes ? `${shapes.error.slice(0, 70)} · Canvas im Fehlerblock: ${shapes.canvasInBad}` : "nicht prüfbar",
+    shapes !== null && shapes.error.includes("no valid part") && shapes.secondLine.startsWith("Line 1:") && !shapes.canvasInBad,
+    shapes ? `${shapes.error.split("\n")[0]} · zweite Zeile „${shapes.secondLine.slice(0, 60)}“ · Canvas im Fehlerblock: ${shapes.canvasInBad}` : "nicht prüfbar",
   );
   record(
     "SH4. Dieselbe DSL als Datei rendert über ```3d file: und als Embed",

@@ -312,7 +312,7 @@ Die Textsprache `shapes` (Teile aus Quader, Zylinder, Kugel, Kegel) wird als ```
 |---|---|
 | SH1 | Ein ```shapes-Block rendert seine Teile (Farbtöne im Canvas), obwohl eine Zeile kaputt ist |
 | SH2 | Die kaputte Zeile kostet nur sich selbst und wird mit Zeilennummer gemeldet (`Line 7: …`) |
-| SH3 | Ein Block ohne gültiges Teil sagt das („The shapes code has no valid part. Line 1: …") und zeichnet nichts |
+| SH3 | Ein Block ohne gültiges Teil sagt das („The shapes code has no valid part."), nennt darunter in einer eigenen Zeile die kaputte Stelle („Line 1: …") und zeichnet nichts |
 | SH4 | Dieselbe DSL rendert als Datei über ```3d file: und als Embed (vier Blöcke, Farbtöne beider 15/15) |
 | SH5 | Der Befehl „Export shapes model as glTF" schreibt `Tisch.gltf` mit `generatedFrom` = Quelle und fünf Knoten; liegt dort schon eine `Tisch.gltf`, wird der Punkt als übersprungen gemeldet statt gemessen |
 
