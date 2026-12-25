@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- Two type annotations that the store's automated review reported as warnings are replaced. The plugin itself is unchanged: `main.js` is identical to 0.22.0.
+
+### Changed
+
+- `SECURITY.md` names the address for security reports and describes how the plugin handles your data.
+
 ## [0.22.0] — 2026-12-24
 
 ### Added
