@@ -20,6 +20,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Files saved in another encoding, such as Latin-1, no longer lose their umlauts and other special characters. For a `.gltf`, `.glb`, `.shapes` or shader file and for a code block in such a note, editing, exporting, converting and the command line actions stop before anything is written, name the file and say why.
 - If a note contains the same block twice, saving a view, saving moved parts, accepting a change and “Move to a .shapes file” change the block you clicked, or nothing. Until now the change could go into the other block. The sidebar waits until you click a model again.
+- Saving a view, inserting a block or accepting a change beside a numbered list no longer changes the numbers of your own lines. Until now `24. December` could become `6. December`.
 - Turning a `.shapes` file into a code block no longer loses text when the note is open. The file goes to the trash only after Obsidian has saved the note.
 - A stopped shader has a “Try again” button, and a shader that becomes expensive only while you drag with the mouse is stopped as well.
 - If the version before your typing cannot be kept, a notice says so and the next keystrokes try again. Shader files get this version too.
