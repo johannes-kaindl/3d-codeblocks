@@ -7812,6 +7812,272 @@ async function sectionW50Zwei(cdp: Cdp, _model: string): Promise<void> {
   }
 }
 
+// --- Abschnitt: Welle 50 — gleiche Blöcke und Dateien, die nicht in UTF-8 gespeichert sind (`--section w50fix`) ----------
+// Gleiche Blöcke: Nach einer Änderung am ersten hängt Obsidian in der Live-Vorschau dessen Element an den zweiten, gleichen Block. Bis 0.23.0 ging das nächste Speichern in den zweiten. V1 misst diese
+// Voraussetzung; ohne sie prüften V2 bis V4 nichts und gelten als nicht gemessen.
+// Latin-1: Als Text gelesen steht für jedes ü und ä schon ein Ersatzzeichen (EF BF BD) da, jedes Schreiben machte es dauerhaft. Geprüft werden die Bytes auf der Platte, nicht der angezeigte Text.
+
+const V_IDS = ["V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8", "V9", "V10", "V11"] as const;
+type VId = (typeof V_IDS)[number];
+const V_TITEL: Record<VId, string> = {
+  V1: "Voraussetzung: nach einer Änderung am ersten von zwei gleichen Blöcken steht sein Element am zweiten",
+  V2: "Zwei gleiche Blöcke, Ansicht des ersten zweimal gespeichert: der zweite bleibt, wie er ist",
+  V3: "Zwei gleiche Blöcke, im ersten getippt, dann Ansicht gespeichert: der zweite bleibt, wie er ist",
+  V4: "Zwei gleiche shapes-Blöcke, im ersten ein Teil verschoben und zweimal gespeichert: der zweite bleibt, wie er ist",
+  V5: "Latin-1: Tippen in der Ansicht einer .shapes-Datei ändert kein Byte",
+  V6: "Latin-1: .shapes-Datei in einen Block umwandeln schreibt nichts, die Datei bleibt liegen",
+  V7: "Latin-1: Export einer .shapes-Datei als glTF schreibt keine Datei mit Ersatzzeichen im Namen oder im Inhalt",
+  V8: "Latin-1: Teil in einer .gltf verschieben schreibt keine Kopie mit Ersatzzeichen",
+  V9: "Latin-1: Teil in einer .glb verschieben schreibt keine Kopie mit Ersatzzeichen",
+  V10: "Latin-1: Teil in einem shapes-Block verschieben lässt die Notiz Byte für Byte gleich",
+  V11: "Gegenprobe zu V8 und V9: dieselben Modelle in UTF-8 lassen sich verschieben, die Kopie trägt die Umlaute",
+};
+const V_NOTE = "_tdcb-gui-smoke-fix.md";
+const V_SHAPES = "_tdcb-smoke-fix.shapes";
+const V_EXPORT = "_tdcb-smoke-fix.gltf";
+const V_GLTF = "_tdcb-smoke-fix-modell.gltf";
+const V_GLB = "_tdcb-smoke-fix-modell.glb";
+const V_GLTF_EDIT = "_tdcb-smoke-fix-modell.edit.gltf";
+const V_GLB_EDIT = "_tdcb-smoke-fix-modell.edit.glb";
+const V_ALLE = [V_NOTE, V_SHAPES, V_EXPORT, V_GLTF, V_GLB, V_GLTF_EDIT, V_GLB_EDIT];
+const V_UMLAUT = "für Gäste";
+const V_ERSATZ = "efbfbd";
+
+/** Eine `.glb` nur aus dem JSON-Teil (Puffer stehen als data-URI im JSON), mit Leerzeichen auf ein Vielfaches von vier aufgefüllt. */
+function glbAus(json: Buffer): Buffer {
+  const chunk = Buffer.concat([json, Buffer.alloc((4 - (json.length % 4)) % 4, 0x20)]);
+  const kopf = Buffer.alloc(20);
+  kopf.writeUInt32LE(0x46546c67, 0); kopf.writeUInt32LE(2, 4); kopf.writeUInt32LE(20 + chunk.length, 8); kopf.writeUInt32LE(chunk.length, 12); kopf.writeUInt32LE(0x4e4f534a, 16);
+  return Buffer.concat([kopf, chunk]);
+}
+
+async function sectionW50Fix(cdp: Cdp, model: string): Promise<void> {
+  const done = new Set<string>();
+  const rec = (id: VId, passed: boolean, detail: string): void => { done.add(id); record(`${id}. ${V_TITEL[id]}`, passed, detail); };
+  const nothing = (id: VId, reason: string): void => { done.add(id); nothingMeasured(`${id}. ${V_TITEL[id]}`, reason); };
+  for (const p of V_ALLE) createdNotes.add(p);
+  const editLabel = sprache("Edit model", "Modell bearbeiten");
+  const hex = (path: string): Promise<string> => cdp.evaluate<string>(`
+    if (!(await app.vault.adapter.exists(${JSON.stringify(path)}))) return "";
+    return Array.from(new Uint8Array(await app.vault.adapter.readBinary(${JSON.stringify(path)})), (x) => x.toString(16).padStart(2, "0")).join("");`);
+  const legeBytes = async (path: string, bytes: Buffer): Promise<boolean> => {
+    await cdp.evaluate(`
+      const b = Uint8Array.from(${JSON.stringify([...bytes])}).buffer, f = app.vault.getAbstractFileByPath(${JSON.stringify(path)});
+      if (f) await app.vault.modifyBinary(f, b); else await app.vault.createBinary(${JSON.stringify(path)}, b);
+      await new Promise((r) => setTimeout(r, 600)); return true;`);
+    return (await hex(path)) === bytes.toString("hex");
+  };
+  const weg = (path: string): Promise<unknown> => cdp.evaluate(`const f = app.vault.getAbstractFileByPath(${JSON.stringify(path)}); if (f) await app.vault.delete(f); return true;`);
+  const befehl = (id: string): Promise<boolean> => cdp.evaluate<boolean>(`return app.commands.executeCommandById(${JSON.stringify(id)}) === true;`);
+  // Meldungen über einen Beobachter: ein Hinweis kann verschwunden sein, bevor jemand nachsieht.
+  await cdp.evaluate(`window.__v50 = []; window.__v50W?.disconnect(); window.__v50W = new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof HTMLElement && (n.matches(".notice, .notice-container") || n.querySelector(".notice"))) window.__v50.push((n.textContent || "").trim()); }); window.__v50W.observe(document.body, { childList: true, subtree: true }); return true;`);
+  const gesagt = (): Promise<string[]> => cdp.evaluate<string[]>(`const x = window.__v50.filter((t) => t !== ""); window.__v50 = []; return [...new Set(x)];`);
+  const papierkorb = await cdp.evaluate<string>(`const v = app.vault.getConfig("trashOption") ?? "system"; app.vault.setConfig("trashOption", "local"); return v;`);
+  const viewModeWar = await cdp.evaluate<string>(`return app.vault.getConfig("defaultViewMode") ?? "source";`);
+  await setSetting(cdp, "autoRotate", false);
+  await setSetting(cdp, "maxContexts", 6);
+
+  /** Zwei gleiche Blöcke in der Live-Vorschau, beide mit lebender Leinwand; `data-probe` markiert ihre Elemente. */
+  const zwei = async (block: string[]): Promise<string | null> => {
+    await w50Leer(cdp);
+    await setSetting(cdp, "viewMode", "immediate");
+    const text = ["# Zwei gleiche", "", ...block, "", "Mitte", "", ...block, "", "Ende"].join("\n");
+    const da = await cdp.evaluate<boolean>(`
+      const alt = app.vault.getAbstractFileByPath(${JSON.stringify(V_NOTE)}); if (alt) await app.vault.delete(alt);
+      const f = await app.vault.create(${JSON.stringify(V_NOTE)}, ${JSON.stringify(text)});
+      const leaf = app.workspace.getLeaf(true);
+      await leaf.openFile(f, { state: { mode: "source", source: false } });
+      app.workspace.setActiveLeaf(leaf, { focus: true });
+      window.__v50View = leaf.view; leaf.view.editor.setCursor({ line: 0, ch: 0 });
+      for (let i = 0; i < 75; i++) {
+        const b = [...leaf.view.contentEl.querySelectorAll(".cm-content .tdcb-block")];
+        if (b.length === 2 && b.every((x) => x.querySelector("canvas"))) { b.forEach((x, n) => { x.dataset.probe = String(n); }); await new Promise((r) => setTimeout(r, 800)); return true; }
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      return false;`);
+    return da ? text : null;
+  };
+  const BLOECKE = `const B = [...window.__v50View.contentEl.querySelectorAll(".cm-content .tdcb-block")];`;
+  const marken = (): Promise<(string | null)[]> => cdp.evaluate(`${BLOECKE} return B.map((b) => b.dataset.probe ?? null);`);
+  const editorText = (): Promise<string> => cdp.evaluate<string>(`return window.__v50View.editor.getValue();`);
+  const zweiter = (t: string): string => t.slice(t.indexOf("Mitte"));
+  const erster = (t: string): string => t.slice(0, t.indexOf("Mitte"));
+  const tippeImErsten = (): Promise<unknown> => cdp.evaluate(`window.__v50View.editor.replaceRange("# getippt\\n", { line: 3, ch: 0 }); await new Promise((r) => setTimeout(r, 1500)); return true;`);
+  const drehe = async (): Promise<boolean> => {
+    // Die Leinwand kann unter eine Nachbarspalte ragen: ein Punkt, an dem sie wirklich oben liegt, mit Platz für die Bewegung.
+    const p = await cdp.evaluate<[number, number] | null>(`${BLOECKE} B[0].scrollIntoView({ block: "center" }); await new Promise((r) => setTimeout(r, 300));
+      const c = B[0].querySelector("canvas"), r = c.getBoundingClientRect(), oben = (x, y) => document.elementFromPoint(x, y) === c;
+      for (let y = r.top + r.height / 2; y < r.bottom - 30; y += 10) for (let x = r.left + 20; x < r.right - 90; x += 10) if (oben(x, y) && oben(x + 72, y + 24)) return [x, y];
+      return null;`);
+    if (p === null) return false;
+    const maus = (type: string, x: number, y: number, buttons: number): Promise<unknown> => cdp.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1 });
+    await maus("mouseMoved", p[0], p[1], 0); await maus("mousePressed", p[0], p[1], 1);
+    for (let i = 1; i <= 8; i++) await maus("mouseMoved", p[0] + i * 9, p[1] + i * 3, 1);
+    await maus("mouseReleased", p[0] + 72, p[1] + 24, 0);
+    await sleepMs(900);
+    return true;
+  };
+  const sichereAnsicht = async (): Promise<void> => { await befehl(`${PLUGIN_ID}:save-view`); await sleepMs(1500); };
+  const hatAnsicht = (t: string): boolean => /^view: /m.test(t);
+
+  try {
+    // --- V1–V4. Gleiche Blöcke -------------------------------------------------
+    const dreiD = [`${fence}3d`, `file: ${model}`, "height: 160", fence];
+    let wandert = false;
+    if ((await zwei(dreiD)) === null) nothing("V1", "nicht zwei Blöcke mit Leinwand");
+    else {
+      const vorher = await marken();
+      await tippeImErsten();
+      const nachher = await marken();
+      wandert = nachher[1] === "0";
+      if (wandert) rec("V1", true, `Elemente vorher ${JSON.stringify(vorher)}, nachher ${JSON.stringify(nachher)}`);
+      else nothing("V1", `Obsidian hängt die Elemente hier nicht um (vorher ${JSON.stringify(vorher)}, nachher ${JSON.stringify(nachher)})`);
+    }
+    if (!wandert) for (const id of ["V2", "V3", "V4"] as const) nothing(id, "V1 nicht gegeben");
+    else {
+      const a = await zwei(dreiD);
+      await gesagt();
+      if (a === null || !(await drehe())) nothing("V2", "kein bedienbares Modell im ersten Block");
+      else {
+        await sichereAnsicht();
+        const eins = await editorText();
+        await sichereAnsicht();
+        const ende = await editorText();
+        const m = await gesagt();
+        if (!hatAnsicht(erster(eins))) nothing("V2", `das erste Speichern traf den ersten Block nicht · ${JSON.stringify(m)}`);
+        else rec("V2", zweiter(ende) === zweiter(a), `zweiter Block ${zweiter(ende) === zweiter(a) ? "unverändert" : "GEÄNDERT"} (view-Zeile dort ${hatAnsicht(zweiter(ende))}) · gesagt ${JSON.stringify(m)}`);
+      }
+      const b = await zwei(dreiD);
+      if (b === null || !(await drehe())) nothing("V3", "kein bedienbares Modell im ersten Block");
+      else {
+        await tippeImErsten();
+        const getippt = await editorText();
+        await sichereAnsicht();
+        const ende = await editorText();
+        rec("V3", zweiter(ende) === zweiter(getippt), `zweiter Block ${zweiter(ende) === zweiter(getippt) ? "unverändert" : "GEÄNDERT"} · erster ${erster(ende) === erster(getippt) ? "unverändert" : "geändert"} · gesagt ${JSON.stringify(await gesagt())}`);
+      }
+      const c = await zwei([`${fence}shapes`, ...SHAPES_TABLE.split("\n"), fence]);
+      if (c === null || !(await w50Tool(cdp, editLabel))) nothing("V4", "kein bedienbarer Knopf „Edit model“ am ersten shapes-Block");
+      else {
+        const eins = await w50MoveAndSave(cdp);
+        const nachEins = await editorText();
+        if (!eins.saved || erster(nachEins) === erster(c)) nothing("V4", `das erste Speichern traf den ersten Block nicht: ${eins.name ?? "kein Teil"} ${eins.grund} ${eins.notice}`);
+        else {
+          const nochmal = await cdp.evaluate<boolean>(`
+            const input = document.querySelector(".tdcb-panel-edit-row input"); if (!input) return false;
+            input.value = String(Number(input.value) + 0.5); input.dispatchEvent(new Event("change", { bubbles: true })); await new Promise((r) => setTimeout(r, 500)); return true;`);
+          const geklickt = nochmal && (await clickEditButton(cdp, sprache("Save edits", "Änderungen speichern")));
+          await sleepMs(1500);
+          const ende = await editorText();
+          rec("V4", zweiter(ende) === zweiter(c), `zweites Speichern ${geklickt ? "geklickt" : "nicht angeboten"} · zweiter Block ${zweiter(ende) === zweiter(c) ? "unverändert" : "GEÄNDERT"} · gesagt ${JSON.stringify(await gesagt())}`);
+        }
+      }
+    }
+
+    // --- V5–V7. .shapes in Latin-1 ----------------------------------------------
+    const shapes1 = Buffer.from(SHAPES_TABLE.replace("title: Tisch", `title: Tisch ${V_UMLAUT}`), "latin1");
+    const bytesUnveraendert = async (path: string, soll: Buffer): Promise<string | null> => {
+      const ist = await hex(path);
+      return ist === soll.toString("hex") ? null : ist === "" ? "Datei WEG" : `Bytes GEÄNDERT (${soll.length} → ${ist.length / 2}, Ersatzzeichen ${ist.includes(V_ERSATZ) ? "steht" : "steht nicht"} in der Datei)`;
+    };
+    await w50Leer(cdp);
+    if (!(await legeBytes(V_SHAPES, shapes1))) for (const id of ["V5", "V6", "V7"] as const) nothing(id, "Latin-1-Datei nicht hergestellt");
+    else {
+      await gesagt();
+      await openFileInLeaf(cdp, V_SHAPES);
+      await sleepMs(1200);
+      const wie = await cdp.evaluate<string>(`${SHAPES_LEAF} const leaf = leafFor(${JSON.stringify(V_SHAPES)}); leaf?.view.setMode?.("text"); await new Promise((r) => setTimeout(r, 300)); return typeAtEnd(leaf, "\\nbox Neu size 0.4 at 0 0.9 0");`);
+      await sleepMs(3500);
+      await w50Leer(cdp);
+      const f5 = await bytesUnveraendert(V_SHAPES, shapes1);
+      rec("V5", f5 === null, `Eingabe per ${wie} · ${f5 ?? "Bytes unverändert"} · gesagt ${JSON.stringify(await gesagt())}`);
+
+      await legeBytes(V_SHAPES, shapes1);
+      await weg(V_EXPORT);
+      await openFileInLeaf(cdp, V_SHAPES);
+      await sleepMs(1200);
+      const lief7 = await befehl(`${PLUGIN_ID}:export-shapes-gltf`);
+      await sleepMs(3000);
+      const neue = await cdp.evaluate<string[]>(`return app.vault.getFiles().filter((f) => f.extension === "gltf" && Date.now() - f.stat.ctime < 6000).map((f) => f.path);`);
+      for (const p of neue) createdNotes.add(p);
+      const mitErsatz: string[] = [];
+      for (const p of neue) if (p.includes("\uFFFD") || (await hex(p)).includes(V_ERSATZ)) mitErsatz.push(p);
+      rec("V7", lief7 && mitErsatz.length === 0, `Befehl lief ${lief7} · neue glTF-Dateien ${JSON.stringify(neue)}, davon mit Ersatzzeichen ${mitErsatz.length} · gesagt ${JSON.stringify(await gesagt())}`);
+      for (const p of neue) await weg(p);
+
+      await w50Leer(cdp);
+      const notiz = `# Umwandeln\n\n![[${V_SHAPES}]]\n\nEnde\n`;
+      await openNote(cdp, V_NOTE, notiz, "source");
+      await setCursorLine(cdp, 2);
+      const lief6 = await befehl(CMD_FILE_TO_BLOCK);
+      await sleepMs(4000);
+      const f6 = await bytesUnveraendert(V_SHAPES, shapes1);
+      const notizHex = await hex(V_NOTE);
+      rec("V6", lief6 && f6 === null && notizHex === Buffer.from(notiz, "utf8").toString("hex"), `Befehl lief ${lief6} · ${f6 ?? "Datei Byte für Byte gleich"} · Notiz ${notizHex.includes(V_ERSATZ) ? "trägt ERSATZZEICHEN" : "ohne Ersatzzeichen"} · gesagt ${JSON.stringify(await gesagt())}`);
+    }
+
+    // --- V8, V9, V11. glTF und GLB in Latin-1, Gegenprobe in UTF-8 ----------------
+    await setSetting(cdp, "viewMode", "on-click");
+    await cdp.evaluate(`app.vault.setConfig("defaultViewMode", "preview"); return true;`);
+    const modellText = model.endsWith(".gltf") ? await cdp.evaluate<string>(`return await app.vault.adapter.read(${JSON.stringify(model)});`) : "";
+    const doc = modellText === "" ? null : (JSON.parse(modellText) as { asset: Record<string, unknown>; buffers?: { uri?: string }[] });
+    if (doc === null || !(doc.buffers ?? []).every((b) => b.uri?.startsWith("data:"))) for (const id of ["V8", "V9", "V11"] as const) nothing(id, `Prüfmodell ${model} ist kein glTF mit eingebetteten Puffern`);
+    else {
+      doc.asset.copyright = `Modell ${V_UMLAUT}`;
+      const json = JSON.stringify(doc);
+      const verschiebe = async (path: string, edit: string, bytes: Buffer): Promise<{ da: boolean; name: string | null; saved: boolean; edit: string; original: string | null; gesagt: string[]; grund: string }> => {
+        await w50Leer(cdp);
+        await weg(edit);
+        const da = await legeBytes(path, bytes);
+        await gesagt();
+        if (!da || (await ppOpenBlockNote(cdp, V_NOTE, `# Modell\n\n${fence}3d\nfile: ${path}\n${fence}\n`)) === null) return { da: false, name: null, saved: false, edit: "", original: null, gesagt: await gesagt(), grund: "Block rendert nicht" };
+        const knopf = await w50Tool(cdp, editLabel);
+        await sleepMs(1200);
+        const bearbeitet = await cdp.evaluate<number>(`return document.querySelectorAll(".tdcb-editing").length;`);
+        const r = bearbeitet > 0 ? await w50MoveAndSave(cdp) : { name: null, saved: false, grund: "kein Bearbeitungsmodus" };
+        await sleepMs(1000);
+        return { da: knopf, name: r.name, saved: r.saved, edit: await hex(edit), original: await bytesUnveraendert(path, bytes), gesagt: await gesagt(), grund: r.grund };
+      };
+      const zeile = (e: Awaited<ReturnType<typeof verschiebe>>): string => `bewegt ${e.name ?? "nichts"}, gespeichert ${e.saved} · Kopie ${e.edit === "" ? "keine" : e.edit.includes(V_ERSATZ) ? "mit ERSATZZEICHEN" : "ohne Ersatzzeichen"} · Original ${e.original ?? "gleich"} · ${e.grund} · gesagt ${JSON.stringify(e.gesagt)}`;
+      for (const [id, path, edit, bytes] of [["V8", V_GLTF, V_GLTF_EDIT, Buffer.from(json, "latin1")], ["V9", V_GLB, V_GLB_EDIT, glbAus(Buffer.from(json, "latin1"))]] as const) {
+        const e = await verschiebe(path, edit, bytes);
+        if (!e.da) nothing(id, `kein bedienbarer Block · ${zeile(e)}`);
+        else rec(id, !e.edit.includes(V_ERSATZ) && e.original === null && (e.saved || e.gesagt.some((x) => /UTF-8/.test(x))), zeile(e));
+      }
+      const umlaut = Buffer.from(V_UMLAUT, "utf8").toString("hex");
+      const g = await verschiebe(V_GLTF, V_GLTF_EDIT, Buffer.from(json, "utf8")), h = await verschiebe(V_GLB, V_GLB_EDIT, glbAus(Buffer.from(json, "utf8")));
+      rec("V11", g.edit.includes(umlaut) && h.edit.includes(umlaut), `gltf: ${zeile(g)} ‖ glb: ${zeile(h)}`);
+    }
+
+    // --- V10. shapes-Block in einer Latin-1-Notiz ---------------------------------
+    const notiz10 = Buffer.from(ppBlockNote(`Notiz ${V_UMLAUT}`), "latin1");
+    await w50Leer(cdp);
+    if ((await ppOpenBlockNote(cdp, V_NOTE, ppBlockNote("vorher"))) === null) nothing("V10", "Block-Notiz rendert nicht");
+    else {
+      await w50Leer(cdp);
+      const da = await legeBytes(V_NOTE, notiz10);
+      await cdp.evaluate(`const leaf = app.workspace.getLeaf(true); await leaf.openFile(app.vault.getAbstractFileByPath(${JSON.stringify(V_NOTE)}), { state: { mode: "preview" } }); app.workspace.setActiveLeaf(leaf, { focus: true }); await new Promise((r) => setTimeout(r, 1500)); return true;`);
+      await gesagt();
+      if (!da || !(await w50Tool(cdp, editLabel))) nothing("V10", `Ausgangslage: Latin-1 auf der Platte ${da}, kein bedienbarer Knopf „${editLabel}“`);
+      else {
+        await sleepMs(1000);
+        const bearbeitet = await cdp.evaluate<number>(`return document.querySelectorAll(".tdcb-editing").length;`);
+        const r = bearbeitet > 0 ? await w50MoveAndSave(cdp) : { name: null, saved: false, grund: "kein Bearbeitungsmodus" };
+        await sleepMs(3000);
+        const f10 = await bytesUnveraendert(V_NOTE, notiz10);
+        const m = await gesagt();
+        rec("V10", f10 === null && m.some((x) => /UTF-8/.test(x)), `bewegt ${r.name ?? "nichts"}, gespeichert ${r.saved} ${r.grund} · ${f10 ?? "Bytes unverändert"} · gesagt ${JSON.stringify(m)}`);
+      }
+    }
+  } finally {
+    await cdp.evaluate(`window.__v50W?.disconnect(); delete window.__v50View; app.vault.setConfig("trashOption", ${JSON.stringify(papierkorb)}); app.vault.setConfig("defaultViewMode", ${JSON.stringify(viewModeWar)}); return true;`).catch(() => undefined);
+    await w50Leer(cdp).catch(() => undefined);
+    await setSetting(cdp, "viewMode", "on-click").catch(() => undefined);
+    for (const p of V_ALLE) await weg(p).catch(() => undefined);
+    for (const id of V_IDS) if (!done.has(id)) nothing(id, "der Abschnitt endete, bevor dieser Punkt lief");
+  }
+}
+
 // --- Abschnitt: Welle 50 — Leisten-Knopf und Messzeile für glTF, Modell für Läufe mit Bild (`--section w50modell`) ----------
 // Braucht obsidian-kit >= 0.170.0. Die Modell-Punkte lesen das `model` der ankommenden Anfrage am Ersatz-Endpunkt, nicht die Anzeige.
 
@@ -8148,6 +8414,7 @@ const PUNKTE_JE_SECTION: Record<string, readonly string[]> = {
   w50modell: M_IDS.map((id) => `${id}. ${M_TITEL[id]}`),
   w50extra: X_IDS.map((id) => `${id}. ${X_TITEL[id]}`),
   w50zwei: Z_IDS.map((id) => `${id}. ${Z_TITEL[id]}`),
+  w50fix: V_IDS.map((id) => `${id}. ${V_TITEL[id]}`),
 };
 
 const SECTIONS: { key: string; title: string; run: (cdp: Cdp, model: string) => Promise<void> }[] = [
@@ -8163,6 +8430,7 @@ const SECTIONS: { key: string; title: string; run: (cdp: Cdp, model: string) => 
   { key: "w50modell", title: "Leisten-Knopf und Messzeile für glTF, Modell für Läufe mit Bild (Welle 50)", run: sectionW50Modell },
   { key: "w50extra", title: "Shader-GPU-Grenze, .shapes-Embed, Grundriss (Welle 50)", run: sectionW50Extra },
   { key: "w50zwei", title: "Datei → Block, dieselbe Notiz in zwei Bereichen (Welle 50)", run: sectionW50Zwei },
+  { key: "w50fix", title: "Gleiche Blöcke, Dateien nicht in UTF-8 (Welle 50)", run: sectionW50Fix },
   { key: "cameras", title: "Kameras aus der Datei (SMOKE.md 2026-09-02)", run: sectionCameras },
   { key: "clickrace", title: "Klick-Sturm-Probe (Task 'clickReal misst am ersetzten DOM womoeglich vorbei')", run: sectionClickRace },
 ];
@@ -8340,7 +8608,7 @@ async function main(): Promise<void> {
     // Ergebnis für den gerade gebauten — aufgefallen 2026-08-14 in der Gegenprobe: eine
     // absichtlich kaputte Version lief mit 13/13 grün durch.
     // Frisches Profil: Vertrauensdialog bestätigen, Restricted Mode aufheben, Plugin laden (Dach-AGENTS § Staging-Vaults).
-    const instanz = await bereiteInstanzVor(cdp, { pluginIds: [PLUGIN_ID], nurVault: "3d-codeblocks", sprache: flag("lang") === "de" ? undefined : "en" });
+    const instanz = await bereiteInstanzVor(cdp, { pluginIds: [PLUGIN_ID], nurVault: vault?.startsWith("3d-codeblocks-") ? vault : "3d-codeblocks", sprache: flag("lang") === "de" ? undefined : "en" });
     if (instanz.plugins[PLUGIN_ID] === "fehlt") console.error(`bereiteInstanzVor: ${instanz.hinweis}`);
     const neu = await ladePluginNeu(cdp, PLUGIN_ID, { repoMainJs, melde: console.error });
     if (!neu.geladen) throw new Error(`Plugin ${PLUGIN_ID} ist nicht aktiv — ${neu.hinweis}`);
