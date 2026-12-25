@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/obsidian/embed.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/embed.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // `![[datei.gltf]]`-Embeds. Die Registrierung an Obsidians (inoffizieller) Einbettungs-Registry
 // trägt das Kit (`file-embed`); fehlt die API, fehlen nur die Embeds.
 //

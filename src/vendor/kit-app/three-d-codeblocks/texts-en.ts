@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/texts-en.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/texts-en.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Englische Oberflächentexte (kanonisch, universeller Fallback). Schlüssel `bereich.name`; `{0}`, `{1}` … sind Platzhalter der Engine (code-kit `i18n`).
 // Die deutsche Fassung steht in `texts-de.ts`; tests/i18n.test.ts verlangt dieselben Schlüssel und Platzhalter.
 export const EN: Record<string, string> = {
@@ -282,6 +282,7 @@ export const EN: Record<string, string> = {
   "conv.checking": "Checking {0} notes…",
   "conv.fileChanged": "{0} changed while converting — nothing was changed.",
   "conv.noteChangedKept": "{0} changed while converting — nothing was changed and {1} was kept.",
+  "conv.blockNotInNote": "{0} does not contain the new code block, so {1} was kept. You may have switched notes while converting; run the command again.",
   "conv.doneFileChanged": "{0} is now a code block in {1}, but the file changed meanwhile, so it was left in place at {2}.",
   "conv.doneNoteNotSaved": "{0} is now a code block in {1}, but the note could not be saved yet ({2}), so the file was left in place at {3}.",
   "conv.doneTrashFailed": "{0} is now a code block in {1}, but the file could not be moved to the trash ({2}). It is still at {3}.",

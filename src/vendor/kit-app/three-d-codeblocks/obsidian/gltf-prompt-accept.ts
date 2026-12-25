@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/obsidian/gltf-prompt-accept.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/gltf-prompt-accept.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Übernehmen für glTF/GLB (Spec Modell per Prompt § 6.2): geschrieben wird nur `name.edit.gltf`/`.edit.glb` (`core/edit-target`), nie das Original.
 // Grundlage ist die `.edit.`-Datei, wenn es sie gibt (Handänderungen darin bleiben), sonst das Original.
 //

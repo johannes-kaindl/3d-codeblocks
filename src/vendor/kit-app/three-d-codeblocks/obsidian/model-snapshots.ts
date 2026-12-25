@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/obsidian/model-snapshots.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/model-snapshots.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Stände der `name.edit.gltf`/`.edit.glb`. Sie liegen in einem EIGENEN Baum (Kit `file-snapshot` je Kennung): der Gesamtdeckel zählt je Baum, ein großes Modell verdrängt so nie
 // die Textstände von Notizen und `.shapes`-Dateien, auch nicht beim nächsten Text-Schnappschuss. Ohne Gesamtdeckel (kein Modell verdrängt ein anderes), dafür je Datei nur wenige Stände.
 // Grenze: das Zurückholen im Kit sichert den heutigen Stand mit den Vorgaben des Kits (50 MiB über diesen Baum).

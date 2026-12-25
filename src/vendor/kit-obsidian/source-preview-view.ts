@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.1, src/obsidian/source-preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/obsidian/source-preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * Textdatei-Ansicht mit Quelle, Vorschau und geteilt. Speichern (BOM, Dateiwechsel): `guarded-text-file-view.ts`. `TextFileView`: Obsidian lädt, speichert verzögert (`requestSave`) und
  * meldet externe Änderungen (`setViewData(…, false)`). Herkunft: three-d-codeblocks `shapes-file-view.ts` (Modi nach
@@ -310,4 +310,7 @@ export const SOURCE_PREVIEW_CSS = `
 .okit-sp-source > * { flex: 1; min-height: 0; }
 .okit-sp-textarea { width: 100%; resize: none; font-family: var(--font-monospace); }
 .okit-sp-source.is-hidden, .okit-sp-preview.is-hidden { display: none; }
+/* Die Ansicht füllt den view-content bis zum Rand. Am Handy schwebt Obsidians Navigationsleiste darüber: gemessen endete der Rahmen bei 824 px, die Leiste begann bei 790 px (1.16.2, 402 x 874).
+   Dieselbe Reserve wie unter dem Chat, Herleitung und Fallen (env() statt der Variable, die Zehn für die offene Tastatur) stehen in chat-host.ts; ein Test hält beide Rechnungen gleich. */
+.is-mobile.is-floating-nav .mod-root .view-content.okit-sp { box-sizing: border-box; padding-bottom: max(0px, calc(var(--navbar-height) + max(env(safe-area-inset-bottom), var(--size-4-3)) - 10 * var(--keyboard-height, 0px))); }
 `;

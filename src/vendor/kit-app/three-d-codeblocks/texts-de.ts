@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/texts-de.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/texts-de.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Deutsche Oberflächentexte (du-Form, „Übernehmen“ für Apply, Tresor für Vault wie die Obsidian-Oberfläche). Schlüssel und Platzhalter wie in `texts-en.ts`.
 export const DE: Record<string, string> = {
 
@@ -281,6 +281,7 @@ export const DE: Record<string, string> = {
   "conv.checking": "Prüfe {0} Notizen …",
   "conv.fileChanged": "{0} hat sich beim Umwandeln geändert — es wurde nichts geändert.",
   "conv.noteChangedKept": "{0} hat sich beim Umwandeln geändert — es wurde nichts geändert, und {1} blieb erhalten.",
+  "conv.blockNotInNote": "Der neue Codeblock steht nicht in {0}, deshalb blieb {1} erhalten. Vielleicht wurde beim Umwandeln die Notiz gewechselt; führe den Befehl noch einmal aus.",
   "conv.doneFileChanged": "{0} ist jetzt ein Codeblock in {1}, aber die Datei hat sich inzwischen geändert und blieb deshalb unter {2} liegen.",
   "conv.doneNoteNotSaved": "{0} ist jetzt ein Codeblock in {1}, aber die Notiz ließ sich noch nicht speichern ({2}); die Datei blieb deshalb unter {3} liegen.",
   "conv.doneTrashFailed": "{0} ist jetzt ein Codeblock in {1}, aber die Datei ließ sich nicht in den Papierkorb verschieben ({2}). Sie liegt noch unter {3}.",

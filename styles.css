@@ -14,6 +14,9 @@
 .okit-sp-source > * { flex: 1; min-height: 0; }
 .okit-sp-textarea { width: 100%; resize: none; font-family: var(--font-monospace); }
 .okit-sp-source.is-hidden, .okit-sp-preview.is-hidden { display: none; }
+/* Die Ansicht füllt den view-content bis zum Rand. Am Handy schwebt Obsidians Navigationsleiste darüber: gemessen endete der Rahmen bei 824 px, die Leiste begann bei 790 px (1.16.2, 402 x 874).
+   Dieselbe Reserve wie unter dem Chat, Herleitung und Fallen (env() statt der Variable, die Zehn für die offene Tastatur) stehen in chat-host.ts; ein Test hält beide Rechnungen gleich. */
+.is-mobile.is-floating-nav .mod-root .view-content.okit-sp { box-sizing: border-box; padding-bottom: max(0px, calc(var(--navbar-height) + max(env(safe-area-inset-bottom), var(--size-4-3)) - 10 * var(--keyboard-height, 0px))); }
 
 .okit-segmented {
   display: inline-flex; flex-wrap: nowrap; align-items: stretch;
@@ -58,6 +61,25 @@
   }
   body:not(.is-mobile) .setting-item .setting-item-control .okit-segmented[role="radiogroup"] button.okit-segmented-btn { min-height: var(--input-height); }
 }
+
+/* CodeMirror zeichnet hell, auch im dunklen Design: gemessen stand die Schreibmarke schwarz auf dunklem Grund (Kontrast 1,23), Nummernspalte und Suchleiste waren weiß (Obsidian 1.16.2).
+   Darum kommt jede Farbe von Obsidian. Zwei Klassen am Editor, damit die Regeln über CodeMirrors eigenen stehen. */
+.okit-code-editor.cm-editor { box-sizing: border-box; border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-s); background-color: var(--background-primary); color: var(--text-normal); }
+/* Statt CodeMirrors gepunktetem Rahmen zeigt der Rand den Fokus. */
+.okit-code-editor.cm-editor.cm-focused { outline: none; border-color: var(--interactive-accent); }
+.okit-code-editor.cm-editor .cm-content { caret-color: var(--caret-color, var(--text-normal)); }
+/* Fehlermeldungen nennen Zeilennummern, sie müssen lesbar sein: --text-faint kam auf 2,3 zu 1. */
+.okit-code-editor.cm-editor .cm-gutters { background-color: transparent; border-right: var(--border-width) solid var(--background-modifier-border); color: var(--text-muted); }
+/* Gleiche Wörter wie das markierte: unterstrichen, damit auf einer farbigen Fehlerzeile der Text lesbar bleibt. */
+.okit-code-editor.cm-editor .cm-selectionMatch { background-color: transparent; box-shadow: inset 0 -2px 0 var(--text-accent); }
+.okit-code-editor.cm-editor .cm-searchMatch { background-color: var(--background-modifier-active-hover); box-shadow: inset 0 0 0 1px var(--text-muted); }
+.okit-code-editor.cm-editor .cm-searchMatch.cm-searchMatch-selected { box-shadow: inset 0 0 0 2px var(--text-accent); }
+.okit-code-editor.cm-editor .cm-panels { background-color: var(--background-secondary); border-color: var(--background-modifier-border); color: var(--text-normal); }
+.okit-code-editor.cm-editor .cm-textfield { background-color: var(--background-modifier-form-field); border: var(--input-border-width) solid var(--background-modifier-border); color: var(--text-normal); }
+.okit-code-editor.cm-editor .cm-button { background-image: none; background-color: var(--interactive-normal); border: var(--input-border-width) solid var(--background-modifier-border); color: var(--text-normal); }
+.okit-code-editor.cm-editor .cm-button:hover { background-color: var(--interactive-hover); }
+.okit-code-editor.cm-editor .cm-panel.cm-search label { display: inline-flex; align-items: center; vertical-align: middle; }
+.okit-code-editor.cm-editor .cm-panel.cm-search [name="close"] { color: var(--text-muted); }
 
 /* 3d-codeblocks — alle Klassen tragen das Praefix 'tdcb-'.
    Nur Obsidian-Theme-Variablen, keine festen Farben (UI-STANDARD §3). */
@@ -271,6 +293,8 @@
   color: var(--text-normal);
   background: var(--background-secondary);
   border-radius: var(--radius-s);
+  /* Mehrere Fehler stehen je in einer Zeile. */
+  white-space: pre-line;
 }
 
 .tdcb-message-error {
@@ -442,8 +466,7 @@
 .tdcb-shapes-text > * {
   flex: 0 1 auto;
 }
-/* Der Editor ist ein umrahmtes Feld mit eigenem Hintergrund: Rand und Flaeche sagen, wo er endet (UI-STANDARD
-   §8, nur Theme-Variablen). Das Pane drumherum hat etwas Luft, damit der Rahmen nie am Rand klebt. */
+/* Der Editor ist ein umrahmtes Feld (Kit: code-editor). Das Pane drumherum hat etwas Luft, damit der Rahmen nie am Rand klebt. */
 .tdcb-shapes-text {
   padding: var(--size-4-2);
   box-sizing: border-box;
@@ -454,23 +477,12 @@
      daneben bleibt so hoch wie die Flaeche), der Editor sitzt oben darin. */
   height: auto;
   max-height: 100%;
-  box-sizing: border-box;
-  border: var(--border-width) solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
-  background: var(--background-primary);
 }
 /* Mindesthoehe etwa drei Zeilen, damit eine leere Datei nicht zu einer Linie wird. 1.4em ist die Zeilenhoehe der
    Editorzeilen, die Mindesthoehe folgt also der Schrift ohne feste Pixel. Nur EINE Deklaration: der Store-Lint meldet
    eine doppelte Eigenschaft im selben Block („Unexpected duplicate min-height“), auch als Rueckfall vor '3lh'. */
 .tdcb-shapes-text .cm-content {
   min-height: calc(3 * 1.4em);
-}
-/* Der Editor der Dateiansicht hat einen durchgezogenen 1-px-Rand. CodeMirrors Basisthema setzt auf einen fokussierten
-   Editor 'outline: 1px dotted #212121' (node_modules/@codemirror/view, buildTheme "&.cm-focused"): das sah wie ein
-   gepunkteter Rand aus. Ersatz: kein Outline, der Rand selbst nimmt die Akzentfarbe an (Fokus bleibt erkennbar). */
-.tdcb-shapes-text .cm-editor.cm-focused {
-  outline: none;
-  border-color: var(--interactive-accent);
 }
 /* Split: eine deutliche Trennlinie zwischen Editor und Modell. */
 .tdcb-shapes-view .okit-sp-body[data-mode="split"] > .tdcb-shapes-text {

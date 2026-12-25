@@ -1,8 +1,8 @@
-// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/obsidian/shapes-file-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/shapes-file-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // `.shapes`-Datei als Text UND Modell (Spec Modell per Prompt § 5.1). Kit-`SourcePreviewView` (Unterklasse von `TextFileView`): Obsidian lädt, speichert verzögert und
 // meldet externe Änderungen; die Basis hält Zeilenenden und BOM, speichert beim Schließen und lässt Eingaben nicht in die nächste Datei wandern.
 // Die ModelFileView bleibt für glTF/GLB/STL zuständig; sie ist eine Lese-Ansicht mit Edit-Modus für Generator-Dateien, diese hier ist ein Editor für eine Quelle.
-import { Notice, type TFile, type WorkspaceLeaf } from "obsidian";
+import { Notice, Scope, type TFile, type WorkspaceLeaf } from "obsidian";
 import { SourcePreviewView, type SourceEditor as KitSourceEditor, type SourcePreviewPane } from "../../../kit-obsidian/source-preview-view";
 import { applyLfEdit, toLf } from "../../../kit/lf-edit";
 import type { ActiveViewport, ViewportController } from "../core/active-viewport";
@@ -11,11 +11,11 @@ import { parseShapes } from "../core/shapes/parse";
 import { buildBox } from "./render-box";
 import { readOnlyController } from "./read-only-controller";
 import { NotSaved, ShapeHandles } from "./shape-handles";
-import type { IssueLine, SourceEditorLike } from "./source-editor";
+import type { IssueLine, SourceEditorLike, SourceEditorOptions } from "./source-editor";
 import type { TrackedView } from "./tracked-view";
 import { buildActionBar, buildToolbar } from "./viewport-toolbar";
 import { ViewerHost, wrapBudgetWithActive, type HostBaseDeps } from "./viewer-host";
-import { t } from "../strings";
+import { getLang, t } from "../strings";
 
 export const VIEW_TYPE_SHAPES = "tdcb-shapes-file";
 /** Tipp-Pause, nach der das Modell neu gerendert wird (Spec § 5.1). */
@@ -23,7 +23,7 @@ const RERENDER_DELAY_MS = 300;
 
 export interface ShapesFileViewDeps extends HostBaseDeps {
   active: ActiveViewport;
-  createEditor: (parent: HTMLElement, opts: { onChange: (text: string) => void }) => SourceEditorLike;
+  createEditor: (parent: HTMLElement, opts: SourceEditorOptions) => SourceEditorLike;
   openInPanel?: (target: PanelTarget) => void;
   /** Stand vor dem Tippen sichern (`file-snapshot`); ein Fehlschlag meldet sich selbst, das Tippen läuft weiter. */
   snapshotTyping?: (path: string, text: string) => Promise<void>;
@@ -70,6 +70,13 @@ export class ShapesFileView extends SourcePreviewView implements TrackedView {
       saveFailed: t("sv.saveFailed"),
       rerenderMs: RERENDER_DELAY_MS,
     });
+    // Obsidian fängt Mod+F ab, bevor der Editor die Taste sieht; ohne eigene Belegung geschieht nichts.
+    this.scope = new Scope(this.app.scope);
+    this.scope.register(["Mod"], "f", () => {
+      if (this.mode === "preview") return;
+      this.code?.openSearch();
+      return false;
+    });
   }
 
   private target(): PanelTarget | null {
@@ -109,6 +116,8 @@ export class ShapesFileView extends SourcePreviewView implements TrackedView {
     let loaded = "";
     let current = "";
     const code = this.deps.createEditor(parent, {
+      ariaLabel: t("sv.text"),
+      lang: getLang(),
       onChange: (lf) => {
         this.unsaved = true;
         this.keepStand(current);

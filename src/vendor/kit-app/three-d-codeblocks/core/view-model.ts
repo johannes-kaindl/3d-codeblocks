@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/core/view-model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/core/view-model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Viewer-Zustand → Anzeigemodell. Pure: die Render-Schicht konsumiert nur das
 // ViewModel und trifft keine Entscheidungen (UI-STANDARD §6).
 import { SUPPORTED_EXTENSIONS } from "./format";
@@ -49,14 +49,14 @@ export function toViewModel(state: ViewerState): ViewModel {
   switch (state.kind) {
     case "ready":
       return state.notes && state.notes.length > 0
-        ? { ...SILENT, message: state.notes.join(" "), tone: "info" }
+        ? { ...SILENT, message: state.notes.join("\n"), tone: "info" }
         : SILENT;
     case "poster":
       return SILENT;
     case "loading":
       return { ...SILENT, showSpinner: true };
     case "config-error":
-      return error(state.messages.join(" "));
+      return error(state.messages.join("\n"));
     case "missing-file":
       return error(t("core.vm.missing", state.path));
     case "unsupported-format":
@@ -74,7 +74,7 @@ export function toViewModel(state: ViewerState): ViewModel {
     case "invalid-gltf-json":
       return error(t("core.vm.invalidJson"));
     case "invalid-shapes":
-      return error(`${t("core.vm.noValidPart")} ${capList(state.messages, 5).join(" ")}`.trim());
+      return error([t("core.vm.noValidPart"), ...capList(state.messages, 5)].join("\n"));
     case "empty-shapes":
       return { ...SILENT, message: state.hint, tone: "info", empty: true };
     case "no-webgl":

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/obsidian/history.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/history.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Auftrags-Verlauf des Prompt-Fensters (Kit `prompt-history`): Ablage, Aufbewahrung und Dialog trägt das Kit, hier steht nur, was `shapes` ist. Aufbewahrung 0 (Vorgabe) heißt aus.
 import type { App } from "obsidian";
 import { convertShapesText } from "../core/shapes/convert";

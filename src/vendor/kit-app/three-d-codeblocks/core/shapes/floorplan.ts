@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/core/shapes/floorplan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/core/shapes/floorplan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Grundriss aus einem SVG (etwa aus SVG Studio) → shapes-Text. Pure, ohne Kopplung an ein anderes Plugin: gelesen wird das SVG selbst.
 // Wände sind Linien und Rechtecke, deren id mit `wand-` beginnt oder die `data-role="wall"` tragen. Aus jeder wird ein Quader (Höhe `data-height`, sonst 250 cm; Dicke mindestens
 // 10 cm). Liegt ein Element `tuer…`/`tür…`/`fenster…` auf einer Wand, wird sie dort geteilt. x bleibt x, die y-Achse des Plans wird z. Maße nach `data-unit` (Vorgabe cm).

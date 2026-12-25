@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/obsidian/shape-handles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/shape-handles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Edit-Modus für `shapes` (Spec Modell per Prompt § 6.5): dasselbe `EditUiModel` wie der glTF-Edit-Modus (Leiste und Seitenleiste
 // bleiben gleich), aber geschrieben wird der shapes-Text. Woher der Text kommt und wie er geschrieben wird, sagt der Aufrufer
 // (Codeblock oder Datei). Nie über eine Handänderung: weicht der Text vom Ausgangsstand ab, wird nichts geschrieben.

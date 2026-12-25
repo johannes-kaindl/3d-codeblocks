@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/obsidian/shader-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/shader-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Eine Shader-Anzeige (Codeblock, Einbettung, Dateiansicht): fremdes GLSL läuft erst nach einem Klick (das Öffnen einer Notiz übersetzt und zeichnet nichts), dann Standbild, Bewegung nur per Knopf, Pause außerhalb des Sichtfelds,
 // Fehler mit Zeile. Braucht ein Bild länger als `GPU_LIMIT_MS` auf der GPU (`gpu-fence`), bleibt es ein Standbild mit Hinweis. Ein schwerer Shader kann Obsidian einfrieren: Absturzmarke vor jedem Zeichnen (code-kit `render-guard`), danach startet
 // derselbe Inhalt nicht von selbst. Die WebGL-Ansichten zählen mit den 3D-Modellen in dasselbe Budget.

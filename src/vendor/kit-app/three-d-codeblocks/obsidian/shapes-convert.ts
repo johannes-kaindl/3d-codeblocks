@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/obsidian/shapes-convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/obsidian/shapes-convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Umwandeln ```shapes-Block <-> .shapes-Datei (Spec Modell per Prompt § 5.2). Beide Richtungen sind
 // ein UMZUG, keine Kopie: hinterher gibt es den Text genau einmal. Datenschutz geht vor Komfort:
 // jede Unsicherheit ist eine Ablehnung MIT Meldung, nie ein stilles Nichts und nie ein Schreibversuch.
@@ -402,14 +402,29 @@ export async function unpackShapesFile(app: App, ports: WritePorts, file: TFile,
   // Unmittelbar vor dem Schreiben: hat sich die Datei seit dem Lesen geaendert, wuerde der Umzug
   // fremde Aenderungen verlieren.
   if ((await app.vault.read(file)) !== text) return { ok: false, message: () => t("conv.fileChanged", file.name) };
+  const block = shapesBlock(text);
   try {
-    await replaceLines(ports, ref.notePath, ref.from, ref.to, ref.text, shapesBlock(text));
+    await replaceLines(ports, ref.notePath, ref.from, ref.to, ref.text, block);
   } catch (error) {
     if (error instanceof BlockChangedError) return { ok: false, message: () => t("conv.noteChangedKept", ref.notePath, file.name) };
     throw error;
   }
 
   const kept = (message: () => string): UnpackResult => ({ ok: true, trashed: false, ref, message });
+  // Die Notiz mit dem neuen Block muss auf der Platte stehen, bevor die Datei geht (ein offener Editor
+  // sichert verzoegert). Scheitert das Sichern, bleibt die Datei. Gelesen wird danach die Platte selbst: wer
+  // waehrend des Schreibens die Notiz wechselt, verliert die Einfuegung, ohne dass etwas wirft.
+  let onDisk: string;
+  try {
+    for (const leaf of app.workspace.getLeavesOfType("markdown")) {
+      if (leaf.view instanceof MarkdownView && leaf.view.file?.path === ref.notePath) await leaf.view.save();
+    }
+    onDisk = await ports.vault.read(ref.notePath);
+  } catch (error) {
+    return kept(() => t("conv.doneNoteNotSaved", file.name, ref.notePath, errorMessage(error), file.path));
+  }
+  if (!onDisk.replace(/\r\n/g, "\n").includes(block)) return { ok: false, message: () => t("conv.blockNotInNote", ref.notePath, file.path) };
+
   // Die Notiz traegt den Block. Aenderte sich die Datei seit dem Lesen, bleibt sie stehen (sonst gingen
   // die Aenderungen mit dem Papierkorb verloren).
   try {
@@ -422,15 +437,6 @@ export async function unpackShapesFile(app: App, ports: WritePorts, file: TFile,
     // Vorher sichern: das Schlusssichern beim Schließen wird nicht abgewartet und darf nach dem Papierkorb nichts mehr zu schreiben haben.
     for (const view of views) await view.save();
     for (const leaf of leaves) leaf.detach();
-    // Die Notiz mit dem neuen Block muss auf der Platte stehen, bevor die Datei geht (ein offener Editor
-    // sichert verzoegert). Scheitert das Sichern, bleibt die Datei.
-    try {
-      for (const leaf of app.workspace.getLeavesOfType("markdown")) {
-        if (leaf.view instanceof MarkdownView && leaf.view.file?.path === ref.notePath) await leaf.view.save();
-      }
-    } catch (error) {
-      return kept(() => t("conv.doneNoteNotSaved", file.name, ref.notePath, errorMessage(error), file.path));
-    }
     await app.fileManager.trashFile(file);
   } catch (error) {
     return kept(() => t("conv.doneTrashFailed", file.name, ref.notePath, errorMessage(error), file.path));

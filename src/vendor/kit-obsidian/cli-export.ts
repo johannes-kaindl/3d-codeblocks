@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.1, src/obsidian/cli-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/obsidian/cli-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { CliActionError, cliStateText } from "../kit/cli-contract";
 import { normalizeOutputDestination, type OutputDestination } from "../kit/output-target";
 

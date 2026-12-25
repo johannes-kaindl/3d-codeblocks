@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/core/gltf-prompt.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/core/gltf-prompt.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // glTF/GLB per Prompt ändern (Spec Modell per Prompt § 6.2, § 7.2). Pure. Geändert werden nur `translation`/`scale` nicht gesperrter Top-Level-Knoten.
 // Die Runden laufen durch denselben Kit-Kern wie `shapes`: der „Text“ einer Runde ist das glTF-JSON, ein Eintrag je Knoten (`ShapesEntry.trs`).
 import { editFormatFor } from "./edit-target";

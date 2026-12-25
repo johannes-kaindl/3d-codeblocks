@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.167.1",
-  "sha": "60e6e31",
+  "version": "0.169.0",
+  "sha": "2ca6f17",
   "vendored": "changes.ts, convert.ts, diff.ts, export.ts, format.ts, geometry.ts, panel-state.ts, parse.ts, protocol.ts, quality.ts, references.ts, to-gltf.ts, types.ts, floorplan.ts, handles.ts",
   "license": "AGPL-3.0-or-later"
 }

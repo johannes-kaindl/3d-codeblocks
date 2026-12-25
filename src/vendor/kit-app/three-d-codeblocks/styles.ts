@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.1, src/apps/three-d-codeblocks/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/three-d-codeblocks/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { CHANGE_REVIEW_CSS } from "../../kit-obsidian/change-review";
 import { REDLINE_CSS } from "../../kit-obsidian/redline";
 import { REVIEW_LIST_CSS } from "../../kit-obsidian/review-list";
@@ -10,9 +10,10 @@ import { PROMPT_HISTORY_CSS } from "../../kit-obsidian/prompt-history";
 import { DROPDOWN_MEASURE_CSS } from "../../kit-obsidian/dropdown-measure";
 import { SEGMENTED_CONTROL_CSS } from "../../kit-obsidian/segmented-control";
 import { SOURCE_PREVIEW_CSS } from "../../kit-obsidian/source-preview-view";
+import { CODE_EDITOR_CSS } from "../../kit-obsidian/code-editor";
 /** Die eigenen Regeln der App, nur Theme-Variablen (UI-STANDARD §3). Die `styles.css` des Plugins setzt sie mit den CSS-Konstanten der Kit-Bausteine zusammen:
  *  `THREE_D_CODEBLOCKS_CSS` steht vor den Kit-Blöcken, `THREE_D_CODEBLOCKS_PANEL_CSS` nach dem Prompt-Fenster (diese Reihenfolge trägt die Kaskade). */
-export const THREE_D_CODEBLOCKS_CSS = DROPDOWN_MEASURE_CSS + SOURCE_PREVIEW_CSS + SEGMENTED_CONTROL_CSS + `
+export const THREE_D_CODEBLOCKS_CSS = DROPDOWN_MEASURE_CSS + SOURCE_PREVIEW_CSS + SEGMENTED_CONTROL_CSS + CODE_EDITOR_CSS + `
 /* 3d-codeblocks — alle Klassen tragen das Praefix 'tdcb-'.
    Nur Obsidian-Theme-Variablen, keine festen Farben (UI-STANDARD §3). */
 
@@ -225,6 +226,8 @@ export const THREE_D_CODEBLOCKS_CSS = DROPDOWN_MEASURE_CSS + SOURCE_PREVIEW_CSS 
   color: var(--text-normal);
   background: var(--background-secondary);
   border-radius: var(--radius-s);
+  /* Mehrere Fehler stehen je in einer Zeile. */
+  white-space: pre-line;
 }
 
 .tdcb-message-error {
@@ -396,8 +399,7 @@ export const THREE_D_CODEBLOCKS_CSS = DROPDOWN_MEASURE_CSS + SOURCE_PREVIEW_CSS 
 .tdcb-shapes-text > * {
   flex: 0 1 auto;
 }
-/* Der Editor ist ein umrahmtes Feld mit eigenem Hintergrund: Rand und Flaeche sagen, wo er endet (UI-STANDARD
-   §8, nur Theme-Variablen). Das Pane drumherum hat etwas Luft, damit der Rahmen nie am Rand klebt. */
+/* Der Editor ist ein umrahmtes Feld (Kit: code-editor). Das Pane drumherum hat etwas Luft, damit der Rahmen nie am Rand klebt. */
 .tdcb-shapes-text {
   padding: var(--size-4-2);
   box-sizing: border-box;
@@ -408,23 +410,12 @@ export const THREE_D_CODEBLOCKS_CSS = DROPDOWN_MEASURE_CSS + SOURCE_PREVIEW_CSS 
      daneben bleibt so hoch wie die Flaeche), der Editor sitzt oben darin. */
   height: auto;
   max-height: 100%;
-  box-sizing: border-box;
-  border: var(--border-width) solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
-  background: var(--background-primary);
 }
 /* Mindesthoehe etwa drei Zeilen, damit eine leere Datei nicht zu einer Linie wird. 1.4em ist die Zeilenhoehe der
    Editorzeilen, die Mindesthoehe folgt also der Schrift ohne feste Pixel. Nur EINE Deklaration: der Store-Lint meldet
    eine doppelte Eigenschaft im selben Block („Unexpected duplicate min-height“), auch als Rueckfall vor '3lh'. */
 .tdcb-shapes-text .cm-content {
   min-height: calc(3 * 1.4em);
-}
-/* Der Editor der Dateiansicht hat einen durchgezogenen 1-px-Rand. CodeMirrors Basisthema setzt auf einen fokussierten
-   Editor 'outline: 1px dotted #212121' (node_modules/@codemirror/view, buildTheme "&.cm-focused"): das sah wie ein
-   gepunkteter Rand aus. Ersatz: kein Outline, der Rand selbst nimmt die Akzentfarbe an (Fokus bleibt erkennbar). */
-.tdcb-shapes-text .cm-editor.cm-focused {
-  outline: none;
-  border-color: var(--interactive-accent);
 }
 /* Split: eine deutliche Trennlinie zwischen Editor und Modell. */
 .tdcb-shapes-view .okit-sp-body[data-mode="split"] > .tdcb-shapes-text {
