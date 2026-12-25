@@ -411,6 +411,8 @@ Die Bilanz hat seit diesem Abschnitt vier Zustände (grün · rot · übersprung
 
 **Abschnitt `w50modell` (Welle 50, braucht obsidian-kit ab 0.170.0; 2026-12-25, Zweitinstanz Port 9970, Obsidian 1.16.2, `--exclusive focus`, obsidian-kit 0.170.0: 7 grün · 0 rot von 7):** M1 öffnet über den Knopf „Edit in prompt panel“ der Hover-Leiste das Fenster für ein glTF, M2 ist die Gegenprobe an einer STL-Datei, M3 liest die Messzeile für glTF (15 von 18) und für ein neues Modell (9 von 10). M4 bis M6 lesen das `model` der ankommenden Anfrage am Ersatz-Endpunkt: mit Bild ohne eigene Wahl, mit eigener Wahl, an einem anderen Endpunkt und zurück. Den Dateidialog ersetzt der Treiber durch ein gezeichnetes PNG, alles danach ist der echte Weg.
 
+**Abschnitt `w50zwei` (Welle 50, braucht obsidian-kit ab 0.171.0; 2026-12-25, Obsidian 1.16.2, `--exclusive focus`):** „Datei in Codeblock umwandeln“, während dieselbe Notiz in zwei Bereichen offen ist und jemand tippt. Der Treiber bremst dafür das Schreiben der Notiz. Z1 ist die Kontrolle ohne Tippen, Z2 tippt gleich danach rechts und dann links, Z3 kurz davor links und gleich danach rechts, beide mit 120 und 240 ms Abstand. Geprüft wird, dass der Text des Modells danach auf der Platte steht. Gegenprobe an der veröffentlichten 0.23.0: Z2 und Z3 rot, der Block fehlt, in drei von vier Durchgängen ist auch die Datei weg. Am Stand obsidian-kit `40890b49e` (main vor 0.171.0, vorläufig vendort) 4 grün · 0 rot von 4, samt dem Startpunkt des Treibers.
+
 ## Claude über den LLM Endpoint Manager (2026-10-25)
 
 > [!info] Automatisiert — `npm run smoke:gui -- --section claude` (Punkte CL1–CL4, eigener Abschnitt)

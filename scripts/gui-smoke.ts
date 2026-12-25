@@ -7689,6 +7689,97 @@ const ppClickWay = (cdp: Cdp, label: string): Promise<boolean> =>
     `[...document.querySelectorAll(".okit-prompt-panel-host .okit-prompt-panel-ways button")].find((b) => b.textContent.trim() === ${JSON.stringify(label)} && !b.disabled && b.getBoundingClientRect().width > 0)`,
   );
 
+// --- Abschnitt: Welle 50 — Datei → Block, während dieselbe Notiz in zwei Bereichen offen ist (`--section w50zwei`) ----------
+// Bis 0.23.0 sicherte der Umzug nur die Ansichten der Notiz und las dann die Platte. Tippte jemand gleich danach im zweiten Bereich, schrieb der seinen alten
+// Text darüber: Der Block war weg, die Datei schon im Papierkorb. Gemessen von der Release-Linie an einem Wegwerf-Plugin mit denselben Aufrufen; hier läuft der Befehl selbst.
+// Das Schreiben der Notiz ist um 300 ms gebremst (ein langsamer Datenträger), sonst ist das Fenster zu kurz. Die Abstände zählen ab dem Block im linken Editor.
+
+const Z_IDS = ["Z1", "Z2", "Z3"] as const;
+const Z_TITEL: Record<(typeof Z_IDS)[number], string> = {
+  Z1: "Kontrolle: ohne Tippen steht der Block in der Notiz, die Datei ist weg, die Bremse griff",
+  Z2: "Gleich danach rechts und dann links getippt: der Text des Modells ist noch da",
+  Z3: "Kurz davor links, gleich danach rechts getippt: der Text des Modells ist noch da",
+};
+const Z_NOTE = "_tdcb-gui-smoke-zwei.md";
+const Z_SHAPES = "_tdcb-smoke-zwei.shapes";
+const Z_BREMSE_MS = 300;
+
+interface ZweiErgebnis { lief: boolean; blockNach: number | null; gebremst: number; platte: string; links: string; rechts: string; dateiDa: boolean; meldung: string }
+
+/** Ein Umzug: Notiz links und rechts offen, Befehl links, danach Tippen `rechtsNach` ms nach dem Block im linken Editor (und `linksNach` ms später noch einmal links). */
+async function zweiBereiche(cdp: Cdp, o: { vorher: boolean; rechtsNach: number | null; linksNach: number | null }): Promise<ZweiErgebnis> {
+  await clearNotices(cdp);
+  return cdp.evaluate<ZweiErgebnis>(`
+    const o = ${JSON.stringify(o)}, { workspace, vault } = app;
+    const warte = (ms) => new Promise((r) => setTimeout(r, ms));
+    workspace.detachLeavesOfType("markdown");
+    await warte(200);
+    const lege = async (p, t) => { const f = vault.getAbstractFileByPath(p); if (f) await vault.modify(f, t); else await vault.create(p, t); };
+    await lege(${JSON.stringify(Z_SHAPES)}, ${JSON.stringify(SHAPES_TABLE)});
+    await lege(${JSON.stringify(Z_NOTE)}, ${JSON.stringify(["# Zwei Bereiche", "", `![[${Z_SHAPES}]]`, "", "Ende", ""].join("\n"))});
+    await warte(800);
+    const note = vault.getAbstractFileByPath(${JSON.stringify(Z_NOTE)});
+    const links = workspace.getLeaf(true);
+    await links.openFile(note, { state: { mode: "source" } });
+    const rechts = workspace.getLeaf("split");
+    await rechts.openFile(note, { state: { mode: "source" } });
+    workspace.setActiveLeaf(links, { focus: true });
+    await warte(400);
+    const tippe = (leaf, t) => { workspace.setActiveLeaf(leaf, { focus: true }); const e = leaf.view.editor; e.replaceRange(t, { line: e.lastLine(), ch: 0 }); };
+    const { adapter } = vault, echt = adapter.fsPromises, voll = adapter.getFullPath(${JSON.stringify(Z_NOTE)});
+    let gebremst = 0;
+    adapter.fsPromises = new Proxy(echt, { get: (t, k) => (k === "writeFile" ? async (p, ...r) => { if (String(p).endsWith(${JSON.stringify(Z_NOTE)})) { gebremst++; await warte(${Z_BREMSE_MS}); } return t.writeFile(p, ...r); } : Reflect.get(t, k)) });
+    let lief = false, blockNach = null;
+    try {
+      if (o.vorher) { tippe(links, "vorher "); await warte(30); }
+      links.view.editor.setCursor({ line: 2, ch: 0 });
+      const t0 = performance.now();
+      lief = app.commands.executeCommandById(${JSON.stringify(CMD_FILE_TO_BLOCK)});
+      while (performance.now() - t0 < 6000 && !links.view.editor.getValue().includes("\`\`\`shapes")) await warte(4);
+      blockNach = links.view.editor.getValue().includes("\`\`\`shapes") ? Math.round(performance.now() - t0) : null;
+      if (o.rechtsNach !== null) { await warte(o.rechtsNach); tippe(rechts, "rechts "); }
+      if (o.linksNach !== null) { await warte(o.linksNach); tippe(links, "links "); }
+      await warte(2600 + 3 * ${Z_BREMSE_MS});
+    } finally { adapter.fsPromises = echt; }
+    const meldung = [...document.querySelectorAll(".notice")].map((n) => n.textContent.trim()).join(" | ");
+    const vorSchluss = { links: links.view.editor?.getValue() ?? "", rechts: rechts.view.editor?.getValue() ?? "" };
+    workspace.detachLeavesOfType("markdown");
+    await warte(500);
+    return { lief, blockNach, gebremst, ...vorSchluss, platte: await echt.readFile(voll, "utf8"), dateiDa: await adapter.exists(${JSON.stringify(Z_SHAPES)}), meldung };
+  `, { timeoutMs: 40_000 });
+}
+
+async function sectionW50Zwei(cdp: Cdp, _model: string): Promise<void> {
+  const rec = (id: (typeof Z_IDS)[number], passed: boolean, detail: string): void => record(`${id}. ${Z_TITEL[id]}`, passed, detail);
+  createdNotes.add(Z_NOTE);
+  createdNotes.add(Z_SHAPES);
+  // Der Umzug legt die Datei in den Papierkorb: im Lauf in den des Vaults, nicht in den des Rechners.
+  const papierkorb = await cdp.evaluate<string>(`const v = app.vault.getConfig("trashOption") ?? "system"; app.vault.setConfig("trashOption", "local"); return v;`);
+  const hatBlock = (t: string): boolean => t.replace(/\r\n/g, "\n").includes(`${fence}shapes\n${SHAPES_TABLE}`);
+  const zeile = (e: ZweiErgebnis): string =>
+    `Block nach ${e.blockNach ?? "?"} ms im Editor · ${e.gebremst} gebremste Schreibvorgänge · Platte: Block ${hatBlock(e.platte) ? "ja" : "NEIN"}, getippt ${["vorher ", "rechts ", "links "].filter((w) => e.platte.includes(w)).join("+") || "nichts"} · Datei ${e.dateiDa ? "liegt noch" : "weg"} · Meldung ${JSON.stringify(e.meldung.slice(0, 90))}`;
+  try {
+    await w50Leer(cdp);
+    const ruhig = await zweiBereiche(cdp, { vorher: false, rechtsNach: null, linksNach: null });
+    rec("Z1", ruhig.lief && ruhig.gebremst > 0 && hatBlock(ruhig.platte) && !ruhig.dateiDa, zeile(ruhig));
+    // Verloren ist der Text, wenn er weder in der Notiz noch in der Datei steht.
+    const probe = async (id: "Z2" | "Z3", o: { vorher: boolean; linksNach: number | null }): Promise<void> => {
+      const teile: string[] = [];
+      let gut = true;
+      for (const rechtsNach of [120, 240]) {
+        const e = await zweiBereiche(cdp, { ...o, rechtsNach });
+        gut &&= e.lief && e.blockNach !== null && e.gebremst > 0 && (hatBlock(e.platte) || e.dateiDa);
+        teile.push(`${rechtsNach} ms: ${zeile(e)}`);
+      }
+      rec(id, gut, teile.join(" ‖ "));
+    };
+    await probe("Z2", { vorher: false, linksNach: 150 });
+    await probe("Z3", { vorher: true, linksNach: null });
+  } finally {
+    await cdp.evaluate(`app.vault.setConfig("trashOption", ${JSON.stringify(papierkorb)}); return true;`);
+  }
+}
+
 // --- Abschnitt: Welle 50 — Leisten-Knopf und Messzeile für glTF, Modell für Läufe mit Bild (`--section w50modell`) ----------
 // Braucht obsidian-kit >= 0.170.0. Die Modell-Punkte lesen das `model` der ankommenden Anfrage am Ersatz-Endpunkt, nicht die Anzeige.
 
@@ -8024,6 +8115,7 @@ const PUNKTE_JE_SECTION: Record<string, readonly string[]> = {
   w50neu: W50_IDS.map((id) => `${id}. ${W50_TITEL[id]}`),
   w50modell: M_IDS.map((id) => `${id}. ${M_TITEL[id]}`),
   w50extra: X_IDS.map((id) => `${id}. ${X_TITEL[id]}`),
+  w50zwei: Z_IDS.map((id) => `${id}. ${Z_TITEL[id]}`),
 };
 
 const SECTIONS: { key: string; title: string; run: (cdp: Cdp, model: string) => Promise<void> }[] = [
@@ -8038,6 +8130,7 @@ const SECTIONS: { key: string; title: string; run: (cdp: Cdp, model: string) => 
   { key: "w50neu", title: "Anfasser und glTF per Prompt (Welle 50)", run: sectionW50 },
   { key: "w50modell", title: "Leisten-Knopf und Messzeile für glTF, Modell für Läufe mit Bild (Welle 50)", run: sectionW50Modell },
   { key: "w50extra", title: "Shader-GPU-Grenze, .shapes-Embed, Grundriss (Welle 50)", run: sectionW50Extra },
+  { key: "w50zwei", title: "Datei → Block, dieselbe Notiz in zwei Bereichen (Welle 50)", run: sectionW50Zwei },
   { key: "cameras", title: "Kameras aus der Datei (SMOKE.md 2026-09-02)", run: sectionCameras },
   { key: "clickrace", title: "Klick-Sturm-Probe (Task 'clickReal misst am ersetzten DOM womoeglich vorbei')", run: sectionClickRace },
 ];
