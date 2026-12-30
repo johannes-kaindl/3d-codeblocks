@@ -14,6 +14,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- The request history is now on from the start and keeps 50 entries. The history files hold your requests and the results and are written into your vault. A value you have already saved stays as it is; 0 turns the history off.
 - If `data.json` is there but cannot be read (damaged or half synced), the plugin does not start. Until now it started with default settings. The file stays as it is. A notice names it and offers “Start over with default settings”, which keeps the damaged file under another name. As soon as a readable version arrives, for example from Obsidian Sync, the plugin starts by itself.
 - For a glTF model, “Versions of this file” lists the versions of the edited copy (`name.edit.gltf` or `.glb`). The second button above it is gone.
 - “New” in the prompt panel no longer asks first when the request history can keep every round: the rounds are saved, then the panel is emptied. It still asks when the history is off, keeps fewer entries than the session has rounds, or saving fails.
