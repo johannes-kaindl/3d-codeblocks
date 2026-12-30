@@ -58,6 +58,7 @@ The `shapes` block takes the header lines `title`, `height` and `view`, see [Mod
 ## Camera and edit mode details
 
 - A camera from the file gives position, direction and field of view; orbiting then turns around the point that camera looks at. Names with spaces work (`view: camera:Section A`). A missing name is reported together with the names the file offers.
+- **Back to saved view** (toolbar and sidebar, next to **Fit**; the sidebar button reads **Saved view**) turns the model of a `3d` block, or of a `shapes` block with a `view:` header, back to that view. A `3d` block without `view:` shows it greyed out.
 - Edit mode moves and scales only: no rotation, no multi-selection, no step-by-step undo. **Reset node** reverts the selected node, **Save edits** and **Discard edits** act on the whole session, and leaving with unsaved changes asks first.
 - STL files and `gltf` blocks cannot be edited. Nodes that share one mesh are blocked.
 - Re-entering edit mode re-applies the edit file to the current original, matched by node name; edits that no longer match are listed in a notice.
@@ -92,7 +93,7 @@ Settings → 3D Codeblocks. The help row at the top links to the documentation a
 | 3D view | Controls placement | Sidebar when open, toolbar otherwise | Or **Sidebar only**, **Toolbar only** |
 | Storage | Main button for new models | Code block at the cursor | Or **File in the attachment folder**; both stay available in the prompt panel |
 | Storage | History folder | empty (`3D Codeblocks/History`) | Where requests and results of the prompt panel are saved |
-| Storage | Entries to keep | 0 (off) | 0 to 500 past requests |
+| Storage | Entries to keep | 50 | 0 to 500 past requests; 0 turns the history off |
 | Appearance | Status bar | on | Entry of the prompt panel in the status bar |
 | Connection | Language model | none | Endpoints for *Model by prompt*, see [Setting up a language model](modelling-with-shapes.md#setting-up-a-language-model) |
 | Advanced | Allow external resources | off | Also load files from http(s) addresses, including localhost and your home network |

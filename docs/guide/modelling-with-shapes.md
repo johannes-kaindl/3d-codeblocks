@@ -170,7 +170,7 @@ Only the endpoint that is used receives your request: your description and, for 
 ### Open the panel
 
 - Run the command **Open sidebar**. The panel opens in the right sidebar with a new model as target.
-- Or click the sparkles button **Edit in prompt panel** in the toolbar at the top right of a ```` ```shapes ```` block (it shows when you hover over the block) or of a `.shapes` file's model. The panel then targets that model.
+- Or click the sparkles button **Edit in prompt panel** in the toolbar at the top right of a ```` ```shapes ```` block (it shows when you hover over the block), of a `.shapes` file's model, or of a `3d` block with a glTF or GLB file. The panel then targets that model.
 - The command **Edit shapes model in prompt panel** does the same for the model you used last. It is offered for a `shapes` model and for a glTF or GLB model.
 
 The first line of the panel shows what a request will work on: `New model`, or `Edit:` followed by the title of the block (the name of the file for a `.shapes` file). The panel follows the model you used last. A glTF or GLB model can be changed by prompt too: only the position and size of its movable objects, written to `<name>.edit.gltf` (or `.edit.glb`). The original view does not show that change. For a model it cannot change, for example an STL file, it says that the model can't be changed by prompt. While a request is running or rounds are waiting to be applied, the panel keeps its target even when you move on to another model, and says `Target kept: …` with a reminder to discard to switch.
@@ -219,7 +219,7 @@ For a change, every part that the answer touches gets a card under **Changes in 
   - For a `.shapes` file the changes are applied to the current text of the file (an open view of the file is saved first), so edits you made by hand between the request and **Apply** are kept.
   - For a code block the block must still be the one you clicked. If you edited it or it moved in the meantime, nothing is written. Click **Discard**, then click the block's **Edit in prompt panel** button again.
 
-After a successful **Apply** the rounds are cleared. **Discard** and **New** throw away unapplied rounds; when there are any, they ask first. A version of what gets overwritten is saved first (command **Versions of this file**). Nothing is written when anything is unclear.
+After a successful **Apply** the rounds are cleared. **Discard** throws away unapplied rounds and asks first. **New** empties the panel. It does not ask when the request history can keep every round: the rounds are saved there first. It asks when the history is off (**Entries to keep** is 0), keeps fewer entries than there are rounds, or saving fails. A version of what gets overwritten is saved first (command **Versions of this file**). Nothing is written when anything is unclear.
 
 ### Time and stopping
 
@@ -235,4 +235,4 @@ Open Settings → 3D Codeblocks. In the group **Connection**, the **Language mod
 
 The central setup guide explains how to run a local model and which one to pick: [LLM setup guide](https://jkaindl.de/uplink/llm-setup/).
 
-If the plugin **LLM Endpoint Manager** is installed, it supplies the endpoints and models instead of the list in the settings. It is optional; this plugin works with its own list on its own. The manager may also list a **Claude** entry (the Anthropic API); this plugin accepts it. Under "automatic (first reachable)" the first reachable, enabled chat entry in the manager's list is used, so a Claude entry above your local one is used first, and your prompt then goes to Anthropic. Put the local entry first, or pick it in the **Endpoint** setting, if the prompt should stay on your machine.
+If the plugin **LLM Endpoint Manager** is installed, it supplies the endpoints and models instead of the list in the settings. It is optional; this plugin works with its own list on its own. The manager may also list a **Claude** entry (the Anthropic API); this plugin accepts it. Under "automatic (first reachable)" the first reachable, enabled chat entry in the manager's list is used, so a Claude entry above your local one is used first, and your prompt then goes to Anthropic. Put the local entry first, or pick it in the **Endpoint** setting, if the prompt should stay on your machine. If the manager has a profile for the model, its values are used for what you have not set in this plugin.

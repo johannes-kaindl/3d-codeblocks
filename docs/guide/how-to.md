@@ -14,7 +14,7 @@ Short recipes for one task each. Every setting and command is listed in the [Ref
 2. Turn the model to the angle you want.
 3. Press **Save view** in the 3D view (command **Open 3D view**), or the pin button that appears when you hover over the model.
 
-The block gets a `view:` line, which travels with the note and shows up in git diffs. The model file stays as it is. **Clear view** removes the line after a question, **Fit** resets the camera without touching it. A block with `view: camera:<name>` is replaced by the numbers of the angle you are looking from when you save.
+The block gets a `view:` line, which travels with the note and shows up in git diffs. The model file stays as it is. **Clear view** removes the line after a question, **Fit** resets the camera without touching it. After turning the model, **Back to saved view** (next to **Fit**; in the sidebar it reads **Saved view**) returns to the saved angle; it is greyed out while the block has no saved view. A block with `view: camera:<name>` is replaced by the numbers of the angle you are looking from when you save.
 
 ## Edit a model without touching the original
 
@@ -68,7 +68,7 @@ A `.glsl` or `.frag` file works the same way and opens with **Image | Text | Spl
 4. Press **Accept** or **Reject** on a card, or **Accept all** / **Reject all**. All cards start as accepted. **Comment** sends your note with the next request.
 5. Apply the result. Where something existing is overwritten, a review appears before anything is written.
 
-To change a glTF or GLB model by prompt, use it once, then run **Edit shapes model in prompt panel**. The language model may only move and scale the objects the edit mode could move. The result is written to `<name>.edit.gltf` (or `.edit.glb`), so **the original view does not show the change**; open edit mode to see it.
+To change a glTF or GLB model by prompt, use it once, then run **Edit shapes model in prompt panel**, or click **Edit in prompt panel** in the toolbar of its `3d` block. The language model may only move and scale the objects the edit mode could move. The result is written to `<name>.edit.gltf` (or `.edit.glb`), so **the original view does not show the change**; open edit mode to see it.
 
 ## Move and scale parts with handles
 

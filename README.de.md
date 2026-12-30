@@ -119,7 +119,7 @@ view: camera:Schnitt
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/3d-codeblocks/main/docs/images/camera-view.png" width="820" alt="Ein Modell aus einer Kamera, die die Datei selbst mitbringt, erhöhter Blick von schräg oben in das dachlose Haus — anders als das automatische Einpassen">
 
-Dreh das Modell in den gewünschten Winkel und drück **Ansicht speichern**, in der Seitenleiste (Befehl **3D-Ansicht öffnen**) oder über die Nadel, die beim Überfahren des Modells erscheint. Der Winkel landet als `view:` im Block; die Modelldatei wird nie verändert ([Anleitung](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/docs/guide/how-to.de.md#eine-kameraansicht-speichern)).
+Dreh das Modell in den gewünschten Winkel und drück **Ansicht speichern**, in der Seitenleiste (Befehl **3D-Ansicht öffnen**) oder über die Nadel, die beim Überfahren des Modells erscheint. Der Winkel landet als `view:` im Block; nach dem Drehen führt **Zurück zur gespeicherten Ansicht** neben **Einpassen** dorthin zurück (ausgegraut, solange nichts gespeichert ist). Die Modelldatei wird nie verändert ([Anleitung](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/docs/guide/how-to.de.md#eine-kameraansicht-speichern)).
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/3d-codeblocks/main/docs/images/hover-toolbar.png" width="820" alt="Die Werkzeugleiste ueber einem Modell: anheften, loesen, einpassen, bearbeiten">
 

@@ -434,6 +434,22 @@ Seit dem Opt-in `transports: { anthropic: true }` (heute in `src/vendor/kit-app/
 
 **Gegenprobe (2026-10-25):** mit auskommentiertem `transports: { anthropic: true }` im gebauten `main.js` werden alle drei Punkte rot (CL1: Backend `unknown`, Quelle `none`; CL2 und CL3: „No language model is set up yet.“, keine Anfrage am Stub); mit dem Opt-in 4 grün (Vorlauf-Punkt und CL1 bis CL3). Nicht einzeln gegengeprobt ist die Liste der verbotenen Sampling-Felder in CL2: sie ist ein `key in body`-Vergleich, die Stub-Seite lehnt sie nicht ab.
 
+## Heben auf obsidian-kit 0.173.0 (Abschnitt `w50heben`)
+
+> [!info] Automatisiert — `npm run smoke:gui -- --section w50heben` (Punkte H1–H5, eigener Abschnitt). Noch nicht gegen die neue Fassung gefahren.
+
+Braucht die App aus obsidian-kit 0.173.0. An der Fassung davor muss H1 bis H5 rot sein: Der Knopf fehlt, und „New“ fragt bei offenen Runden immer.
+
+| Punkt | Was gemessen wird |
+|---|---|
+| H1 | Block ohne `view:`, Seitenleiste zu: in der Hover-Leiste steht „Back to saved view“, gesperrt, mit „No view is saved for this model“; „Fit camera to model“ ist frei |
+| H2 | Block mit `view: 70,40,1.4`: nach einem Drag (Pointer-Events) führt ein echter Klick auf „Back to saved view“ auf die geladene Ansicht zurück (gelesen an `getView()`) |
+| H3 | Seitenleiste: „Saved view“ rechts neben „Fit“, ohne `view:` gesperrt mit Begründung, mit `view:` führt es nach dem Drehen zurück |
+| H4 | Zwei Runden gegen den Ersatz-Endpunkt. Aufbewahrung 1: „New“ fragt, „Keep“ behält beide Runden (Gegenprobe). Aufbewahrung 50: „New“ fragt nicht, das Fenster ist leer |
+| H5 | Vor diesem zweiten „New“ löscht der Treiber die Einträge: danach stehen beide Aufträge wieder als Dateien im Verlaufs-Ordner |
+
+Der Abschnitt nutzt einen eigenen Verlaufs-Ordner (`_tdcb-smoke-history`), räumt ihn ab und stellt `historyKeep` und `historyFolder` zurück. Ist `llm-endpoint-manager` im Vault aktiv, sind H4 und H5 „nichts gemessen“.
+
 ## Befunde
 
 _Hier notieren, was auffällt._

@@ -14,7 +14,7 @@ Ein kurzes Rezept je Aufgabe. Alle Einstellungen und Befehle stehen in der [Refe
 2. Dreh das Modell in den gewünschten Winkel.
 3. Drück **Ansicht speichern** in der 3D-Ansicht (Befehl **3D-Ansicht öffnen**) oder den Stecknadel-Knopf, der beim Überfahren des Modells erscheint.
 
-Der Block bekommt eine Zeile `view:`, die mit der Notiz wandert und in git-Diffs sichtbar ist. Die Modelldatei bleibt unverändert. **Ansicht löschen** entfernt die Zeile nach Rückfrage, **Einpassen** setzt die Kamera zurück, ohne sie anzurühren. Ein Block mit `view: camera:<name>` bekommt beim Speichern die Zahlen des Winkels, aus dem du gerade blickst.
+Der Block bekommt eine Zeile `view:`, die mit der Notiz wandert und in git-Diffs sichtbar ist. Die Modelldatei bleibt unverändert. **Ansicht löschen** entfernt die Zeile nach Rückfrage, **Einpassen** setzt die Kamera zurück, ohne sie anzurühren. Nach dem Drehen führt **Zurück zur gespeicherten Ansicht** (neben **Einpassen**; in der Seitenleiste **Gespeicherte Ansicht**) zum gespeicherten Winkel zurück; solange der Block keine gespeicherte Ansicht hat, ist der Knopf ausgegraut. Ein Block mit `view: camera:<name>` bekommt beim Speichern die Zahlen des Winkels, aus dem du gerade blickst.
 
 ## Ein Modell bearbeiten, ohne das Original anzurühren
 
@@ -68,7 +68,7 @@ Eine `.glsl`- oder `.frag`-Datei geht genauso und öffnet mit **Bild | Text | Ge
 4. Drück auf einer Karte **Annehmen** oder **Ablehnen**, oder **Alle annehmen** / **Alle ablehnen**. Alle Karten gelten zunächst als angenommen. **Kommentieren** schickt deine Notiz mit dem nächsten Auftrag mit.
 5. Übernimm das Ergebnis. Wo Vorhandenes überschrieben wird, erscheint vorher eine Prüfung.
 
-Um ein glTF- oder GLB-Modell per Prompt zu ändern, benutze es einmal und führe dann **shapes-Modell im Prompt-Panel bearbeiten** aus. Das Sprachmodell darf nur die Objekte verschieben und skalieren, die auch der Bearbeitungsmodus verschieben kann. Das Ergebnis wird in `<name>.edit.gltf` (oder `.edit.glb`) geschrieben, also **zeigt die Originalansicht die Änderung nicht**; im Bearbeitungsmodus siehst du sie.
+Um ein glTF- oder GLB-Modell per Prompt zu ändern, benutze es einmal und führe dann **shapes-Modell im Prompt-Panel bearbeiten** aus oder klick **Im Prompt-Panel bearbeiten** in der Werkzeugleiste seines `3d`-Blocks. Das Sprachmodell darf nur die Objekte verschieben und skalieren, die auch der Bearbeitungsmodus verschieben kann. Das Ergebnis wird in `<name>.edit.gltf` (oder `.edit.glb`) geschrieben, also **zeigt die Originalansicht die Änderung nicht**; im Bearbeitungsmodus siehst du sie.
 
 ## Teile mit Anfassern verschieben und skalieren
 

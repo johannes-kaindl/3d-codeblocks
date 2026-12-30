@@ -119,7 +119,7 @@ view: camera:Section
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/3d-codeblocks/main/docs/images/camera-view.png" width="820" alt="A model shown from a camera the file itself carries, an elevated angle looking down into the roofless house — different from the auto-fitted default">
 
-Turn the model to the angle you want and press **Save view**, in the sidebar (command **Open 3D view**) or on the pin button that appears when you hover the model. The angle goes into the block as `view:`; the model file is never modified ([how to](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/docs/guide/how-to.md#save-a-camera-view)).
+Turn the model to the angle you want and press **Save view**, in the sidebar (command **Open 3D view**) or on the pin button that appears when you hover the model. The angle goes into the block as `view:`; after turning the model, **Back to saved view** next to **Fit** returns to it (greyed out while nothing is saved). The model file is never modified ([how to](https://github.com/johannes-kaindl/3d-codeblocks/blob/main/docs/guide/how-to.md#save-a-camera-view)).
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/3d-codeblocks/main/docs/images/hover-toolbar.png" width="820" alt="The hover toolbar over a model: pin, unpin, fit and edit">
 

@@ -8274,6 +8274,217 @@ async function sectionW50Modell(cdp: Cdp, model: string): Promise<void> {
   }
 }
 
+// --- H1–H5. Heben auf obsidian-kit 0.173.0: „Back to saved view“ und „New“ mit Verlauf --------------------------------
+// Beides kommt mit der neuen Fassung der App. An einer älteren fehlt der Knopf (H1–H3 rot) und „New“ fragt bei offenen Runden immer (H4, H5 rot).
+const H_IDS = ["H1", "H2", "H3", "H4", "H5"] as const;
+const H_TITEL: Record<(typeof H_IDS)[number], string> = {
+  H1: "Leiste am Block ohne `view:`: „Back to saved view“ steht da, ist gesperrt und nennt den Grund",
+  H2: "Leiste am Block mit `view:`: nach dem Drehen führt „Back to saved view“ auf die gespeicherte Ansicht zurück",
+  H3: "Seitenleiste: „Saved view“ neben „Fit“, ohne `view:` gesperrt, mit `view:` führt es nach dem Drehen zurück",
+  H4: "„New“ fragt nicht, wenn der Verlauf alle Runden hält (Gegenprobe: hält er weniger, fragt es und „Keep“ behält die Runden)",
+  H5: "Nach „New“ stehen beide Runden im Verlauf, auch ein vorher gelöschter Eintrag",
+};
+const H_NOTE_OHNE = "_tdcb-gui-smoke-heben-ohne.md";
+const H_NOTE_MIT = "_tdcb-gui-smoke-heben-mit.md";
+/** Eigener Verlaufs-Ordner: der Abschnitt löscht darin Einträge und räumt ihn am Ende ab, der Verlauf des Vaults bleibt unberührt. */
+const H_HISTORY = "_tdcb-smoke-history";
+/** Die gespeicherte Ansicht der Probe: weit weg vom Einpassen (auch im Abstand), damit „zurück“ nicht mit „Fit“ verwechselbar ist. */
+const H_VIEW = "view: 70,40,1.4";
+
+async function sectionW50Heben(cdp: Cdp, model: string): Promise<void> {
+  const done = new Set<string>();
+  const rec = (id: (typeof H_IDS)[number], passed: boolean, detail: string): void => { done.add(id); record(`${id}. ${H_TITEL[id]}`, passed, detail); };
+  const nothing = (id: (typeof H_IDS)[number], reason: string): void => { if (done.has(id)) return; done.add(id); nothingMeasured(`${id}. ${H_TITEL[id]}`, reason); };
+  const P = `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]`;
+  const LABEL = sprache("Back to saved view", "Zurück zur gespeicherten Ansicht");
+  const FIT = sprache("Fit camera to model", "Kamera auf das Modell einpassen");
+  const KURZ = sprache("Saved view", "Gespeicherte Ansicht");
+  const FIT_KURZ = sprache("Fit", "Einpassen");
+  const GRUND = sprache("No view is saved for this model", "Für dieses Modell ist keine Ansicht gespeichert");
+
+  interface Knopf { aus: boolean; grund: string }
+  const oeffneSidebar = (): Promise<unknown> => cdp.evaluate(`await app.commands.executeCommandById(${JSON.stringify(`${PLUGIN_ID}:open-controls`)}); await new Promise((r) => setTimeout(r, 400)); return true;`);
+  const seitenleiste = (): Promise<{ da: boolean; knopf: Knopf | null; davor: string }> => cdp.evaluate(`
+    const buttons = [...(document.querySelector(".tdcb-panel-actions")?.querySelectorAll("button") ?? [])];
+    const k = buttons.find((b) => b.textContent === ${JSON.stringify(KURZ)});
+    return { da: buttons.length > 0, knopf: k ? { aus: k.disabled, grund: k.title } : null, davor: k?.previousElementSibling?.textContent ?? "" };
+  `);
+  const leisteJs = `[...document.querySelectorAll(".tdcb-block .tdcb-toolbar")].find((x) => x.closest(".tdcb-block").getClientRects().length)`;
+  /** Sidebar schließen und die Hover-Leiste am sichtbaren Block lesen; `null`: keine Leiste. */
+  const leiste = async (): Promise<{ knopf: Knopf | null; fit: Knopf | null } | null> => {
+    await w50Detach(cdp);
+    await pollUntil<boolean>(cdp, `return ${leisteJs} ? true : null;`, 8_000, 200);
+    return cdp.evaluate(`
+      const bar = ${leisteJs};
+      if (!bar) return null;
+      const knopf = (label) => { const k = [...bar.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === label); return k ? { aus: k.disabled, grund: k.title } : null; };
+      return { knopf: knopf(${JSON.stringify(LABEL)}), fit: knopf(${JSON.stringify(FIT)}) };
+    `);
+  };
+  const stand = (): Promise<ViewValues | null> => cdp.evaluate<ViewValues | null>(`
+    ${SETTLE_VIEW}
+    const controller = ${P}.active.get();
+    return controller ? await settleView(controller) : null;
+  `);
+  /** Mit echten Pointer-Events drehen und auf Ruhe warten (die Dämpfung läuft nach). */
+  const drehe = async (): Promise<ViewValues | null> => {
+    const fehler = await cdp.evaluate<string | null>(`return ${dragCanvas(`document.querySelector(".tdcb-active canvas")`, 108, 30)};`);
+    if (fehler !== null) console.log(`  (Drehen: ${fehler})`);
+    return stand();
+  };
+  const probe = (title: string, extra: string[]): string =>
+    [`# GUI-Smoke ${title} (automatisch erzeugt)`, "", `${fence}3d`, `file: ${model}`, `title: ${title}`, ...extra, fence, ""].join("\n");
+  const lage = (v: ViewValues | null): string => (v ? `${v.azimuth.toFixed(0)},${v.elevation.toFixed(0)},${v.distance.toFixed(2)}` : "keine");
+
+  const vorEinstellungen = await cdp.evaluate<string>(`const s = ${P}.settings; return JSON.stringify({ historyKeep: s.historyKeep ?? null, historyFolder: s.historyFolder ?? "" });`);
+  const ordnerWeg = `if (await app.vault.adapter.exists(${JSON.stringify(H_HISTORY)})) await app.vault.adapter.rmdir(${JSON.stringify(H_HISTORY)}, true);`;
+  try {
+    // --- H1 und H3 (erste Hälfte): Block ohne gespeicherte Ansicht --------------
+    let ohneSeite: { da: boolean; knopf: Knopf | null; davor: string } | null = null;
+    await w50Leer(cdp);
+    await openNote(cdp, H_NOTE_OHNE, probe("Heben-ohne", []), "preview");
+    await oeffneSidebar();
+    if (!(await activateBlock(cdp, 0, "Heben-ohne"))) nothing("H1", `Block wird nicht live — ${await describeScene(cdp)}`);
+    else {
+      ohneSeite = await seitenleiste();
+      const bar = await leiste();
+      if (bar === null || bar.fit === null) nothing("H1", "keine Hover-Leiste mit „Fit“ am Block, das Fehlen des Knopfs sagte nichts");
+      else rec("H1", bar.knopf !== null && bar.knopf.aus && bar.knopf.grund === GRUND && !bar.fit.aus,
+        bar.knopf === null ? `kein Knopf „${LABEL}“ in der Leiste` : `gesperrt ${bar.knopf.aus} · Grund „${bar.knopf.grund}“ (soll „${GRUND}“) · Fit gesperrt ${bar.fit.aus}`);
+    }
+
+    // --- H3 und H2: Block mit gespeicherter Ansicht ------------------------------
+    const soll = parseViewLine(H_VIEW);
+    await w50Leer(cdp);
+    await openNote(cdp, H_NOTE_MIT, probe("Heben-mit", [H_VIEW]), "preview");
+    await oeffneSidebar();
+    const live = await activateBlock(cdp, 0, "Heben-mit");
+    const geladen = live ? await stand() : null;
+    if (!live || !near(geladen, soll)) {
+      const grund = live ? `die gespeicherte Ansicht stand nach dem Laden nicht da (${lage(geladen)}, soll ${lage(soll)})` : `Block wird nicht live — ${await describeScene(cdp)}`;
+      nothing("H2", grund);
+      nothing("H3", grund);
+    } else {
+      // H3, Seitenleiste.
+      const seite = await seitenleiste();
+      if (!seite.da || ohneSeite === null || !ohneSeite.da) nothing("H3", "die Seitenleiste zeigte ihre Aktionen nicht");
+      else if (seite.knopf === null) rec("H3", false, `kein Knopf „${KURZ}“ in der Seitenleiste`);
+      else {
+        const gedreht = await drehe();
+        if (near(gedreht, geladen)) nothing("H3", `das Drehen änderte die Ansicht nicht (${lage(gedreht)})`);
+        else {
+          const geklickt = await clickPanelButton(cdp, KURZ);
+          const danach = await stand();
+          rec("H3", ohneSeite.knopf !== null && ohneSeite.knopf.aus && ohneSeite.knopf.grund === GRUND && !seite.knopf.aus && seite.davor === FIT_KURZ && geklickt && near(danach, geladen),
+            `ohne view: ${ohneSeite.knopf ? `gesperrt ${ohneSeite.knopf.aus}, „${ohneSeite.knopf.grund}“` : "kein Knopf"} · mit view: gesperrt ${seite.knopf.aus}, links daneben „${seite.davor}“ · gespeichert ${lage(geladen)} → gedreht ${lage(gedreht)} → nach dem Klick ${lage(danach)}`);
+        }
+      }
+      // H2, Leiste in der Notiz. Vom gespeicherten Stand aus neu drehen.
+      const bar = await leiste();
+      if (bar === null || bar.fit === null) nothing("H2", "keine Hover-Leiste mit „Fit“ am Block");
+      else if (bar.knopf === null) rec("H2", false, `kein Knopf „${LABEL}“ in der Leiste`);
+      else {
+        const gedreht = await drehe();
+        if (near(gedreht, geladen)) nothing("H2", `das Drehen änderte die Ansicht nicht (${lage(gedreht)})`);
+        else {
+          const geklickt = await clickReal(cdp, `[...(${leisteJs})?.querySelectorAll("button") ?? []].find((b) => b.getAttribute("aria-label") === ${JSON.stringify(LABEL)})`);
+          const danach = await stand();
+          rec("H2", !bar.knopf.aus && geklickt && near(danach, geladen),
+            `gesperrt ${bar.knopf.aus} · geklickt ${geklickt} · gespeichert ${lage(geladen)} → gedreht ${lage(gedreht)} → nach dem Klick ${lage(danach)}`);
+        }
+      }
+    }
+
+    // --- H4/H5. „New“ und der Verlauf --------------------------------------------
+    await w50Leer(cdp);
+    if (await cdp.evaluate<boolean>(`return app.plugins.plugins["llm-endpoint-manager"] !== undefined;`)) {
+      for (const id of ["H4", "H5"] as const) nothing(id, "das Plugin llm-endpoint-manager ist im Vault aktiv — der Ersatz-Endpunkt wäre wirkungslos");
+      return;
+    }
+    const answers = loadPpAnswers();
+    if (!answers.ok) { for (const id of ["H4", "H5"] as const) nothing(id, answers.reason); return; }
+    const sub = await startSubstitute(answers);
+    ppSubstitute = sub;
+    await cdp.evaluate(`
+      ${ordnerWeg}
+      const plugin = ${P};
+      delete plugin.settings.functions;
+      plugin.settings.endpoints = [{ id: ${JSON.stringify(PP_ENDPOINT_ID)}, url: ${JSON.stringify(sub.url)}, model: ${JSON.stringify(PP_MODEL)} }];
+      plugin.settings.historyFolder = ${JSON.stringify(H_HISTORY)};
+      plugin.settings.historyKeep = 50;
+      await plugin.saveSettings();
+      plugin.llm.invalidate();
+      return true;
+    `);
+    /** Aufträge der Verlaufs-Einträge dieses Plugins im Probe-Ordner. */
+    const imVerlauf = (): Promise<string[]> => cdp.evaluate<string[]>(`
+      const dir = ${JSON.stringify(H_HISTORY)};
+      if (!(await app.vault.adapter.exists(dir))) return [];
+      const out = [];
+      for (const f of (await app.vault.adapter.list(dir)).files) {
+        try {
+          const r = JSON.parse(await app.vault.adapter.read(f));
+          if (r.plugin === ${JSON.stringify(`${PLUGIN_ID}/prompt-history`)}) out.push(String(r.payload?.instruction ?? ""));
+        } catch {}
+      }
+      return out;
+    `);
+    const beide = (l: string[]): boolean => l.includes(PP_CREATE_PROMPT) && l.includes(PP_REFINE_PROMPT);
+    let bereit = await ppOpenFresh(cdp);
+    for (const [prompt, runden] of [[PP_CREATE_PROMPT, 1], [PP_REFINE_PROMPT, 2]] as const) {
+      if (!bereit) break;
+      await ppType(cdp, prompt);
+      await ppClick(cdp, ".okit-prompt-panel-send");
+      bereit = (await pollState<PpState>(cdp, PP_READ, (s) => s.phase === "ok" && s.rounds === runden, 40_000, 300)).reached;
+    }
+    const abgelegt = bereit && (await pollUntil<boolean>(cdp, `const dir = ${JSON.stringify(H_HISTORY)}; return (await app.vault.adapter.exists(dir)) && (await app.vault.adapter.list(dir)).files.length >= 2 ? true : null;`, 8_000, 250)) === true;
+    if (!abgelegt || !beide(await imVerlauf())) {
+      for (const id of ["H4", "H5"] as const) nothing(id, bereit ? "die zwei Runden standen nicht im Verlauf-Ordner" : "zwei Runden waren nicht herzustellen");
+      return;
+    }
+    /** „New“ klicken und sehen, was folgt: eine Rückfrage (dann „Keep“) oder ein leeres Fenster. */
+    const neu = async (): Promise<{ geklickt: boolean; gefragt: string; runden: number }> => {
+      const geklickt = await ppClick(cdp, ".okit-prompt-panel-new");
+      let gefragt = "";
+      let runden = -1;
+      for (let i = 0; i < 20; i++) {
+        await sleepMs(200);
+        gefragt = await cdp.evaluate<string>(`return (${ppAll(".modal:not(.mod-settings)")}.find((m) => m.querySelector("button"))?.textContent ?? "").trim().slice(0, 80);`);
+        runden = (await ppRead(cdp))?.rounds ?? -1;
+        if (gefragt !== "" || runden === 0) break;
+      }
+      if (gefragt !== "") {
+        await cdp.evaluate(`${ppAll(".modal button")}.find((x) => /^(keep|behalten)$/i.test((x.textContent ?? "").trim()))?.click(); await new Promise((r) => setTimeout(r, 500)); return true;`);
+        runden = (await ppRead(cdp))?.rounds ?? -1;
+      }
+      return { geklickt, gefragt, runden };
+    };
+    await setSetting(cdp, "historyKeep", 1);
+    const zuKlein = await neu();
+    // Die Einträge löschen: „New“ muss danach selbst ablegen, sonst stünde nach dem Leeren nichts mehr im Verlauf.
+    await cdp.evaluate(`for (const f of (await app.vault.adapter.list(${JSON.stringify(H_HISTORY)})).files) await app.vault.adapter.remove(f); return true;`);
+    await setSetting(cdp, "historyKeep", 50);
+    const vorher = await imVerlauf();
+    const voll = await neu();
+    const danach = await imVerlauf();
+    rec("H4", zuKlein.geklickt && zuKlein.gefragt !== "" && zuKlein.runden === 2 && voll.geklickt && voll.gefragt === "" && voll.runden === 0,
+      `Aufbewahrung 1: ${zuKlein.gefragt ? `Rückfrage „${zuKlein.gefragt}“` : "KEINE Rückfrage"}, Runden danach ${zuKlein.runden} (soll 2) · Aufbewahrung 50: ${voll.gefragt ? `Rückfrage „${voll.gefragt}“ (soll keine)` : "keine Rückfrage"}, Runden danach ${voll.runden} (soll 0)`);
+    rec("H5", voll.runden === 0 && vorher.length === 0 && beide(danach),
+      `Einträge vor „New“: ${vorher.length} (gelöscht) · danach: ${JSON.stringify(danach)} · Runden im Fenster ${voll.runden}`);
+  } finally {
+    await cdp.evaluate(`
+      ${ordnerWeg}
+      const vor = JSON.parse(${JSON.stringify(vorEinstellungen)});
+      if (vor.historyKeep !== null) ${P}.settings.historyKeep = vor.historyKeep;
+      ${P}.settings.historyFolder = vor.historyFolder;
+      await ${P}.saveSettings();
+      return true;`).catch(() => undefined);
+    await ppCleanup(cdp);
+    await w50Leer(cdp).catch(() => undefined);
+    for (const id of H_IDS) nothing(id, "der Abschnitt endete, bevor dieser Punkt lief");
+  }
+}
+
 /** Soll-Liste (Nenner der Bilanz): jeder Punktname, den ein Abschnitt aufzeichnen kann, nach Abschnitt. Bei `--section` ist die
  *  Teilmenge das Soll; ein Name ausserhalb wirft in `createBilanz`. Jeder Punkt hat GENAU EINEN Namen (Erfolg, Fehlschlag und
  *  Uebersprungen zeichnen dieselbe Zeile auf) — Sammelnamen wie „B2-B12“ gibt es nicht, `skipIds` verbucht jede Kennung einzeln. */
@@ -8419,6 +8630,7 @@ const PUNKTE_JE_SECTION: Record<string, readonly string[]> = {
   w50extra: X_IDS.map((id) => `${id}. ${X_TITEL[id]}`),
   w50zwei: Z_IDS.map((id) => `${id}. ${Z_TITEL[id]}`),
   w50fix: V_IDS.map((id) => `${id}. ${V_TITEL[id]}`),
+  w50heben: H_IDS.map((id) => `${id}. ${H_TITEL[id]}`),
 };
 
 const SECTIONS: { key: string; title: string; run: (cdp: Cdp, model: string) => Promise<void> }[] = [
@@ -8435,6 +8647,7 @@ const SECTIONS: { key: string; title: string; run: (cdp: Cdp, model: string) => 
   { key: "w50extra", title: "Shader-GPU-Grenze, .shapes-Embed, Grundriss (Welle 50)", run: sectionW50Extra },
   { key: "w50zwei", title: "Datei → Block, dieselbe Notiz in zwei Bereichen (Welle 50)", run: sectionW50Zwei },
   { key: "w50fix", title: "Gleiche Blöcke, Dateien nicht in UTF-8 (Welle 50)", run: sectionW50Fix },
+  { key: "w50heben", title: "Zurück zur gespeicherten Ansicht, „New“ mit Verlauf (obsidian-kit 0.173.0)", run: sectionW50Heben },
   { key: "cameras", title: "Kameras aus der Datei (SMOKE.md 2026-09-02)", run: sectionCameras },
   { key: "clickrace", title: "Klick-Sturm-Probe (Task 'clickReal misst am ersetzten DOM womoeglich vorbei')", run: sectionClickRace },
 ];

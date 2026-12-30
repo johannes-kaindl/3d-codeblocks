@@ -38,7 +38,7 @@ You should now see the model rendered in the note, with the title above it.
 
 Turn the model to the angle you want. Open the sidebar with the command **Open 3D view**, then press **Save view**, or use the pin button that appears when you hover the model.
 
-The angle is written into the block as a `view:` line, so it travels with your note. The model file itself is never modified. **Clear view** removes the line again; **Fit** resets the camera.
+The angle is written into the block as a `view:` line, so it travels with your note. The model file itself is never modified. **Clear view** removes the line again; **Fit** resets the camera; **Back to saved view** (in the sidebar: **Saved view**) turns the model back to the saved angle.
 
 ## Where to go next
 

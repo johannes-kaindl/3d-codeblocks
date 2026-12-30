@@ -161,7 +161,7 @@ Statt die Zeilen selbst zu schreiben, kannst du ein Modell in Worten beschreiben
 ### Das Panel öffnen
 
 - Führe **Seitenleiste öffnen** aus. Das Panel öffnet rechts mit einem neuen Modell als Ziel.
-- Oder klick den Funken-Knopf **Im Prompt-Panel bearbeiten** in der Werkzeugleiste eines ```` ```shapes ````-Blocks oder eines `.shapes`-Modells. Das Panel zielt dann auf dieses Modell.
+- Oder klick den Funken-Knopf **Im Prompt-Panel bearbeiten** in der Werkzeugleiste eines ```` ```shapes ````-Blocks, eines `.shapes`-Modells oder eines `3d`-Blocks mit glTF- oder GLB-Datei. Das Panel zielt dann auf dieses Modell.
 - **shapes-Modell im Prompt-Panel bearbeiten** tut dasselbe für das zuletzt benutzte Modell, auch für glTF oder GLB.
 
 Die erste Zeile zeigt, worauf ein Auftrag wirkt: `Neues Modell` oder `Ändern:` mit dem Titel des Blocks (bei einer `.shapes`-Datei ihr Name). Bei glTF und GLB ändert das Sprachmodell nur Position und Größe der verschiebbaren Objekte und schreibt `<name>.edit.gltf` (oder `.edit.glb`); **die Originalansicht zeigt die Änderung nicht**. Was sich nicht ändern lässt, etwa eine STL-Datei, meldet das Panel. Läuft ein Auftrag oder warten Runden, hält das Panel sein Ziel fest und sagt `Ziel festgehalten: …`.
@@ -193,7 +193,7 @@ Jedes Teil, das die Antwort anfasst, bekommt eine Karte mit **Annehmen**, **Able
 - **Ein neues Modell** hat zwei Knöpfe, **Als Block** und **Als Datei**; **Hauptknopf für neue Modelle** legt fest, welcher der Hauptknopf ist. *Als Block* fügt einen ```` ```shapes ````-Block am Cursor der zuletzt benutzten Notiz ein, ohne etwas zu überschreiben (bei Auswahl danach, in einem Codeblock hinter diesem); dafür braucht die Notiz eine Bearbeitungsansicht. *Als Datei* legt eine `.shapes`-Datei im Anhangordner an (nie überschreibend) und fügt einen `3d`-Block ein.
 - **Ein geändertes Modell** wird dort geändert, wo es ist, nach einer Prüfung. Bei einer `.shapes`-Datei werden die Änderungen auf den aktuellen Dateitext angewendet, Handänderungen bleiben also. Bei einem Codeblock muss es noch derselbe sein; sonst wird nichts geschrieben. Dann **Verwerfen** und den Knopf **Im Prompt-Panel bearbeiten** erneut klicken.
 
-Nach dem Übernehmen sind die Runden geleert. **Verwerfen** und **Neu** werfen nicht übernommene Runden nach Rückfrage weg. Vor dem Überschreiben wird ein Stand gesichert (Befehl **Stände dieser Datei anzeigen**).
+Nach dem Übernehmen sind die Runden geleert. **Verwerfen** wirft nicht übernommene Runden nach Rückfrage weg. **Neu** leert das Panel und fragt nicht, wenn der Verlauf alle Runden halten kann: Sie werden vorher dort abgelegt. Es fragt, wenn der Verlauf aus ist (**Einträge aufbewahren** steht auf 0), weniger Einträge behält, als es Runden gibt, oder das Ablegen scheitert. Vor dem Überschreiben wird ein Stand gesichert (Befehl **Stände dieser Datei anzeigen**).
 
 ### Dauer und Abbrechen
 
@@ -203,4 +203,4 @@ Ein Auftrag kann mehrere Minuten dauern. **Abbrechen** geht jederzeit; dann wird
 
 Öffne Einstellungen → 3D Codeblocks. Im Bereich **Verbindung** listet **Sprachmodell** deine Endpunkte: Adresse eines OpenAI-kompatiblen Servers (lokal wie LM Studio oder ein Anbieter), optional ein API-Schlüssel und das Modell. Der erste erreichbare Endpunkt wird genutzt. Schlüssel liegen im Geheimnis-Speicher von Obsidian, nicht in der Datendatei des Plugins. Der eingeklappte Abschnitt **Anfrage** zeigt erkannte Modellfamilie und Backend und die gesendeten Parameter. Wie man ein lokales Modell betreibt, steht im [LLM-Setup-Guide](https://jkaindl.de/uplink/llm-setup/).
 
-Ist das Plugin **LLM Endpoint Manager** installiert, liefert es Endpunkte und Modelle anstelle der Liste. Es ist optional. Der Manager kann auch einen **Claude**-Eintrag führen (Anthropic-API). Unter „automatisch (erster erreichbarer)“ wird der erste erreichbare, aktivierte Chat-Eintrag genutzt; steht Claude vor deinem lokalen, geht dein Auftrag an Anthropic. Stell den lokalen Eintrag voran oder wähle ihn unter **Endpunkt**, wenn der Auftrag auf deinem Rechner bleiben soll.
+Ist das Plugin **LLM Endpoint Manager** installiert, liefert es Endpunkte und Modelle anstelle der Liste. Es ist optional. Der Manager kann auch einen **Claude**-Eintrag führen (Anthropic-API). Unter „automatisch (erster erreichbarer)“ wird der erste erreichbare, aktivierte Chat-Eintrag genutzt; steht Claude vor deinem lokalen, geht dein Auftrag an Anthropic. Stell den lokalen Eintrag voran oder wähle ihn unter **Endpunkt**, wenn der Auftrag auf deinem Rechner bleiben soll. Hat der Manager ein Profil für das Modell, gelten dessen Werte für alles, was du im Plugin nicht selbst gesetzt hast.

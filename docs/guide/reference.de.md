@@ -58,6 +58,7 @@ Der `shapes`-Block kennt die Kopfzeilen `title`, `height` und `view`, siehe [Mod
 ## Kamera und Bearbeitungsmodus im Einzelnen
 
 - Eine Kamera der Datei liefert Position, Blickrichtung und Bildwinkel; gedreht wird dann um den Punkt, auf den sie blickt. Namen mit Leerzeichen gehen (`view: camera:Schnitt A`). Ein fehlender Name wird samt den vorhandenen Namen gemeldet.
+- **Zurück zur gespeicherten Ansicht** (Werkzeugleiste und Seitenleiste, neben **Einpassen**; der Knopf der Seitenleiste heißt **Gespeicherte Ansicht**) dreht das Modell eines `3d`-Blocks, oder eines `shapes`-Blocks mit der Kopfzeile `view:`, auf diese Ansicht zurück. Ein `3d`-Block ohne `view:` zeigt ihn ausgegraut.
 - Der Bearbeitungsmodus verschiebt und skaliert nur: keine Drehung, keine Mehrfachauswahl, kein schrittweises Rückgängig. **Knoten zurücksetzen** betrifft den gewählten Knoten, **Änderungen speichern** und **Änderungen verwerfen** die ganze Sitzung; beim Verlassen mit ungesicherten Änderungen wird gefragt.
 - STL-Dateien und `gltf`-Blöcke lassen sich nicht bearbeiten. Knoten, die sich ein Mesh teilen, sind gesperrt.
 - Beim erneuten Bearbeiten wird die Änderungsdatei nach Knotennamen auf das aktuelle Original angewendet; was nicht mehr passt, nennt eine Meldung.
@@ -92,7 +93,7 @@ Einstellungen → 3D Codeblocks. Die Hilfe-Zeile oben führt zur Dokumentation u
 | 3D-Ansicht | Ort der Bedienelemente | Seitenleiste, wenn offen, sonst Werkzeugleiste | Oder **Nur Seitenleiste**, **Nur Werkzeugleiste** |
 | Ablage | Hauptknopf für neue Modelle | Codeblock am Cursor | Oder **Datei im Anhangordner**; beides bleibt im Prompt-Panel wählbar |
 | Ablage | Ordner für den Verlauf | leer (`3D Codeblocks/History`) | Wohin Aufträge und Ergebnisse des Prompt-Panels kommen |
-| Ablage | Einträge aufbewahren | 0 (aus) | 0 bis 500 vergangene Aufträge |
+| Ablage | Einträge aufbewahren | 50 | 0 bis 500 vergangene Aufträge; 0 schaltet den Verlauf aus |
 | Darstellung | Statusleiste | an | Eintrag des Prompt-Panels in der Statusleiste |
 | Verbindung | Sprachmodell | keines | Endpunkte für *Modell per Prompt*, siehe [Sprachmodell einrichten](modelling-with-shapes.de.md#sprachmodell-einrichten) |
 | Erweitert | Externe Ressourcen erlauben | aus | Auch Dateien von http(s)-Adressen laden, einschließlich localhost und Heimnetz |
