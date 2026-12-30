@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/three-d-codeblocks/obsidian/shapes-convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/three-d-codeblocks/obsidian/shapes-convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Umwandeln ```shapes-Block <-> .shapes-Datei (Spec Modell per Prompt § 5.2). Beide Richtungen sind
 // ein UMZUG, keine Kopie: hinterher gibt es den Text genau einmal. Datenschutz geht vor Komfort:
 // jede Unsicherheit ist eine Ablehnung MIT Meldung, nie ein stilles Nichts und nie ein Schreibversuch.
@@ -22,7 +22,7 @@ import {
   type ModelReference,
   type NoteText,
 } from "../core/shapes/references";
-import { BlockChangedError, replaceLines, type WritePorts } from "../../../kit/block-writer";
+import { BlockChangedError, replaceLines, type WritePorts, placeInNote } from "../../../kit/block-writer";
 import { NoteAlteredError, NoteBusyError, readNoteText } from "../../../kit/note-edit";
 import { quietMarks, unquietMarks } from "../../../kit/quiet-marks";
 import { resolveModelPath } from "./file-source";
@@ -30,7 +30,7 @@ import { ShapesFileView, VIEW_TYPE_SHAPES } from "./shapes-file-view";
 import { t } from "../strings";
 import { errorMessage } from "../../../kit/error-message";
 import { createAttachmentFile } from "../../../kit-obsidian/panel-accept";
-import { NoteNotSavedError } from "../../../kit-obsidian/edit-note";
+import { CONFIRMED, NoteNotSavedError } from "../../../kit-obsidian/edit-note";
 import { flushNote } from "../../../kit-obsidian/note-flush";
 import { readUtf8 } from "../../../kit-obsidian/read-utf8";
 import { noteNotUtf8Text } from "../../../kit-obsidian/write-ports";
@@ -121,7 +121,7 @@ export type MoveResult =
   | { ok: false; step: "create"; path: string; error: string }
   /** Das Ersetzen im Block gescheitert, die neue Datei wieder entfernt. `error` ist `null`, wenn sich die Notiz geändert hatte. */
   | { ok: false; step: "replace"; path: string; error: string | null; removeError: string | null }
-  /** Die Notiz trägt danach einen anderen Text als geplant. Sie kann schon auf die Datei verweisen, also bleibt sie. */
+  /** Die Notiz trägt danach einen anderen Text als geplant, oder die Änderung steht im Editor und ist nicht gesichert. Sie kann schon auf die Datei verweisen, also bleibt sie. */
   | { ok: false; step: "altered"; path: string; error: string };
 
 /** Der gemeinsame Umzug: erst die Datei anlegen, dann den Zaun ersetzen, bei Scheitern die Datei zurueck. `seen` ist der Text, aus dem die Zeilen des Zauns stammen: Steht derselbe Block
@@ -148,9 +148,9 @@ export async function moveShapesFence(app: App, ports: WritePorts, file: TFile, 
 
   try {
     const linktext = app.metadataCache.fileToLinktext(created, file.path, false);
-    await replaceLines(ports, file.path, fence.openLine, fence.closeLine, expected, referenceBlock(linktext), seen);
+    await replaceLines(ports, file.path, fence.openLine, fence.closeLine, expected, referenceBlock(linktext), seen, CONFIRMED);
   } catch (error) {
-    if (error instanceof NoteAlteredError && error.changed) return { ok: false, step: "altered", path, error: error.message };
+    if (error instanceof NoteNotSavedError || (error instanceof NoteAlteredError && error.changed)) return { ok: false, step: "altered", path, error: error.message };
     const why = error instanceof BlockChangedError ? null : errorMessage(error);
     try {
       await app.fileManager.trashFile(created);
@@ -199,8 +199,10 @@ export async function convertBlockAt(env: ConvertEnv, path: string, lineStart: n
     notice(t("conv.notFound", path));
     return false;
   }
-  const fence = locateShapesFence(text, lineStart, lineEnd);
-  if (!fence) {
+  // Aus einer Einbettung zählen die Zeilen im Ausschnitt.
+  const at = placeInNote(text, seen, lineStart, lineEnd);
+  const fence = at === null ? null : locateShapesFence(text, at.from, at.to);
+  if (at === null || !fence) {
     notice(t("conv.blockMoved"));
     return false;
   }
@@ -217,7 +219,7 @@ export async function convertBlockAt(env: ConvertEnv, path: string, lineStart: n
     notice(checked.problem);
     return false;
   }
-  return moveFenceToFile(env, file, checked.fence, checked.lines, seen);
+  return moveFenceToFile(env, file, checked.fence, checked.lines, at.seen);
 }
 
 /** Der ```shapes-Zaun, der GENAU an `lineStart` oeffnet und an `lineEnd` schliesst (Zeilen aus dem Nachbearbeiter,
@@ -373,6 +375,8 @@ export type UnpackPlan = { ok: true; ref: ModelReference } | { ok: false; messag
 /** Der Text zieht um und die Datei verschwindet: mit Ersatzzeichen gelesen, wären ihre Umlaute danach nirgends mehr. */
 const notUtf8 = (path: string): { ok: false; message: () => string } => ({ ok: false, message: () => noteNotUtf8Text(path) });
 
+const linkResolver = (app: App) => (link: string, sourcePath: string): string | null => resolveModelPath(app, link, sourcePath)?.path ?? null;
+
 /** `onScan` meldet einen grossen Vault (ueber 300 gelesene Notizen), bevor gelesen wird. */
 export async function planFileToBlock(app: App, ports: WritePorts, file: TFile, onScan?: (notes: number) => void): Promise<UnpackPlan> {
   if ((await readUtf8(app, file)) === null) return notUtf8(file.path);
@@ -385,7 +389,7 @@ export async function planFileToBlock(app: App, ports: WritePorts, file: TFile, 
     scanned.map(async (f) => ({ path: f.path, text: await readNoteText(ports, f.path) })),
   );
   const markdown = notes.filter((n) => /\.md$/i.test(n.path));
-  const refs = findModelReferences(markdown, file.path, (link, sourcePath) => resolveModelPath(app, link, sourcePath)?.path ?? null);
+  const refs = findModelReferences(markdown, file.path, linkResolver(app));
 
   const mentions = unaccountedMentions(notes, file.path, refs);
   // Ohne strukturierten Verweis, aber mit einer Erwaehnung (Canvas, Base, Text): "nicht verwendet" waere falsch.
@@ -424,16 +428,17 @@ export async function unpackShapesFile(app: App, ports: WritePorts, file: TFile,
   // Woher die Datei kommt, weiß hier niemand: In der Notiz bleibt ihr Text Text, wie bei „Als Block“ im Fenster.
   const block = shapesBlock(quietMarks(text.replace(/\r\n?/g, "\n")));
   try {
-    await replaceLines(ports, ref.notePath, ref.from, ref.to, ref.text, block);
+    await replaceLines(ports, ref.notePath, ref.from, ref.to, ref.text, block, undefined, CONFIRMED);
   } catch (error) {
     if (error instanceof BlockChangedError) return { ok: false, message: () => t("conv.noteChangedKept", ref.notePath, file.name) };
-    throw error;
+    // Nicht bestätigt: Der Block kann trotzdem im Editor stehen. Unten zählt, was auf der Platte steht.
+    if (!(error instanceof NoteNotSavedError)) throw error;
   }
 
   const kept = (message: () => string): UnpackResult => ({ ok: true, trashed: false, ref, message });
   // Die Notiz mit dem neuen Block muss auf der Platte stehen, bevor die Datei geht (ein offener Editor
-  // sichert verzoegert). Scheitert das Sichern, bleibt die Datei. Gelesen wird danach die Platte selbst: wer
-  // waehrend des Schreibens die Notiz wechselt, verliert die Einfuegung, ohne dass etwas wirft.
+  // sichert verzoegert). Scheitert das Sichern, bleibt die Datei. Gelesen wird danach die Platte selbst, und der
+  // Verweis auf die Datei muss fort sein: Ein gleicher Block weiter unten in der Notiz belegt den Umzug nicht.
   let onDisk: string;
   try {
     await flushNote(app, ref.notePath);
@@ -443,7 +448,8 @@ export async function unpackShapesFile(app: App, ports: WritePorts, file: TFile,
     const why = (): string => (error instanceof NoteBusyError ? t("conv.noteBusy") : errorMessage(error instanceof NoteNotSavedError ? (error.cause ?? error) : error));
     return kept(() => t("conv.doneNoteNotSaved", file.name, ref.notePath, why(), file.path));
   }
-  if (!onDisk.replace(/\r\n/g, "\n").includes(block)) return { ok: false, message: () => t("conv.blockNotInNote", ref.notePath, file.path) };
+  const moved = onDisk.replace(/\r\n/g, "\n").includes(block) && findModelReferences([{ path: ref.notePath, text: onDisk }], file.path, linkResolver(app)).length === 0;
+  if (!moved) return { ok: false, message: () => t("conv.blockNotInNote", ref.notePath, file.path) };
 
   // Die Notiz traegt den Block. Aenderte sich die Datei seit dem Lesen, bleibt sie stehen (sonst gingen
   // die Aenderungen mit dem Papierkorb verloren).

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/three-d-codeblocks/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/three-d-codeblocks/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Befehle des Plugins am Obsidian-CLI (`three-d-codeblocks:<name>`) unter dem Vertrag des Kits (`cli-actions`). Jede Aktion uebersetzt
 // Parameter in den Aufruf, den auch die Oberflaeche macht, und das Ergebnis in eine Antwort; die Arbeit liegt in `shapes-export.ts`,
 // `shapes-convert.ts`, `core/block-edit.ts` und im Block-Schreiber des Kits. Die Antworten sind englisch.
@@ -10,6 +10,7 @@ import { buildGltfExport } from "../core/shapes/export";
 import { parseShapes } from "../core/shapes/parse";
 import { withLang } from "../strings";
 import { BlockChangedError, writeBlockBody } from "../../../kit/block-writer";
+import { CONFIRMED } from "../../../kit-obsidian/edit-note";
 import { CliActionError, cliCount, cliNumberParam, cliStateText, type CliOutcome, cliLimit, cliShown } from "../../../kit/cli-contract";
 import { findFenceAt, type Fence } from "../../../kit/fences";
 import { peekAttachmentPath, readAttachmentFolderSetting } from "../../../kit-obsidian/attachment-path";
@@ -292,7 +293,7 @@ async function doClear(call: CliCall): Promise<CliOutcome> {
   const { file, block, next, text } = await plannedClear(call);
   if (next === block.body) return clearOutcome(file, block, false, true);
   try {
-    await writeBlockBody(obsidianWritePorts(call.app), { path: file.path, lineStart: block.openLine, lineEnd: block.closeLine, fence: "3d", seen: text }, block.body, next);
+    await writeBlockBody(obsidianWritePorts(call.app), { path: file.path, lineStart: block.openLine, lineEnd: block.closeLine, fence: "3d", seen: text }, block.body, next, CONFIRMED);
   } catch (error) {
     if (error instanceof BlockChangedError) throw new CliActionError("refused", `${file.path} changed while the command ran; nothing was written`, "Run it again.");
     throw error;

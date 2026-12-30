@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/three-d-codeblocks/obsidian/viewport-toolbar.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/three-d-codeblocks/obsidian/viewport-toolbar.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Kleine Icon-Leiste oben rechts im Viewport — der Ersatz fuer die Sidebar,
 // wenn sie geschlossen ist. Sichtbarkeit steuert CSS (hover/focus-within),
 // die Entscheidung "gibt es sie ueberhaupt" trifft `resolvePanelTarget`.
@@ -50,6 +50,15 @@ const buttons = (): ToolbarButton[] => [
     run: (controller) => controller.applyView(null),
   },
 ];
+
+// Neben Fit, nur fuer Wege mit `view:`-Zeile (Block). Ohne gespeicherte Ansicht sichtbar, aber gesperrt: sonst sucht man den Knopf.
+const restoreButton = (saved: NonNullable<ViewportController["savedView"]>): ToolbarButton => ({
+  icon: "undo-2",
+  label: t("act.restoreView"),
+  disabledReason: (_hasBlock, hasView) =>
+    !saved.exists() ? t("reason.noSavedView") : !hasView ? t("reason.modelLoading") : null,
+  run: () => saved.restore(),
+});
 
 interface EditButtonSpec {
   icon: string;
@@ -170,7 +179,7 @@ export function buildToolbar(
   const hasBlock = controller.canSave();
   const hasView = controller.getView() !== null;
 
-  for (const spec of buttons()) {
+  for (const spec of controller.savedView ? [...buttons(), restoreButton(controller.savedView)] : buttons()) {
     const reason = spec.disabledReason(hasBlock, hasView);
     appendButton(bar, spec.icon, spec.label, reason !== null, reason ?? spec.label, false, () =>
       spec.run(controller),

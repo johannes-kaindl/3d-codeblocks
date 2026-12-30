@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/three-d-codeblocks/obsidian/gltf-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/three-d-codeblocks/obsidian/gltf-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der ` ```gltf `-Codeblock: glTF-JSON steht direkt im Block (kein Datei-Verweis).
 // Fuer kleine, handgeschriebene oder Skizzen-Modelle im Vault. GLB (binaer) passt
 // nicht in einen Text-Block — dafuer bleibt `file:`/Embed der Weg.
@@ -15,7 +15,7 @@
 // shapes-DSL statt glTF-JSON. Die Umwandlung macht der ViewerHost (format "shapes");
 // hier kommen nur Kopfzeilen (title, height, view) hinzu, die ein gltf-Block nicht hat.
 import { MarkdownRenderChild, Notice } from "obsidian";
-import { BlockAmbiguousError, BlockAnchor, BlockChangedError, checkBlockWrite, writeBlockBody, type BlockLocation, type WritePorts } from "../../../kit/block-writer";
+import { BlockAmbiguousError, BlockAnchor, BlockChangedError, checkBlockWrite, writeBlockBody, type BlockLocation, type WritePorts, placeInNote, placeSection } from "../../../kit/block-writer";
 import type { BlockTarget } from "../../../kit-obsidian/panel-accept";
 import { noteNotUtf8Text } from "../../../kit-obsidian/write-ports";
 import type { ActiveViewport, ViewportController } from "../core/active-viewport";
@@ -27,6 +27,7 @@ import { createResourceResolver } from "./gltf-resources";
 import { buildBox, type BoxParts } from "./render-box";
 import { readOnlyController } from "./read-only-controller";
 import { NotSaved, ShapeHandles } from "./shape-handles";
+import { CONFIRMED, NoteNotSavedError } from "../../../kit-obsidian/edit-note";
 import { locateShapesFence } from "./shapes-convert";
 import { buildActionBar, buildToolbar, type ActionButton } from "./viewport-toolbar";
 import { ViewerHost, wrapBudgetWithActive, type HostBaseDeps } from "./viewer-host";
@@ -75,6 +76,10 @@ export class GltfBlock extends MarkdownRenderChild {
     this.controller = {
       ...readOnlyController(() => this.host, () => this.label()),
       ...(kind === "shapes" ? { shapesTarget: () => this.target(), editPanel: () => this.handles?.uiModel() ?? null } : {}),
+      // Nur ein shapes-Block mit `view:`-Zeile hat etwas zum Zurückdrehen; ein gltf-Block hat keine Kopfzeilen.
+      ...(kind === "shapes" && parseShapes(source).header.view !== undefined
+        ? { savedView: { exists: () => true, restore: () => this.host?.restoreSavedView() } }
+        : {}),
     };
   }
 
@@ -130,7 +135,8 @@ export class GltfBlock extends MarkdownRenderChild {
     const info = this.deps.sectionInfo?.();
     if (!info) return false;
     const text = ports.editorFor(path)?.getValue() ?? (await ports.vault.read(path));
-    const fence = locateShapesFence(text, info.lineStart, info.lineEnd);
+    const at = placeInNote(text, info.text, info.lineStart, info.lineEnd);
+    const fence = at === null ? null : locateShapesFence(text, at.from, at.to);
     const norm = (body: string): string => body.replace(/\r\n/g, "\n").replace(/\n$/, "");
     return fence !== null && norm(fence.body) === norm(this.source);
   }
@@ -147,18 +153,21 @@ export class GltfBlock extends MarkdownRenderChild {
         }),
       write: async (base, next, ctx) => {
         // Zeilen beim Speichern lesen: sie wandern, wenn darueber getippt wird.
-        const place = (): BlockLocation => {
+        const place = async (): Promise<BlockLocation> => {
           const info = this.deps.sectionInfo?.();
           if (!info) throw new NotSaved(t("reason.noBlock"));
           if (!this.anchor.held()) throw new NotSaved(t("handles.ambiguous"));
-          return { path, lineStart: info.lineStart, lineEnd: info.lineEnd, fence: "shapes", seen: info.text };
+          // Aus einer Einbettung zählen die Zeilen im Ausschnitt.
+          const at = await placeSection(ports, path, info);
+          if (at === null) throw new NotSaved(t("handles.ambiguous"));
+          return { path, ...at, fence: "shapes" };
         };
         // Obsidians `source` traegt u. U. ein Zeilenende, das der Rumpf in der Notiz nicht hat (wie ModelBlock.save).
         const trim = (text: string): string => text.replace(/\r?\n$/, "");
         if (this.deps.snapshotBeforeWrite) {
           const note = ports.editorFor(path)?.getValue() ?? (await ports.vault.read(path));
           // Erst fragen, ob geschrieben wuerde: jede Ablehnung danach liesse einen Schnappschuss ohne Schreiben liegen.
-          const verdict = checkBlockWrite(note, place(), trim(base), trim(next));
+          const verdict = checkBlockWrite(note, await place(), trim(base), trim(next));
           if (verdict !== "ok") throw new NotSaved(t(verdict === "ambiguous" ? "handles.ambiguous" : "handles.conflict"));
           // Eine Notiz, die nicht UTF-8 ist, lehnt der Schreiber ab; hier schon, sonst bliebe ein Stand mit Ersatzzeichen liegen.
           if (note.includes("\uFFFD") && (await ports.isUtf8?.(path)) === false) throw new NotSaved(noteNotUtf8Text(path));
@@ -166,10 +175,11 @@ export class GltfBlock extends MarkdownRenderChild {
           if (!ctx.stillCurrent()) throw new NotSaved(t("handles.conflict"));
         }
         try {
-          await writeBlockBody(ports, place(), trim(base), trim(next));
+          await writeBlockBody(ports, await place(), trim(base), trim(next), CONFIRMED);
         } catch (error) {
           if (error instanceof BlockAmbiguousError) throw new NotSaved(t("handles.ambiguous"));
           if (error instanceof BlockChangedError) throw new NotSaved(t("handles.conflict"));
+          if (error instanceof NoteNotSavedError) throw new NotSaved(error.message);
           throw error;
         }
         // Vor `leave`, das die Seitenleiste und das Auftrags-Fenster neu zeichnet: Steht das Element jetzt an einem gleichen Block, gilt es nicht mehr als das aktive Modell.
@@ -198,6 +208,8 @@ export class GltfBlock extends MarkdownRenderChild {
       return;
     }
     const buttons: ActionButton[] = [];
+    const saved = this.controller.savedView;
+    if (saved) buttons.push({ icon: "undo-2", label: t("act.restoreView"), run: () => saved.restore() });
     if (this.deps.openInPanel) {
       buttons.push({
         icon: "sparkles",

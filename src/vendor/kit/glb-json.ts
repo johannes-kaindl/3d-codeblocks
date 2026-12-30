@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/pure/glb-json.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/pure/glb-json.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der JSON-Chunk eines GLB-Containers (glTF 2.0, eine Datei): lesen und auf seine Kodierung prüfen, ohne three.
 // Aufbau: 12 Byte Kopf (magic "glTF", Version, Länge), dann Chunks mit je 8 Byte Kopf (Länge, Art); der erste Chunk ist JSON. Alles little-endian.
 // Herkunft: three-d-codeblocks (`core/gltf-inspect`, `core/gltf-patch`), Welle 50.

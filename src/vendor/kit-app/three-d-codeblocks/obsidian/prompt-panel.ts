@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/three-d-codeblocks/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/three-d-codeblocks/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Prompt-Panel (Spec Modell per Prompt § 6). Seit K9 Etappe 3 (Welle 36) eine dünne Ansicht über dem Kit-Rahmen `buildPromptPanel`:
 // der Rahmen zeichnet die acht Stationen (Ziel, Modellzeile, Auftrag, Lauf, Ergebnis, Runden, Übernehmen, Schließen), der Halter
 // (`createPromptPanelHost`, in `main.ts` gebaut) hält Lauf, Sitzung und Entwurf über das Schließen hinaus. Hier steht nur, was `shapes` ist:
@@ -6,6 +6,7 @@
 // Der Ablauf des Laufs stammt aus `runBody` der früheren Ansicht (Herkunft lingotuner/src/obsidian/view.ts, 2026-10-03); Eigenzustand,
 // Handvergleich (`controller !== ctrl`), Hub mit dem Tab „Versionen“ und das Zeichnen sind ins Kit gewandert.
 import { ItemView, type App, type MarkdownView, type WorkspaceLeaf } from "obsidian";
+import { letModEnterThrough } from "../../../kit-obsidian/mod-enter";
 import { PANEL_TEXTS } from "../ui-texts";
 import { getLang } from "../strings";
 import { buildGltfMessages, gltfEntries, gltfInventory, isGltfTarget, readEditsAnswer } from "../core/gltf-prompt";
@@ -308,6 +309,7 @@ export class PromptPanelView extends ItemView {
   }
 
   async onOpen(): Promise<void> {
+    letModEnterThrough(this);
     this.panel?.destroy();
     this.panel = buildPromptPanel<ShapesRound, PanelState>(
       this.contentEl,

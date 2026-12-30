@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/three-d-codeblocks/core/active-viewport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/three-d-codeblocks/core/active-viewport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Welcher Viewport wird gerade bedient? Pure — kein obsidian, kein three.
 //
 // Eine Notiz kann mehrere Modelle zeigen (fuenf Etagen). Aktiv ist der zuletzt
@@ -15,6 +15,8 @@ export interface ViewportController {
   getView(): ViewSpec | null;
   /** Kamera setzen; `null` = automatisch einpassen. */
   applyView(spec: ViewSpec | null): void;
+  /** Nur Wege mit `view:`-Zeile: die dort gespeicherte Ansicht (auch eine Datei-Kamera) wieder einstellen. Fehlt es, zeigt keine Leiste den Knopf. */
+  savedView?: { exists(): boolean; restore(): void };
   /** Gibt es einen Codeblock, in den geschrieben werden kann? */
   canSave(): boolean;
   /** In den Block schreiben; `null` entfernt den Key. */

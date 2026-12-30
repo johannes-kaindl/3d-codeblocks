@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/three-d-codeblocks/obsidian/block-child.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/three-d-codeblocks/obsidian/block-child.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der ` ```3d file: `-Codeblock als MarkdownRenderChild — jetzt ein duenner Adapter
 // um `ViewerHost`. Der Block kuemmert sich nur um: Config parsen, Datei aufloesen,
 // `modify`-Abo, Sichtbarkeits-Observer. Alles Byte→Viewport→Poster→Fehler liegt im Host.
@@ -20,7 +20,8 @@ import type { EditUiModel } from "../core/edit-session";
 import type { ViewSpec } from "../core/view-spec";
 import { toViewModel } from "../core/view-model";
 import type { SceneColors } from "../viewer/scene";
-import { BlockAmbiguousError, BlockAnchor, BlockChangedError, writeBlockBody, type WritePorts } from "../../../kit/block-writer";
+import { BlockAmbiguousError, BlockAnchor, BlockChangedError, writeBlockBody, type WritePorts, placeSection } from "../../../kit/block-writer";
+import { CONFIRMED, NoteNotSavedError } from "../../../kit-obsidian/edit-note";
 import { EditCoordinator, type EditIo } from "./edit-mode";
 import { readModel, resolveModelPath } from "./file-source";
 import { buildBox, renderHint, renderMessage, syncBadge, type BoxParts } from "./render-box";
@@ -195,6 +196,11 @@ export class ModelBlock extends MarkdownRenderChild implements ViewportControlle
     return this.host?.snapshot() ?? null;
   }
 
+  savedView = {
+    exists: (): boolean => this.config?.view !== undefined,
+    restore: (): void => { this.host?.restoreSavedView(); },
+  };
+
   canSave(): boolean {
     return this.deps.sectionInfo() !== null;
   }
@@ -222,28 +228,27 @@ export class ModelBlock extends MarkdownRenderChild implements ViewportControlle
     // geschriebene Rumpf eine Leerzeile vor der schliessenden Fence bekommen.
     const body = stripTrailingNewline(this.source);
     const next = applyViewKey(body, spec);
-    if (next === body) {
-      // Ohne Feedback wirkt der Save-/Clear-Button hier tot — er tut ja etwas,
-      // nur ist das Ergebnis mit dem Ist-Zustand identisch.
-      new Notice(t("block.upToDate"));
-      return;
-    }
-
+    // Auch ein gleicher Block geht durch den Schreiber: Er ändert dann nichts, sichert aber nach, was beim letzten Klick nur im Editor ankam.
     try {
+      // Aus einer Einbettung zählen die Zeilen im Ausschnitt.
+      const place = await placeSection(this.deps.writePorts, this.sourcePath, info);
+      if (place === null) throw new BlockAmbiguousError();
       await writeBlockBody(
         this.deps.writePorts,
-        { path: this.sourcePath, lineStart: info.lineStart, lineEnd: info.lineEnd, fence: "3d", seen: info.text },
+        { path: this.sourcePath, ...place, fence: "3d" },
         body,
         next,
+        CONFIRMED,
       );
-      new Notice(spec === null ? t("block.viewCleared") : t("block.viewSaved"));
+      new Notice(t(next === body ? "block.upToDate" : spec === null ? "block.viewCleared" : "block.viewSaved"));
       // Das Element steht jetzt an einem gleichen Block: Die Seitenleiste wartet, bis jemand wieder ein Modell anfasst.
       if (!this.anchor.held()) this.deps.active.clearIf(this);
     } catch (error) {
       new Notice(
         error instanceof BlockAmbiguousError ? t("block.ambiguous")
           : error instanceof BlockChangedError ? t("handles.conflict")
-            : t("block.saveFailed", errorMessage(error)),
+            : error instanceof NoteNotSavedError ? error.message
+              : t("block.saveFailed", errorMessage(error)),
       );
     }
   }

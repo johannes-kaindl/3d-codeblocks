@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/three-d-codeblocks/texts-de.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/three-d-codeblocks/texts-de.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Deutsche Oberflächentexte (du-Form, „Übernehmen“ für Apply, Tresor für Vault wie die Obsidian-Oberfläche). Schlüssel und Platzhalter wie in `texts-en.ts`.
 export const DE: Record<string, string> = {
 
@@ -58,7 +58,7 @@ export const DE: Record<string, string> = {
   "review.before": "Vorher",
   "review.after": "Nachher",
   "review.failed": "Das hat nicht geklappt: {0}",
-  "panel.settingsFallback": "Öffne Einstellungen → Community-Plugins → 3D Codeblocks.",
+  "panel.settingsFallback": "Öffne Einstellungen → Externe Erweiterungen → 3D Codeblocks.",
   "panel.unavailable": "Das Prompt-Panel ist nicht verfügbar",
 
   // ── Übernehmen (Kit panel-accept) ──
@@ -145,6 +145,7 @@ export const DE: Record<string, string> = {
   "act.saveView": "Ansicht speichern",
   "act.clearView": "Ansicht löschen",
   "act.fit": "Kamera auf das Modell einpassen",
+  "act.restoreView": "Zurück zur gespeicherten Ansicht",
   "shader.label": "Shader",
   "shader.preview": "Bild",
   "shader.empty": "Dieser Shader ist leer. Schreib eine Funktion mainImage(out vec4, in vec2).",
@@ -184,9 +185,11 @@ export const DE: Record<string, string> = {
   "act.moveToFile": "In eine .shapes-Datei verschieben",
   "ctrl.empty": "Klicke ein 3D-Modell an, um es hier zu steuern.",
   "ctrl.fit": "Einpassen",
+  "ctrl.restore": "Gespeicherte Ansicht",
   "ctrl.selectPart": "Klicke ein Teil des Modells an, um es auszuwählen.",
   "ctrl.viewTitle": "3D-Ansicht",
   "reason.noBlock": "Die Ansicht lässt sich nur in einem `3d`-Codeblock speichern",
+  "reason.noSavedView": "Für dieses Modell ist keine Ansicht gespeichert",
   "reason.modelLoading": "Das Modell lädt noch",
   "badge.label": "Nicht angewendete Änderungen",
   "badge.title": "Gespeicherte Änderungen liegen in {0}. Diese Ansicht zeigt das Original — öffne den Bearbeitungsmodus, um sie zu sehen.",

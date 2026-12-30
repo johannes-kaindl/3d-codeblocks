@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/three-d-codeblocks/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/three-d-codeblocks/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import {
   MarkdownView,
   Notice,
@@ -72,6 +72,7 @@ import { cliState, shapesCliActions } from "./cli";
 import { createShapesHistory } from "./history";
 import { findFloorplanSource, floorplanFile, floorplanToModel } from "./floorplan";
 import { registerCliActions } from "../../../kit-obsidian/cli-actions";
+import { anchorTarget } from "../../../kit-obsidian/panel-accept";
 
 /** Was die App am Plugin-Objekt sichtbar macht: der Einstellungs-Tab, die Tests und der GUI-Smoke des Plugins greifen darüber zu (Naht statt `extends Plugin`). */
 export interface ThreeDCodeblocksSeam {
@@ -206,7 +207,7 @@ export class ThreeDCodeblocksApp {
     this.llmVision = connect("vision");
     this.images = createPromptImages({ caller: "3d-codeblocks", sketchHost: kitSketchHost() });
 
-    this.history = createShapesHistory({ app: this.app, pluginId: this.plugin.manifest.id, folder: () => this.settings.historyFolder, keep: () => this.settings.historyKeep });
+    this.history = createShapesHistory({ app: this.app, pluginId: this.plugin.manifest.id, folder: () => this.settings.historyFolder, keep: () => this.settings.historyKeep, readTarget: (target) => readShapesTarget(this.acceptEnv(), target) });
     this.promptHost = createPromptPanelHost<PanelState>({
       plugin: this.plugin,
       name: PANEL_TEXTS.title,
@@ -402,7 +403,9 @@ export class ThreeDCodeblocksApp {
       this.track(view);
       return view;
     });
-    this.plugin.registerExtensions([...MODEL_FILE_EXTENSIONS], VIEW_TYPE_3D);
+    claimExtensions(this.plugin, [...MODEL_FILE_EXTENSIONS], VIEW_TYPE_3D, (extension, error) => {
+      console.warn(`[three-d-codeblocks] .${extension} files unavailable:`, error);
+    });
     // `.shapes` bekommt die eigene Dateiansicht (Text + Modell), nicht die ModelFileView.
     this.plugin.registerView(VIEW_TYPE_SHAPES, (leaf: WorkspaceLeaf) => {
       const view = new ShapesFileView(leaf, {
@@ -453,13 +456,13 @@ export class ThreeDCodeblocksApp {
           thinking: {
             family: () => this.llm.source().family,
             backend: () => this.llm.source().backend,
-            current: () => thinkingFor(this.settings.request, "structured"),
+            current: () => thinkingFor(this.settings.request, "structured", this.llm.thinkingContext()),
             onLevel: () => onLevelFor(this.settings.request, "structured"),
             // Das Panel baut die Modellzeile des Kit (`inModelBar`), die eine Stufenwahl selbst zeigt; der Schalter `levelPickerInChat` wirkt hier nie und steht auch nicht in den Einstellungen.
             levelPicker: () => false,
             // Dieselbe Schreibregel wie die Einstellungen (Kit `withThinkingLevel`): die Stufe wird auch als Ein-Stufe gemerkt.
             setLevel: async (level: ThinkingLevel) => {
-              this.settings.request = withThinkingLevel(this.settings.request, "structured", level);
+              this.settings.request = withThinkingLevel(this.settings.request, "structured", level, this.llm.thinkingContext());
               await this.saveSettings();
               this.refreshPromptPanels();
             },
@@ -503,9 +506,11 @@ export class ThreeDCodeblocksApp {
       this.active.subscribe((controller) => {
         // Ohne Controller (nichts bedient) bleibt das Ziel, wie es ist: ein frisches Panel hat ohnehin „neu“.
         if (!controller) return;
-        const target: PanelTarget = controller.shapesTarget?.() ?? { kind: "other", label: controller.label() };
+        const other: PanelTarget = { kind: "other", label: controller.label() };
+        const target: PanelTarget = controller.shapesTarget?.() ?? other;
         // Direkt an den Halter, auch wenn die Ansicht zu ist (K9 Review Focus 4): beim Öffnen steht das Ziel, oder „festgehalten“, wenn Runden offen sind.
-        this.promptHost.offer(target);
+        if (target.kind !== "block") this.promptHost.offer(target);
+        else void anchorTarget(obsidianWritePorts(this.app), target).then((placed) => { if (this.active.get() === controller) this.promptHost.offer(placed ?? other); });
       }),
     );
 
@@ -737,6 +742,14 @@ export class ThreeDCodeblocksApp {
   /** Das Prompt-Panel in der rechten Leiste öffnen (oder zeigen) und ihm das Ziel geben. Ist die View nicht registriert, meldet eine Notice das, statt ein leeres Blatt anzulegen.
    *  `target` fehlt, wenn nur das Fenster geöffnet wird (Klick auf den Eintrag der Statusleiste): dann bleibt das Ziel des Halters, wie es ist. */
   async openPromptPanel(target?: PanelTarget): Promise<void> {
+    if (target?.kind === "block") {
+      const placed = await anchorTarget(obsidianWritePorts(this.app), target);
+      if (placed === null) {
+        new Notice(t("block.ambiguous"));
+        return;
+      }
+      target = placed;
+    }
     const workspace = this.app.workspace;
     const unavailable = () => new Notice(PANEL_TEXTS.unavailable);
     // Intern, aber lesbar: ohne registrierten Typ legt setViewState ein leeres Blatt an, statt zu werfen.

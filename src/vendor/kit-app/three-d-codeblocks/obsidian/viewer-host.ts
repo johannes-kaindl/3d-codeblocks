@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/three-d-codeblocks/obsidian/viewer-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/three-d-codeblocks/obsidian/viewer-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Gemeinsamer Render-Kern aller vier Wege (Codeblock, gltf-Block, Embed, FileView).
 //
 // Aus einer Byte-Quelle + Format wird in `stage` ein Viewport — mit Fehlerbehandlung,
@@ -148,6 +148,8 @@ export class ViewerHost {
   private viewport: ViewportLike | null = null;
   private posterUrl: string | null = null;
   private source: RenderSource | null = null;
+  /** Was der letzte geladene Viewport mitbekam: Quelle (samt `view`) und Kameras der Datei. */
+  private loaded: { source: RenderSource; cameras: readonly FileCameraInfo[] } | null = null;
   private disposed = false;
   /** Laufnummer je `render`: ein späteres Ende eines früheren Laufs ändert nichts mehr. */
   private run = 0;
@@ -260,6 +262,11 @@ export class ViewerHost {
     this.viewport?.setView(spec);
   }
 
+  /** Stellt die Ansicht wieder ein, mit der die Quelle geladen wurde; ohne eine solche oder ohne lebenden Viewport passiert nichts. */
+  restoreSavedView(): void {
+    if (this.viewport && this.loaded?.source.view !== undefined) applyView(this.viewport, this.loaded.source, this.loaded.cameras);
+  }
+
   /** Im Edit-Modus: Poster-Degradierung aussetzen (LRU-Eviction UND on-click-Erststart). */
   pin(on: boolean): void {
     this.pinned = on;
@@ -327,6 +334,7 @@ export class ViewerHost {
       }
       viewport.setModel(model.object, model.animations);
       cameraNotes = applyView(viewport, source, model.cameras);
+      this.loaded = { source, cameras: model.cameras };
     } catch (error) {
       if (run !== this.run) return;
       this.releaseViewport();

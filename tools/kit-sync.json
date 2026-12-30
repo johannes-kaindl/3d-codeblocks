@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.171.1"
+      "ref": "0.173.0"
     },
     "code-kit": {
-      "ref": "0.148.2"
+      "ref": "0.152.0"
     }
   },
   "targets": [
@@ -112,7 +112,9 @@
         "visible-line",
         "placeholder",
         "read-value",
-        "quiet-text"
+        "quiet-text",
+        "kept-lines",
+        "model-profiles"
       ]
     },
     {
@@ -181,7 +183,9 @@
         "typing-stand",
         "editor-write",
         "quiet-code",
-        "quiet-marks"
+        "quiet-marks",
+        "quiet-note",
+        "quiet-places"
       ],
       "rewrite": [
         [
@@ -315,7 +319,11 @@
         "plugin-dir",
         "read-utf8",
         "settings-file-notices",
-        "short-name"
+        "short-name",
+        "foreign-note",
+        "key-servers",
+        "mod-enter",
+        "write-in-view"
       ],
       "rewrite": [
         [

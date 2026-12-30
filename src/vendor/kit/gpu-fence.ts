@@ -1,4 +1,4 @@
-// vendored from code-kit@0.148.2, src/ts/web/gpu-fence.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.152.0, src/ts/web/gpu-fence.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** GPU time of one frame via `fenceSync`, without stalling the main thread (status polled by timer, timeout 0). Origin:
  *  obsidian-kit `apps/three-d-codeblocks/viewer/gpu-fence.ts`, moved in Welle 50. */
 

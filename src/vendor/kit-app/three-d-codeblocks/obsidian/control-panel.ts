@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/three-d-codeblocks/obsidian/control-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/three-d-codeblocks/obsidian/control-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Bedienung des aktiven Viewports in der rechten Leiste.
 //
 // Die Ansichts-Entscheidungen stecken in `panelModel` (pur, testbar); diese Klasse
@@ -114,6 +114,15 @@ export class ControlPanelView extends ItemView {
     const fit = actions.createEl("button", { text: t("ctrl.fit") });
     fit.addEventListener("click", () => controller.applyView(null));
     setIcon(fit.createSpan({ cls: "tdcb-icon" }), "maximize");
+
+    const saved = controller.savedView;
+    if (saved) {
+      const restore = actions.createEl("button", { text: t("ctrl.restore") });
+      restore.disabled = !saved.exists() || controller.getView() === null;
+      restore.title = !saved.exists() ? t("reason.noSavedView") : controller.getView() === null ? t("reason.modelLoading") : t("act.restoreView");
+      restore.addEventListener("click", () => saved.restore());
+      setIcon(restore.createSpan({ cls: "tdcb-icon" }), "undo-2");
+    }
 
     const edit = controller.editPanel?.();
     if (edit) drawEditSection(root, edit);

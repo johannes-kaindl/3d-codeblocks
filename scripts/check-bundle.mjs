@@ -6,7 +6,9 @@ import { readFileSync, statSync } from "node:fs";
 // svg-guard und safe-markdown) und der CLI-Anbindung, keine neue Dependency; der nächste Kit-Bump wäre sonst rot.
 // 2026-12-24 von 1300 auf 1560 angehoben (gewollt, Welle 50): 1476 KB, davon three 680 KB und Kit samt App rund 795 KB
 // (Prompt-Fenster mit Verlauf und Bildern, Skizze, Review je Teil, glTF per Prompt, Anfasser, Shader); keine neue Dependency.
-const LIMIT_KB = 1560;
+// 2026-12-30 von 1560 auf 1700 angehoben (gewollt, Welle 50): 1621 KB, gewachsen mit Kit 0.173.0 (quiet-code, redact, Meldungen zur
+// Einstellungsdatei, Schreibwege), three und die übrigen Abhängigkeiten unverändert.
+const LIMIT_KB = 1700;
 const sizeKb = statSync("main.js").size / 1024;
 
 if (sizeKb > LIMIT_KB) {

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/three-d-codeblocks/core/settings-types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/three-d-codeblocks/core/settings-types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Settings-Typ, Defaults und der validierende Merge. Pure.
 //
 // `validateSettings` prueft jedes Feld einzeln statt `{...DEFAULTS, ...loaded}` —
@@ -84,7 +84,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   acceptAs: "block",
   showStatusBar: true,
   historyFolder: "",
-  historyKeep: 0,
+  historyKeep: 50,
 };
 
 export const MAX_CONTEXTS_LIMIT = 12;
@@ -126,7 +126,7 @@ const SETTINGS_SCHEMA: SettingsSchema<PluginSettings> = {
   maxContexts: clampContexts,
   // Ein gespeichertes "ask" (früher: Dialog bei jedem Übernehmen) gilt als Standard dieses Plugins; es wird ohne Meldung angenommen.
   // Wie `clampPromptHistoryKeep` des Kits (dort mit `obsidian` verbunden, `core/` bleibt frei davon): 0 bis 500, alles andere ist aus.
-  historyKeep: (raw, fallback) => (typeof raw === "number" && Number.isFinite(raw) ? Math.min(500, Math.max(0, Math.floor(raw))) : fallback),
+  historyKeep: (raw, fallback) => (raw === undefined ? fallback : typeof raw === "number" && Number.isFinite(raw) ? Math.min(500, Math.max(0, Math.floor(raw))) : 0),
   acceptAs: (raw, fallback) => (raw === "file" ? "file" : raw === "block" || raw === "ask" ? "block" : fallback),
 };
 

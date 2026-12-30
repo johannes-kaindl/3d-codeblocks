@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/obsidian/sketch-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/obsidian/sketch-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** sketch-modal — der Wirt der Zeichenfläche: `openSketch(app, opts)` öffnet ein bildschirmfüllendes `Modal` mit der Leiste OBEN (Spec § 4.4; der Wirt ist nach der iPad-Messung vom 2026-12-10 das Modal, nicht der
  *  Tab: „gleich gut“) und der Fläche aus `sketch-surface`. Es erfüllt den Typ `OpenSketch` aus `sketch-types`; `requestSketch` ruft es als Rückfall (`host.openSketch`).
  *
@@ -17,7 +17,8 @@
  *  und der Aufrufer bekommt das Ergebnis trotzdem (`svg`, ohne `file`).
  *
  *  **Verwerfen** fragt über das Confirm-Modal des Kits. Dann: eine vorhandene Datei bekommt ihren Ausgangsstand zurück (nur wenn zwischengespeichert wurde); eine neue Datei geht in den Papierkorb
- *  (`app.fileManager.trashFile`) und `onDiscarded(file)` meldet es, damit der Wirt den Link entfernt; Rückgabe `null`. **Weiterzeichnen:** die vorhandene Datei (`save.file`) wird mit `readSketchSvg` gelesen;
+ *  (`app.fileManager.trashFile`), vorher entfernt der Wirt in `beforeDiscard(file)` den Link; liefert er `false`, bleibt die Datei, damit kein Link ins Leere zeigt. Rückgabe `null`; blieb die Datei trotz Zustimmung
+ *  liegen, nennt `openSketchOutcome` sie als `untrashed`. **Weiterzeichnen:** die vorhandene Datei (`save.file`) wird mit `readSketchSvg` gelesen;
  *  ist sie keine Skizze von DrawPad oder seither verändert (`foreign`, `checksum-mismatch`, …), wird NICHT darauf weitergezeichnet: `openSketchOutcome` meldet `{ kind: "foreign", … }` als Wert (der Wirt bietet
  *  „Als Vorlage“ an), `openSketch` ruft `onForeignFile` und gibt `null` zurück; die Datei bleibt unberührt. **`signal`:** Abbruch schließt ohne weitere Änderungen zu speichern, Ergebnis `null`; was bis dahin
  *  zwischengespeichert wurde, bleibt.
@@ -84,8 +85,8 @@ export interface OpenSketchModalOptions extends OpenSketchOptions {
   autosaveMs?: number;
   /** Eine neue Skizzendatei wurde angelegt: der Wirt setzt den Link ein. */
   onCreated?: (file: TFile) => void;
-  /** Die neue Datei wurde verworfen und in den Papierkorb gelegt: der Wirt entfernt den Link wieder. */
-  onDiscarded?: (file: TFile) => void;
+  /** Die neue Datei soll in den Papierkorb: der Wirt entfernt vorher den Link. `false` (oder ein Wurf): Die Datei bleibt, und der Wirt sagt es. */
+  beforeDiscard?: (file: TFile) => boolean | Promise<boolean>;
   /** Die Datei `save.file` ist keine unveränderte Skizze von DrawPad; es wird nicht darauf gezeichnet. */
   onForeignFile?: (info: SketchForeignFile) => void;
   /** Rohdaten je fertigem Strich (nur Druck und Zählwerte, keine Koordinaten). */
@@ -103,7 +104,8 @@ export interface SketchForeignFile {
 
 export type SketchOutcome =
   | { kind: "done"; result: SketchResult }
-  | { kind: "cancelled" }
+  /** `untrashed`: die verworfene Skizze, wenn sie sich nicht in den Papierkorb legen ließ. */
+  | { kind: "cancelled"; untrashed?: TFile }
   | { kind: "foreign"; foreign: SketchForeignFile };
 
 const pad = (n: number): string => String(n).padStart(2, "0");
@@ -477,6 +479,26 @@ class SketchModal extends Modal {
     this.close();
   }
 
+  /** Legt die neue Datei in den Papierkorb, wenn der Wirt es nach dem Entfernen des Links erlaubt; `true`: Sie sollte hinein und liegt noch da. */
+  private async discardNew(file: TFile): Promise<boolean> {
+    // Nur unsere eigene, unveränderte Datei kommt in den Papierkorb (S8, Review R3): wurde sie seit dem letzten Zwischenspeichern anderswo geändert oder
+    // liegt unter dem Pfad inzwischen eine andere Datei, bleibt sie samt Link stehen, und ein Hinweis sagt es. `beforeDiscard` kann Sekunden dauern, deshalb danach noch einmal.
+    const ours = async (): Promise<boolean> => {
+      if (this.app.vault.getAbstractFileByPath(file.path) !== file) return false;
+      try { return (await this.app.vault.read(file)) === this.lastWritten; } catch { return false; }
+    };
+    const kept = (): false => { new Notice(this.strings.keptChangedElsewhere(file.path)); return false; };
+    if (!(await ours())) return kept();
+    if (this.opts.beforeDiscard !== undefined) {
+      let free = false;
+      try { free = await this.opts.beforeDiscard(file); } catch { /* der Wirt konnte den Link nicht entfernen: die Datei bleibt */ }
+      if (!free) return false;
+      if (!(await ours())) return kept();
+    }
+    // Lehnt der Papierkorb des Systems ab, liefert Obsidian `false` statt zu werfen (gelesen an 1.16.2; die Typen kennen es nicht).
+    try { return ((await this.app.fileManager.trashFile(file)) as unknown) === false; } catch { return this.app.vault.getAbstractFileByPath(file.path) === file; }
+  }
+
   private async finish(): Promise<void> {
     if (this.timer !== null) { this.clock.clearTimeout(this.timer); this.timer = null; }
     if (this.abortListener !== null) { this.opts.signal?.removeEventListener("abort", this.abortListener); this.abortListener = null; }
@@ -497,17 +519,8 @@ class SketchModal extends Modal {
       if (this.mode === "discard") {
         await this.saveChain.catch(() => false);
         if (this.created !== null) {
-          // Nur unsere eigene, unveränderte Datei kommt in den Papierkorb (S8, Review R3): wurde sie seit dem letzten Zwischenspeichern anderswo geändert oder
-          // liegt unter dem Pfad inzwischen eine andere Datei, bleibt sie samt Link stehen, und ein Hinweis sagt es.
-          const f = this.created;
-          let ours = this.app.vault.getAbstractFileByPath(f.path) === f;
-          if (ours) { try { ours = (await this.app.vault.read(f)) === this.lastWritten; } catch { ours = false; } }
-          if (ours) {
-            try { await this.app.fileManager.trashFile(f); } catch { /* die Datei bleibt, der Link wird trotzdem entfernt */ }
-            try { this.opts.onDiscarded?.(f); } catch { /* wie oben */ }
-          } else {
-            new Notice(this.strings.keptChangedElsewhere(f.path));
-          }
+          const untrashed = await this.discardNew(this.created);
+          if (untrashed) { this.resolve({ kind: "cancelled", untrashed: this.created }); return; }
         } else if (this.file !== null && this.original !== null && this.touched) {
           // Den Ausgangsstand nur zurückschreiben, wenn die Datei noch unsere ist und unseren letzten Stand trägt; eine inzwischen fremde Fassung bleibt, wie sie ist (D2).
           const mine = this.file;

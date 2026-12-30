@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/three-d-codeblocks/texts-en.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/three-d-codeblocks/texts-en.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Englische Oberflächentexte (kanonisch, universeller Fallback). Schlüssel `bereich.name`; `{0}`, `{1}` … sind Platzhalter der Engine (code-kit `i18n`).
 // Die deutsche Fassung steht in `texts-de.ts`; tests/i18n.test.ts verlangt dieselben Schlüssel und Platzhalter.
 export const EN: Record<string, string> = {
@@ -146,6 +146,7 @@ export const EN: Record<string, string> = {
   "act.saveView": "Save view",
   "act.clearView": "Clear view",
   "act.fit": "Fit camera to model",
+  "act.restoreView": "Back to saved view",
   "shader.label": "Shader",
   "shader.preview": "Image",
   "shader.empty": "This shader is empty. Write a mainImage(out vec4, in vec2) function.",
@@ -185,9 +186,11 @@ export const EN: Record<string, string> = {
   "act.moveToFile": "Move into a .shapes file",
   "ctrl.empty": "Click a 3D model to control it here.",
   "ctrl.fit": "Fit",
+  "ctrl.restore": "Saved view",
   "ctrl.selectPart": "Click a part of the model to select it.",
   "ctrl.viewTitle": "3D view",
   "reason.noBlock": "The view can only be saved in a `3d` code block",
+  "reason.noSavedView": "No view is saved for this model",
   "reason.modelLoading": "The model is still loading",
   "badge.label": "Unapplied edits",
   "badge.title": "Saved edits exist in {0}. This view shows the original — open edit mode to see them.",
