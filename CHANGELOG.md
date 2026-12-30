@@ -10,11 +10,14 @@ All notable changes to this project are documented here. The format follows [Kee
 - “Model for runs with an image” in the connection settings: a run with an image or a sketch can use a model that reads images while the panel keeps its text model.
 - The prompt panel names the model that answered each round, and the request history shows it next to the date.
 - For changes to a glTF model by prompt, the panel says how well the chosen model did in the test.
+- A button next to Fit, in the note and in the sidebar, turns a glTF or GLB model back to the saved view of its code block. Without a saved view it is greyed out and says so.
 
 ### Changed
 
 - If `data.json` is there but cannot be read (damaged or half synced), the plugin does not start. Until now it started with default settings. The file stays as it is. A notice names it and offers “Start over with default settings”, which keeps the damaged file under another name. As soon as a readable version arrives, for example from Obsidian Sync, the plugin starts by itself.
 - For a glTF model, “Versions of this file” lists the versions of the edited copy (`name.edit.gltf` or `.glb`). The second button above it is gone.
+- “New” in the prompt panel no longer asks first when the request history can keep every round: the rounds are saved, then the panel is emptied. It still asks when the history is off, keeps fewer entries than the session has rounds, or saving fails.
+- If the LLM Endpoint Manager has a profile for the model, its values are used for what you have not set in the plugin.
 
 ### Fixed
 
@@ -31,6 +34,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - A model server that accepts the connection but never answers no longer holds up the first request for minutes.
 - If a settings change cannot be saved, for example on a full disk, a notice says so. Until now it was lost without a message when Obsidian closed.
 - Command line: a control character in an answer can no longer clear the terminal or cover earlier lines.
+- A model file extension that another plugin has already claimed no longer stops the plugin from loading.
+- A saved view is reported as saved only once the note is saved. When a model moves between a code block and a file, the file stays as long as the note is not saved or still points to it.
+- A code block that you change through an embedded note is written at its place in that note. If the embedded part appears there more than once, nothing is written.
 
 ## [0.23.0] — 2026-12-25
 
