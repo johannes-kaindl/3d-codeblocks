@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.24.0] — 2026-12-30
+
 ### Added
 
 - “Edit in prompt panel” in the toolbar of a `3d` code block with a glTF or GLB file, as in the file view.
