@@ -8274,15 +8274,18 @@ async function sectionW50Modell(cdp: Cdp, model: string): Promise<void> {
   }
 }
 
-// --- H1–H5. Heben auf obsidian-kit 0.173.0: „Back to saved view“ und „New“ mit Verlauf --------------------------------
+// --- H1–H7. Heben auf obsidian-kit 0.173.0: „Back to saved view“, „New“ mit Verlauf, frühere Ergebnisse --------------------------------
 // Beides kommt mit der neuen Fassung der App. An einer älteren fehlt der Knopf (H1–H3 rot) und „New“ fragt bei offenen Runden immer (H4, H5 rot).
-const H_IDS = ["H1", "H2", "H3", "H4", "H5"] as const;
+// H6 und H7 messen, wie ein früheres Ergebnis aus dem Verlauf auf ein bestehendes Modell wirkt: an der Datei und am Stand des Fensters.
+const H_IDS = ["H1", "H2", "H3", "H4", "H5", "H6", "H7"] as const;
 const H_TITEL: Record<(typeof H_IDS)[number], string> = {
   H1: "Leiste am Block ohne `view:`: „Back to saved view“ steht da, ist gesperrt und nennt den Grund",
   H2: "Leiste am Block mit `view:`: nach dem Drehen führt „Back to saved view“ auf die gespeicherte Ansicht zurück",
   H3: "Seitenleiste: „Saved view“ neben „Fit“, ohne `view:` gesperrt, mit `view:` führt es nach dem Drehen zurück",
   H4: "„New“ fragt nicht, wenn der Verlauf alle Runden hält (Gegenprobe: hält er weniger, fragt es und „Keep“ behält die Runden)",
   H5: "Nach „New“ stehen beide Runden im Verlauf, auch ein vorher gelöschter Eintrag",
+  H6: "Früheres Ergebnis auf ein `.shapes`-Modell: „Apply“ schreibt auf dem gelesenen Stand; hat sich die Datei seither geändert, bleibt sie, wie sie ist",
+  H7: "Früheres `shapes`-Ergebnis bei einem glTF-Ziel: das Fenster nimmt keine Runde auf, die Datei bleibt gleich",
 };
 const H_NOTE_OHNE = "_tdcb-gui-smoke-heben-ohne.md";
 const H_NOTE_MIT = "_tdcb-gui-smoke-heben-mit.md";
@@ -8290,6 +8293,12 @@ const H_NOTE_MIT = "_tdcb-gui-smoke-heben-mit.md";
 const H_HISTORY = "_tdcb-smoke-history";
 /** Die gespeicherte Ansicht der Probe: weit weg vom Einpassen (auch im Abstand), damit „zurück“ nicht mit „Fit“ verwechselbar ist. */
 const H_VIEW = "view: 70,40,1.4";
+const H_SHAPES = "_tdcb-gui-smoke-heben.shapes";
+const H_STAND = "title: Stand\nbox Marke size 0.3 0.3 0.3 at 0 0.15 0\n";
+const H_SPAETER = `${H_STAND}box Nachtrag size 0.2 0.2 0.2 at 0.5 0.1 0\n`;
+const H_GLTF = "_tdcb-gui-smoke-heben.gltf";
+const H_GLTF_EDIT = "_tdcb-gui-smoke-heben.edit.gltf";
+const H_GLTF_TEXT = JSON.stringify({ asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ name: "Marke" }] });
 
 async function sectionW50Heben(cdp: Cdp, model: string): Promise<void> {
   const done = new Set<string>();
@@ -8398,11 +8407,11 @@ async function sectionW50Heben(cdp: Cdp, model: string): Promise<void> {
     // --- H4/H5. „New“ und der Verlauf --------------------------------------------
     await w50Leer(cdp);
     if (await cdp.evaluate<boolean>(`return app.plugins.plugins["llm-endpoint-manager"] !== undefined;`)) {
-      for (const id of ["H4", "H5"] as const) nothing(id, "das Plugin llm-endpoint-manager ist im Vault aktiv — der Ersatz-Endpunkt wäre wirkungslos");
+      for (const id of ["H4", "H5", "H6", "H7"] as const) nothing(id, "das Plugin llm-endpoint-manager ist im Vault aktiv — der Ersatz-Endpunkt wäre wirkungslos");
       return;
     }
     const answers = loadPpAnswers();
-    if (!answers.ok) { for (const id of ["H4", "H5"] as const) nothing(id, answers.reason); return; }
+    if (!answers.ok) { for (const id of ["H4", "H5", "H6", "H7"] as const) nothing(id, answers.reason); return; }
     const sub = await startSubstitute(answers);
     ppSubstitute = sub;
     await cdp.evaluate(`
@@ -8471,6 +8480,85 @@ async function sectionW50Heben(cdp: Cdp, model: string): Promise<void> {
       `Aufbewahrung 1: ${zuKlein.gefragt ? `Rückfrage „${zuKlein.gefragt}“` : "KEINE Rückfrage"}, Runden danach ${zuKlein.runden} (soll 2) · Aufbewahrung 50: ${voll.gefragt ? `Rückfrage „${voll.gefragt}“ (soll keine)` : "keine Rückfrage"}, Runden danach ${voll.runden} (soll 0)`);
     rec("H5", voll.runden === 0 && vorher.length === 0 && beide(danach),
       `Einträge vor „New“: ${vorher.length} (gelöscht) · danach: ${JSON.stringify(danach)} · Runden im Fenster ${voll.runden}`);
+
+    // --- H6/H7. Ein früheres Ergebnis aus dem Verlauf --------------------------
+    // Ein eigener, einziger Eintrag: die erste Zeile des Dialogs ist dann eindeutig.
+    await cdp.evaluate(`${PP_CLOSE_DISCARDING} for (const f of (await app.vault.adapter.list(${JSON.stringify(H_HISTORY)})).files) await app.vault.adapter.remove(f); return true;`);
+    let erzeugt = await ppOpenFresh(cdp);
+    if (erzeugt) {
+      await ppType(cdp, PP_CREATE_PROMPT);
+      await ppClick(cdp, ".okit-prompt-panel-send");
+      erzeugt = (await pollState<PpState>(cdp, PP_READ, (s) => s.phase === "ok" && s.rounds === 1, 40_000, 300)).reached;
+    }
+    const frueher = erzeugt
+      ? await pollUntil<string>(cdp, `
+          const files = (await app.vault.adapter.list(${JSON.stringify(H_HISTORY)})).files;
+          return files.length === 1 ? (JSON.parse(await app.vault.adapter.read(files[0])).payload?.text ?? null) : null;`, 8_000, 250)
+      : null;
+    if (typeof frueher !== "string") {
+      for (const id of ["H6", "H7"] as const) nothing(id, "kein einzelner Verlaufs-Eintrag mit Ergebnis herzustellen");
+      return;
+    }
+    for (const path of [H_SHAPES, H_GLTF, H_GLTF_EDIT]) createdNotes.add(path);
+    const schreibe = (path: string, text: string): Promise<unknown> => cdp.evaluate(`
+      const f = app.vault.getAbstractFileByPath(${JSON.stringify(path)});
+      if (f) await app.vault.modify(f, ${JSON.stringify(text)}); else await app.vault.create(${JSON.stringify(path)}, ${JSON.stringify(text)});
+      return true;`);
+    const lies = (path: string): Promise<string | null> => cdp.evaluate<string | null>(`
+      return (await app.vault.adapter.exists(${JSON.stringify(path)})) ? await app.vault.adapter.read(${JSON.stringify(path)}) : null;`);
+    /** Das Fenster auf die Datei stellen und den Eintrag über den Verlaufs-Dialog als Ausgangslage holen. `fehlt` nennt, wo der Weg abriss. */
+    const holeFrueheres = async (path: string): Promise<{ fehlt: string | null; runden: number; gesagt: string }> => {
+      const label = path.replace(/\.[^.]+$/, "");
+      const ab = (fehlt: string): { fehlt: string; runden: number; gesagt: string } => ({ fehlt, runden: -1, gesagt: "" });
+      await cdp.evaluate(`${PP_CLOSE_DISCARDING} const h = ${P}.promptHost; h.startNew(); h.setDraft(""); await new Promise((r) => setTimeout(r, 300));
+        await ${P}.openPromptPanel(${JSON.stringify({ kind: "file", path, label })}); return true;`);
+      if (!(await ppWaitPanelInside(cdp)) || !(await ppWaitSettled(cdp))) return ab("das Fenster stand nicht");
+      const ziel = (await ppRead(cdp))?.target ?? "";
+      if (!ziel.includes(label)) return ab(`Ziel „${ziel}“ statt ${label}`);
+      await clearNotices(cdp);
+      if (!(await ppClick(cdp, ".okit-prompt-history"))) return ab("kein Verlauf-Knopf");
+      const geklickt = await pollUntil<boolean>(cdp, `const b = ${ppAll(".okit-chat-archive-use-result")}[0]; if (!b) return null; b.click(); return true;`, 8_000, 200);
+      if (geklickt !== true) {
+        await schliesseDialog(cdp, { fristMs: 3000 });
+        return ab("der Dialog bot „Ergebnis als Ausgangslage“ nicht an");
+      }
+      await sleepMs(1500);
+      return { fehlt: null, runden: (await ppRead(cdp))?.rounds ?? -1, gesagt: await notices(cdp) };
+    };
+
+    // H6. Erst die Kontrolle am unveränderten Modell (es wird geschrieben), dann dieselbe Folge mit einer Änderung vor „Apply“.
+    await schreibe(H_SHAPES, H_STAND);
+    const gleich = await holeFrueheres(H_SHAPES);
+    if (gleich.fehlt !== null || gleich.runden !== 1) nothing("H6", gleich.fehlt ?? `keine Runde aus dem Verlauf (Runden ${gleich.runden}, gesagt „${gleich.gesagt}“)`);
+    else {
+      await ppClick(cdp, ".okit-prompt-panel-accept");
+      const geschrieben = await pollState<{ disk: string }>(cdp, `return { disk: await app.vault.adapter.read(${JSON.stringify(H_SHAPES)}) };`, (x) => x.disk !== H_STAND, 12_000, 300);
+      const kontrolle = nonBlank(geschrieben.state?.disk ?? "").join("\n") === nonBlank(frueher).join("\n");
+      await sleepMs(1500);
+      await schreibe(H_SHAPES, H_STAND);
+      const danach6 = await holeFrueheres(H_SHAPES);
+      if (danach6.fehlt !== null || danach6.runden !== 1) nothing("H6", danach6.fehlt ?? `im zweiten Durchgang keine Runde (Runden ${danach6.runden})`);
+      else {
+        await schreibe(H_SHAPES, H_SPAETER);
+        await ppClick(cdp, ".okit-prompt-panel-accept");
+        await sleepMs(4000);
+        const disk = await lies(H_SHAPES);
+        rec("H6", kontrolle && disk === H_SPAETER,
+          `Kontrolle (Datei unverändert seit dem Holen): ${kontrolle ? "Ergebnis geschrieben" : `NICHT wie erwartet ${JSON.stringify(geschrieben.state?.disk)}`} · mit Änderung vor „Apply“: Datei ${disk === H_SPAETER ? "unverändert" : `GEÄNDERT ${JSON.stringify(disk)}`} · Status „${(await ppRead(cdp))?.status ?? ""}“`);
+      }
+    }
+
+    // H7. glTF-Ziel.
+    await schreibe(H_GLTF, H_GLTF_TEXT);
+    const gltf = await holeFrueheres(H_GLTF);
+    if (gltf.fehlt !== null) nothing("H7", gltf.fehlt);
+    else {
+      const meldung = sprache("This entry has no result that can be used here.", "Dieser Eintrag hat kein Ergebnis, das hier verwendbar ist.");
+      const disk = await lies(H_GLTF);
+      const bearbeitet = await lies(H_GLTF_EDIT);
+      rec("H7", gltf.runden === 0 && gltf.gesagt.includes(meldung) && disk === H_GLTF_TEXT && bearbeitet === null,
+        `Runden im Fenster ${gltf.runden} (soll 0) · gesagt „${gltf.gesagt}“ · Datei ${disk === H_GLTF_TEXT ? "unverändert" : "GEÄNDERT"} · ${H_GLTF_EDIT} ${bearbeitet === null ? "nicht angelegt" : "ANGELEGT"}`);
+    }
   } finally {
     await cdp.evaluate(`
       ${ordnerWeg}

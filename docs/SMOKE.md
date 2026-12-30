@@ -436,9 +436,9 @@ Seit dem Opt-in `transports: { anthropic: true }` (heute in `src/vendor/kit-app/
 
 ## Heben auf obsidian-kit 0.173.0 (Abschnitt `w50heben`)
 
-> [!info] Automatisiert — `npm run smoke:gui -- --section w50heben` (Punkte H1–H5, eigener Abschnitt). Noch nicht gegen die neue Fassung gefahren.
+> [!info] Automatisiert — `npm run smoke:gui -- --section w50heben` (Punkte H1–H7, eigener Abschnitt). Noch nicht gegen die neue Fassung gefahren.
 
-Braucht die App aus obsidian-kit 0.173.0. An der Fassung davor muss H1 bis H5 rot sein: Der Knopf fehlt, und „New“ fragt bei offenen Runden immer.
+Braucht die App aus obsidian-kit 0.173.0. An der veröffentlichten 0.23.0 sollen H1 bis H7 rot sein.
 
 | Punkt | Was gemessen wird |
 |---|---|
@@ -447,8 +447,10 @@ Braucht die App aus obsidian-kit 0.173.0. An der Fassung davor muss H1 bis H5 ro
 | H3 | Seitenleiste: „Saved view“ rechts neben „Fit“, ohne `view:` gesperrt mit Begründung, mit `view:` führt es nach dem Drehen zurück |
 | H4 | Zwei Runden gegen den Ersatz-Endpunkt. Aufbewahrung 1: „New“ fragt, „Keep“ behält beide Runden (Gegenprobe). Aufbewahrung 50: „New“ fragt nicht, das Fenster ist leer |
 | H5 | Vor diesem zweiten „New“ löscht der Treiber die Einträge: danach stehen beide Aufträge wieder als Dateien im Verlaufs-Ordner |
+| H6 | Ein Verlaufs-Eintrag, über den Dialog auf eine `.shapes`-Datei als Ausgangslage geholt. Kontrolle: „Apply“ schreibt das Ergebnis. Zweiter Durchgang: die Datei ändert sich vor „Apply“ und bleibt danach Byte für Byte so (gelesen von der Platte) |
+| H7 | Derselbe Eintrag bei einem glTF-Ziel: keine Runde im Fenster, die Meldung „This entry has no result that can be used here.“, Datei unverändert, keine `.edit.gltf` |
 
-Der Abschnitt nutzt einen eigenen Verlaufs-Ordner (`_tdcb-smoke-history`), räumt ihn ab und stellt `historyKeep` und `historyFolder` zurück. Ist `llm-endpoint-manager` im Vault aktiv, sind H4 und H5 „nichts gemessen“.
+Der Abschnitt nutzt einen eigenen Verlaufs-Ordner (`_tdcb-smoke-history`), räumt ihn ab und stellt `historyKeep` und `historyFolder` zurück. Ist `llm-endpoint-manager` im Vault aktiv, sind H4 bis H7 „nichts gemessen“.
 
 ## Befunde
 

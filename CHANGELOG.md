@@ -38,6 +38,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - A model file extension that another plugin has already claimed no longer stops the plugin from loading.
 - A saved view is reported as saved only once the note is saved. When a model moves between a code block and a file, the file stays as long as the note is not saved or still points to it.
 - A code block that you change through an embedded note is written at its place in that note. If the embedded part appears there more than once, nothing is written.
+- An earlier result from the request history is applied to an existing model on the basis of the model as read at that moment. If the model has changed since, “Apply” writes nothing. A `shapes` result is not taken into a glTF or GLB file.
 
 ## [0.23.0] — 2026-12-25
 
