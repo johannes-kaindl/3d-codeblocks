@@ -8337,8 +8337,21 @@ async function sectionW50Heben(cdp: Cdp, model: string): Promise<void> {
   `);
   /** Mit echten Pointer-Events drehen und auf Ruhe warten (die Dämpfung läuft nach). */
   const drehe = async (): Promise<ViewValues | null> => {
-    const fehler = await cdp.evaluate<string | null>(`return ${dragCanvas(`document.querySelector(".tdcb-active canvas")`, 108, 30)};`);
-    if (fehler !== null) console.log(`  (Drehen: ${fehler})`);
+    // Echte Maus (`Input.dispatchMouseEvent`) an einem Punkt, an dem die Block-Leinwand wirklich oben liegt: so dreht ein Nutzer.
+    const p = await cdp.evaluate<{ x: number; y: number } | string>(`
+      const c = [...document.querySelectorAll(".tdcb-block canvas")].find((k) => k.getClientRects().length);
+      if (!c) return "keine sichtbare Leinwand im Block";
+      c.scrollIntoView({ block: "center" }); await new Promise((r) => setTimeout(r, 400));
+      const r = c.getBoundingClientRect(), oben = (x, y) => document.elementFromPoint(x, y) === c;
+      for (let y = r.top + r.height / 3; y < r.bottom - 40; y += 10) for (let x = r.left + 20; x < r.right - 130; x += 10) if (oben(x, y) && oben(x + 100, y + 30)) return { x: Math.round(x), y: Math.round(y) };
+      const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return "Leinwand verdeckt von " + (e ? e.tagName + "." + e.className : "nichts") + " (" + Math.round(r.width) + "x" + Math.round(r.height) + " bei " + Math.round(r.left) + "," + Math.round(r.top) + ")";
+    `);
+    if (typeof p === "string") { console.log(`  (Drehen: ${p})`); return stand(); }
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: p.x, y: p.y, buttons: 0 });
+    await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: p.x, y: p.y, button: "left", buttons: 1, clickCount: 1 });
+    for (let i = 1; i <= 10; i++) await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: p.x + i * 10, y: p.y + i * 3, button: "left", buttons: 1 });
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: p.x + 100, y: p.y + 30, button: "left", buttons: 0, clickCount: 1 });
     return stand();
   };
   const probe = (title: string, extra: string[]): string =>
