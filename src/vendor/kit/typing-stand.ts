@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.173.0, src/pure/typing-stand.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.1, src/pure/typing-stand.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Der Stand vor dem Tippen: vor dem ersten Tastendruck und danach höchstens alle zehn Minuten wird der Text einer Datei gesichert. Rein, ohne Obsidian.
  *
  *  Die Pause zählt erst ab einem gelungenen Sichern. Schlägt es fehl, bleibt der Text von vor dem ersten Tastendruck vorgemerkt, und ein späterer

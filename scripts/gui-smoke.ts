@@ -8277,7 +8277,7 @@ async function sectionW50Modell(cdp: Cdp, model: string): Promise<void> {
 // --- H1–H7. Heben auf obsidian-kit 0.173.0: „Back to saved view“, „New“ mit Verlauf, frühere Ergebnisse --------------------------------
 // Beides kommt mit der neuen Fassung der App. An einer älteren fehlt der Knopf (H1–H3 rot) und „New“ fragt bei offenen Runden immer (H4, H5 rot).
 // H6 und H7 messen, wie ein früheres Ergebnis aus dem Verlauf auf ein bestehendes Modell wirkt: an der Datei und am Stand des Fensters.
-const H_IDS = ["H1", "H2", "H3", "H4", "H5", "H6", "H7"] as const;
+const H_IDS = ["H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8"] as const;
 const H_TITEL: Record<(typeof H_IDS)[number], string> = {
   H1: "Leiste am Block ohne `view:`: „Back to saved view“ steht da, ist gesperrt und nennt den Grund",
   H2: "Leiste am Block mit `view:`: nach dem Drehen führt „Back to saved view“ auf die gespeicherte Ansicht zurück",
@@ -8286,6 +8286,7 @@ const H_TITEL: Record<(typeof H_IDS)[number], string> = {
   H5: "Nach „New“ stehen beide Runden im Verlauf, auch ein vorher gelöschter Eintrag",
   H6: "Früheres Ergebnis auf ein `.shapes`-Modell: „Apply“ schreibt auf dem gelesenen Stand; hat sich die Datei seither geändert, bleibt sie, wie sie ist",
   H7: "Früheres `shapes`-Ergebnis bei einem glTF-Ziel: das Fenster nimmt keine Runde auf, die Datei bleibt gleich",
+  H8: "Lauf mit Bild und eigenem Bildmodell: die Versionsliste nennt das Bildmodell",
 };
 const H_NOTE_OHNE = "_tdcb-gui-smoke-heben-ohne.md";
 const H_NOTE_MIT = "_tdcb-gui-smoke-heben-mit.md";
@@ -8572,6 +8573,63 @@ async function sectionW50Heben(cdp: Cdp, model: string): Promise<void> {
       rec("H7", gltf.runden === 0 && gltf.gesagt.includes(meldung) && disk === H_GLTF_TEXT && bearbeitet === null,
         `Runden im Fenster ${gltf.runden} (soll 0) · gesagt „${gltf.gesagt}“ · Datei ${disk === H_GLTF_TEXT ? "unverändert" : "GEÄNDERT"} · ${H_GLTF_EDIT} ${bearbeitet === null ? "nicht angelegt" : "ANGELEGT"}`);
     }
+
+    // H8. Lauf mit Bild: angefragt wird das Bildmodell, und die Liste nennt dasselbe Modell.
+    await cdp.evaluate(`
+      const plugin = ${P};
+      plugin.settings.functions = { image: { model: ${JSON.stringify(PP_MODEL_B)} } };
+      await plugin.saveSettings();
+      plugin.llm.invalidate();
+      plugin.llmVision?.invalidate?.();
+      return true;
+    `);
+    if (!(await ppOpenFresh(cdp))) nothing("H8", "das Fenster ging nicht auf");
+    else {
+      // Die Dateiwahl ist ein `input type=file`: sein Klick legt hier ein gezeichnetes PNG hinein, statt den Systemdialog zu öffnen.
+      const bild = await cdp.evaluate<boolean>(`
+        const c = document.createElement("canvas"); c.width = 64; c.height = 64;
+        const g = c.getContext("2d"); g.fillStyle = "#888"; g.fillRect(0, 0, 64, 64); g.fillStyle = "#222"; g.fillRect(16, 16, 32, 32);
+        const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+        const vorher = HTMLInputElement.prototype.click;
+        HTMLInputElement.prototype.click = function () {
+          if (this.type !== "file") return vorher.call(this);
+          const dt = new DataTransfer(); dt.items.add(new File([blob], "smoke.png", { type: "image/png" }));
+          this.files = dt.files; this.dispatchEvent(new Event("change"));
+        };
+        try {
+          document.querySelector(".okit-prompt-images-pick")?.click();
+          for (let i = 0; i < 40 && !document.querySelector(".okit-prompt-images-thumb"); i++) await new Promise((r) => setTimeout(r, 150));
+        } finally { HTMLInputElement.prototype.click = vorher; }
+        return !!document.querySelector(".okit-prompt-images-thumb");
+      `);
+      if (!bild) nothing("H8", "das Bild ließ sich nicht anhängen (keine Vorschau)");
+      else {
+        const vorAnfragen = sub.bodies.length;
+        await ppType(cdp, PP_CREATE_PROMPT);
+        await ppClick(cdp, ".okit-prompt-panel-send");
+        const fertig = await pollState<PpState>(cdp, PP_READ, (x) => x.phase === "ok" && x.rounds === 1, 40_000, 300);
+        const koerper = sub.bodies.slice(vorAnfragen);
+        const angefragt = koerper.map((b) => String(b.model));
+        const mitBild = JSON.stringify(koerper).includes("data:image/");
+        if (!fertig.reached || angefragt.at(-1) !== PP_MODEL_B || !mitBild) nothing("H8", `der Lauf mit Bild kam nicht zustande (Runde ${fertig.reached}, angefragt ${angefragt.join(", ")}, Bild in der Anfrage ${mitBild})`);
+        else {
+          await sleepMs(800);
+          const liste = await cdp.evaluate<string>(`return [...document.querySelectorAll(".okit-prompt-panel")].find((x) => x.getClientRects().length)?.textContent ?? "";`);
+          const abgelegt = await cdp.evaluate<string>(`
+            const dir = ${JSON.stringify(H_HISTORY)};
+            if (!(await app.vault.adapter.exists(dir))) return "";
+            let neu = null;
+            for (const f of (await app.vault.adapter.list(dir)).files) { const st = await app.vault.adapter.stat(f); if (!neu || st.mtime > neu.mtime) neu = { f, mtime: st.mtime }; }
+            return neu ? String(JSON.parse(await app.vault.adapter.read(neu.f)).model ?? "") : "";
+          `);
+          // Die Modellzeile oben nennt das Modell des Fensters; gesucht wird der Name an der Version („… · <Modell>“).
+          const anDerVersion = (m: string): boolean => liste.includes(`· ${m}`);
+          rec("H8", anDerVersion(PP_MODEL_B) && !anDerVersion(PP_MODEL) && abgelegt === PP_MODEL_B,
+            `angefragt ${angefragt.at(-1)} · an der Version: ${anDerVersion(PP_MODEL_B) ? PP_MODEL_B : anDerVersion(PP_MODEL) ? PP_MODEL : "keines der beiden"} · im Verlauf abgelegt „${abgelegt}“ (soll ${PP_MODEL_B})`);
+        }
+      }
+    }
+    await cdp.evaluate(`const plugin = ${P}; delete plugin.settings.functions; await plugin.saveSettings(); plugin.llm.invalidate(); plugin.llmVision?.invalidate?.(); return true;`);
   } finally {
     await cdp.evaluate(`
       ${ordnerWeg}

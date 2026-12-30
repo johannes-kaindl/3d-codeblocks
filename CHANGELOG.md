@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - “Edit in prompt panel” in the toolbar of a `3d` code block with a glTF or GLB file, as in the file view.
 - “Model for runs with an image” in the connection settings: a run with an image or a sketch can use a model that reads images while the panel keeps its text model.
-- The prompt panel names the model that answered each round, and the request history shows it next to the date.
+- The prompt panel names the model that answered each round, and the request history shows it next to the date. For a run with an image and its own model, this is the image model.
 - For changes to a glTF model by prompt, the panel says how well the chosen model did in the test.
 - A button next to Fit, in the note and in the sidebar, turns a glTF or GLB model back to the saved view of its code block. Without a saved view it is greyed out and says so.
 
